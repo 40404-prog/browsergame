@@ -71,7 +71,7 @@
     FLUG_VERT_SONST: 27, // [GN] 405 min
     OP_VERT_SONST: 11, // [GN] 165 min
     // [N] Die verteidigende Flotte feuert 1 Tick vor Ankunft (erste Salve).
-    VORFEUER_FLOTTE: 1, // [PLATZHALTER] Wirksamkeit dabei (1 = volle Wirkung)
+    VORFEUER_FLOTTE: 0.1, // [N] 10 % der Schusskraft der Flotte
     TRAEGER_KAPAZITAET: 100, // [GN] 100 Jäger/Bomber je Träger
 
     // ---------------------------------------------------------------
@@ -115,8 +115,10 @@
   // bauzeit in Ticks: [PLATZHALTER]
   // ziele: [Zieltyp, Abschüsse je Einheit je Tick, Feuerverteilung in %] [GN]
   // vorfeuer: Wirksamkeit 3 / 2 / 1 Tick(s) vor Ankunft.
-  //   [N] Bestimmte Geschütze können bis 3 Ticks vorher feuern. Welche, ist offen;
-  //   bis dahin gilt die GN-Zuordnung (keines feuert schon 3 Ticks vorher).
+  //   [N] Die GN-Zuordnung wird einen Tick nach vorne gerückt.
+  //   [Lesart] Die GN-Stufen bleiben, 1 Tick vorher gilt die volle Wirkung, die
+  //   GN erst bei Ankunft hatte. Herakles 20/60/100 %, Troja 25/50/100 %,
+  //   Perseus und Theseus 0/50/100 %.
   // -----------------------------------------------------------------
   const E = {
     // ---------------- Geschütze ----------------
@@ -128,16 +130,16 @@
       ziele: [['ikarus', 0.3, 60], ['autolykos', 1.28, 40]] },
     perseus: { name: 'Perseus', art: 'Leichtes Raumgeschütz', gn: 'Pulsar', geschuetz: true,
       kosten: { metall: 3000, kristall: 3000 }, bauzeit: 6,
-      ziele: [['ajax', 1.2, 40], ['jason', 0.5334, 60]], vorfeuer: [0, 0, 0.5] },
+      ziele: [['ajax', 1.2, 40], ['jason', 0.5334, 60]], vorfeuer: [0, 0.5, 1] },
     theseus: { name: 'Theseus', art: 'Mittleres Raumgeschütz', gn: 'Coon', geschuetz: true,
       kosten: { metall: 7500, kristall: 7500 }, bauzeit: 8,
-      ziele: [['odysseus', 0.9143, 40], ['leonidas', 0.4267, 60]], vorfeuer: [0, 0, 0.5] },
+      ziele: [['odysseus', 0.9143, 40], ['leonidas', 0.4267, 60]], vorfeuer: [0, 0.5, 1] },
     herakles: { name: 'Herakles', art: 'Schweres Raumgeschütz', gn: 'Centurion', geschuetz: true,
       kosten: { metall: 25000, kristall: 25000 }, bauzeit: 12,
-      ziele: [['prometheus', 0.5, 50], ['atlas', 0.375, 50]], vorfeuer: [0, 0.2, 0.6] },
+      ziele: [['prometheus', 0.5, 50], ['atlas', 0.375, 50]], vorfeuer: [0.2, 0.6, 1] },
     troja: { name: 'Troja', art: 'Raumbasis', gn: 'Zitadelle', geschuetz: true, nurGalaxie: true,
       kosten: { metall: 250000, kristall: 250000 }, bauzeit: 48,
-      ziele: [['agamemnon', 0.32, 60], ['autolykos', 125, 40]], vorfeuer: [0, 0.25, 0.5] },
+      ziele: [['agamemnon', 0.32, 60], ['autolykos', 125, 40]], vorfeuer: [0.25, 0.5, 1] },
 
     // ---------------- Schiffe ----------------
     ikarus: { name: 'Ikarus', art: 'Jäger', gn: 'Leo', traegerpflichtig: true,

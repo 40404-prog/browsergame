@@ -45,9 +45,11 @@ Von dir bestätigt (eingebaut):
 2. ✓ **Gleichzeitiges Feuer** mit dem Bestand vom Tickbeginn. Neu dazu: Die Verteidiger
    haben die erste Salve. Geschütze können bis zu 3 Ticks vor Ankunft feuern, die
    verteidigende Flotte 1 Tick vorher. Die Angreifer schießen im Vorfeuer nicht zurück.
-   **Offen:** Welche Geschütze wie viele Ticks vorher feuern. Bis dahin gilt die
-   GN-Zuordnung (Herakles und Troja 2 Ticks, Perseus und Theseus 1 Tick, keines 3 Ticks).
-   **Offen:** Wirksamkeit der Flotte 1 Tick vorher (Platzhalter: volle Wirkung).
+   Zuordnung [N]: die GN-Werte einen Tick nach vorne gerückt; die Flotte feuert 1 Tick
+   vorher mit 10 % ihrer Schusskraft.
+   [Lesart] Die GN-Stufen bleiben, 1 Tick vorher gilt die volle Wirkung, die GN erst bei
+   Ankunft hatte: Herakles 20/60/100 %, Troja 25/50/100 %, Perseus und Theseus 0/50/100 %
+   (3/2/1 Tick vorher).
 3. ✓ **Kaperobergrenze**: höchstens so viele Roboter, wie Kaperschiffe über die Zahl der
    Schutzschiffe hinaus da sind.
 5. ✓ **Eigene Galaxie**: Mitglieder kann man nur verteidigen, nie angreifen.

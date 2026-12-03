@@ -71,26 +71,32 @@ pruefe('[GN] Alle 16 Einheiten haben die GN-Kampfwerte und Feuerverteilungen', (
   }
 });
 
-pruefe('[GN] Vorfeuer-Wirksamkeiten (3/2/1 Tick vorher): Herakles 0/20/60 %, Troja 0/25/50 %, Perseus und Theseus 0/0/50 %', () => {
-  assert.deepStrictEqual(C.EINHEITEN.herakles.vorfeuer, [0, 0.2, 0.6]);
-  assert.deepStrictEqual(C.EINHEITEN.troja.vorfeuer, [0, 0.25, 0.5]);
-  assert.deepStrictEqual(C.EINHEITEN.perseus.vorfeuer, [0, 0, 0.5]);
-  assert.deepStrictEqual(C.EINHEITEN.theseus.vorfeuer, [0, 0, 0.5]);
+pruefe('[N] Vorfeuer einen Tick nach vorne gerückt (3/2/1 Tick vorher): Herakles 20/60/100 %, Troja 25/50/100 %, Perseus und Theseus 0/50/100 %', () => {
+  assert.deepStrictEqual(C.EINHEITEN.herakles.vorfeuer, [0.2, 0.6, 1]);
+  assert.deepStrictEqual(C.EINHEITEN.troja.vorfeuer, [0.25, 0.5, 1]);
+  assert.deepStrictEqual(C.EINHEITEN.perseus.vorfeuer, [0, 0.5, 1]);
+  assert.deepStrictEqual(C.EINHEITEN.theseus.vorfeuer, [0, 0.5, 1]);
   for (const t of ['achilles', 'hektor']) assert.ok(!C.EINHEITEN[t].vorfeuer);
+  assert.strictEqual(C.VORFEUER_FLOTTE, 0.1);
 });
 
-pruefe('[GN] 2 Ticks vorher: 1000 Herakles mit 20 % gegen 1000 Prometheus → 100', () => {
-  const e = K.kampftick(C, { phase: 'vor2', angreifer: [{ id: 'a', einheiten: { prometheus: 1000 } }], verteidiger: [{ id: 'v', einheiten: { herakles: 1000, hektor: 1000 } }] });
+pruefe('[N] 3 Ticks vorher: 1000 Herakles mit 20 % gegen 1000 Prometheus → 100', () => {
+  const e = K.kampftick(C, { phase: 'vor3', angreifer: [{ id: 'a', einheiten: { prometheus: 1000 } }], verteidiger: [{ id: 'v', einheiten: { herakles: 1000, hektor: 1000 } }] });
   assert.deepStrictEqual(e.verlusteAngreifer[0], { prometheus: 100 });
 });
 
-pruefe('[GN] 1 Tick vorher: Herakles 60 %, Hektor schießt noch nicht', () => {
-  const e = K.kampftick(C, { phase: 'vor1', angreifer: [{ id: 'a', einheiten: { prometheus: 1000, autolykos: 100 } }], verteidiger: [{ id: 'v', einheiten: { herakles: 1000, hektor: 1000 } }] });
+pruefe('[N] 2 Ticks vorher: Herakles 60 %, Hektor schießt noch nicht', () => {
+  const e = K.kampftick(C, { phase: 'vor2', angreifer: [{ id: 'a', einheiten: { prometheus: 1000, autolykos: 100 } }], verteidiger: [{ id: 'v', einheiten: { herakles: 1000, hektor: 1000 } }] });
   assert.deepStrictEqual(e.verlusteAngreifer[0], { prometheus: 300 });
 });
 
+pruefe('[N] 1 Tick vorher: Herakles mit voller Wirkung (früher Ankunftstick)', () => {
+  const e = K.kampftick(C, { phase: 'vor1', angreifer: [{ id: 'a', einheiten: { prometheus: 1000 } }], verteidiger: [{ id: 'v', einheiten: { herakles: 1000 } }] });
+  assert.deepStrictEqual(e.verlusteAngreifer[0], { prometheus: 500 });
+});
+
 pruefe('[GN] Im Vorfeuer werden Bomber (in Trägern) nicht getroffen: Perseus schießt nur auf Jason', () => {
-  const e = K.kampftick(C, { phase: 'vor1', angreifer: [{ id: 'a', einheiten: { ajax: 1000, jason: 1000, atlas: 10 } }], verteidiger: [{ id: 'v', einheiten: { perseus: 1000 } }] });
+  const e = K.kampftick(C, { phase: 'vor2', angreifer: [{ id: 'a', einheiten: { ajax: 1000, jason: 1000, atlas: 10 } }], verteidiger: [{ id: 'v', einheiten: { perseus: 1000 } }] });
   // 1000 × 50 % = 500 Schützen, nur Jason da → 500 × 0,5334 = 266
   assert.deepStrictEqual(e.verlusteAngreifer[0], { jason: 266 });
 });
@@ -102,10 +108,6 @@ pruefe('[N] Verteidigende Flotte feuert 1 Tick vorher, 2 Ticks vorher noch nicht
   assert.deepStrictEqual(ein('vor1').verlusteAngreifer[0], { odysseus: Math.floor(100 * 0.8571 * C.VORFEUER_FLOTTE) });
 });
 
-pruefe('[N] Vorfeuer 3 Ticks vorher möglich (mit GN-Zuordnung schießt noch keiner)', () => {
-  const e = K.kampftick(C, { phase: 'vor3', angreifer: [{ id: 'a', einheiten: { prometheus: 1000, atlas: 100 } }], verteidiger: [{ id: 'v', einheiten: { herakles: 1000, troja: 10, leonidas: 100 } }] });
-  assert.deepStrictEqual(e.verlusteAngreifer[0], {});
-});
 
 pruefe('[GN] Verteidiger schießt im Vorfeuer, Angreifer nicht', () => {
   const e = K.kampftick(C, { phase: 'vor2', angreifer: [{ id: 'a', einheiten: { odysseus: 1000 } }], verteidiger: [{ id: 'v', einheiten: { hektor: 1000 } }] });
@@ -114,7 +116,7 @@ pruefe('[GN] Verteidiger schießt im Vorfeuer, Angreifer nicht', () => {
 
 pruefe('[GN] Abgeschossener Träger im Anflug nimmt seine Jäger/Bomber mit', () => {
   // 100 Herakles × 20 % = 20 Schützen, nur Atlas da → 20 × 0,375 = 7 Träger. 10 Träger mit je 100 Ikarus.
-  const e = K.kampftick(C, { phase: 'vor2', angreifer: [{ id: 'a', einheiten: { atlas: 10, ikarus: 1000 } }], verteidiger: [{ id: 'v', einheiten: { herakles: 100 } }] });
+  const e = K.kampftick(C, { phase: 'vor3', angreifer: [{ id: 'a', einheiten: { atlas: 10, ikarus: 1000 } }], verteidiger: [{ id: 'v', einheiten: { herakles: 100 } }] });
   assert.deepStrictEqual(e.verlusteAngreifer[0], { atlas: 7, ikarus: 700 });
 });
 
@@ -489,9 +491,9 @@ pruefe('Ganzer Angriff: 5 Kampfticks, Beute kommt mit der Flotte nach Hause', ()
 
 pruefe('[N] Reparatur: 80 % der Geschütze, 30 % der Schiffe', () => {
   const { s, a, b } = zweiGalaxien();
-  b.einheiten.theseus = 1000; b.einheiten.hektor = 1000;
-  a.einheiten.odysseus = 1000; a.einheiten.prometheus = 200;
-  S.sendeFlotte(s, a.id, b.id, 'angriff', { odysseus: 1000, prometheus: 200 });
+  b.einheiten.theseus = 1000; b.einheiten.hektor = 1000; b.roboter.metall = 5000;
+  a.einheiten.odysseus = 5000; a.einheiten.prometheus = 200;
+  S.sendeFlotte(s, a.id, b.id, 'angriff', { odysseus: 5000, prometheus: 200 });
   for (let i = 0; i < C.FLUG_ANGRIFF + 1; i++) S.tick(s);
   const verl = { ...b.reparatur.verluste };
   const vorher = { theseus: b.einheiten.theseus, hektor: b.einheiten.hektor };
@@ -533,9 +535,9 @@ pruefe('[GN] Troja der Galaxie schützt jedes Mitglied', () => {
   for (let i = 0; i < C.FLUG_ANGRIFF; i++) S.tick(s);
   const ber = s.berichte.filter((x) => x.ziel === b.id);
   assert.ok(ber.every((x) => x.verteidiger.some((v) => v.name.includes('Troja'))));
-  // Vorfeuer: 2 Ticks vorher 25 % von 125 = 31, 1 Tick vorher 50 % = 62, Rest 7 bei Ankunft
+  // Vorfeuer: 3 Ticks vorher 25 % von 125 = 31, 2 Ticks vorher 50 % = 62, Rest 7 einen Tick vorher
   const verl = (ph) => ber.find((x) => x.phase === ph).angreifer[0].verluste.autolykos;
-  assert.deepStrictEqual([verl('vor2'), verl('vor1'), verl('voll')], [31, 62, 7]);
+  assert.deepStrictEqual([verl('vor3'), verl('vor2'), verl('vor1')], [31, 62, 7]);
 });
 
 console.log('\n' + ok + ' bestanden, ' + fail + ' fehlgeschlagen.');
