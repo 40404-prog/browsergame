@@ -1,0 +1,169 @@
+/*
+ * ALLE ZAHLEN DES SPIELS AN EINER STELLE.
+ *
+ * Kennzeichnung bei jedem Wert:
+ *   [GN]          Wert aus den Galaxy-Network-Texten (GN Originaltexte.md)
+ *   [N]           Von Nuter festgelegt (Entscheidungen.md / Spielkonzept)
+ *   [PLATZHALTER] Noch NICHT entschieden. Nur damit der Prototyp läuft.
+ *                 Wird beim Balancing durch Nuters Werte ersetzt.
+ *
+ * Werte hier ändern, Seite neu laden, "Neues Spiel" klicken.
+ */
+(function (root) {
+  const CONFIG = {
+    // ---------------------------------------------------------------
+    // Zeit
+    // ---------------------------------------------------------------
+    TICK_MINUTEN: 15, // [GN] 1 Tick = 15 Minuten Spielzeit
+    TICK_SEKUNDEN_ECHT: [0, 1, 3, 10], // Prototyp: wählbare Geschwindigkeit (0 = Pause). Kein Spielwert.
+
+    // ---------------------------------------------------------------
+    // Start
+    // ---------------------------------------------------------------
+    START_METALL: 300000, // [PLATZHALTER]
+    START_KRISTALL: 300000, // [PLATZHALTER]
+    START_ROBOTER_METALL: 30, // [PLATZHALTER]
+    START_ROBOTER_KRISTALL: 30, // [PLATZHALTER]
+    GALAXIE_MAX_SPIELER: 12, // [N] bis zu 12 Spieler je Galaxie
+
+    // ---------------------------------------------------------------
+    // Wirtschaft
+    // ---------------------------------------------------------------
+    GRUNDEINKOMMEN_METALL: 1000, // [PLATZHALTER] festes Einkommen je Tick
+    GRUNDEINKOMMEN_KRISTALL: 1000, // [PLATZHALTER]
+    ERTRAG_JE_ROBOTER: 50, // [GN] +50 Rohstoffe je Tick je Extraktor/Bergbauroboter
+
+    // Kosten Bergbauroboter. [N] Grundpreis steigt mit dem globalen Durchschnitt,
+    // jedes eigene Stück prozentual teurer, Rabatt für Neulinge, keine Obergrenze.
+    // Die konkrete Formel ist offen. Prototyp-Formel:
+    //   Preis = GRUNDPREIS × (1 + GLOBAL_FAKTOR × globaler Durchschnitt)
+    //                      × (1 + EIGEN_PROZENT/100) ^ eigene Anzahl
+    //                      × (1 − Neulingsrabatt, solange Neuling)
+    ROBOTER_GRUNDPREIS: 1000, // [PLATZHALTER] in Metall
+    ROBOTER_GLOBAL_FAKTOR: 0.01, // [PLATZHALTER]
+    ROBOTER_EIGEN_PROZENT: 2, // [PLATZHALTER]
+    NEULING_RABATT_PROZENT: 50, // [PLATZHALTER]
+    NEULING_DAUER_TICKS: 96 * 7, // [PLATZHALTER] (7 Tage)
+
+    // ---------------------------------------------------------------
+    // Kapern
+    // ---------------------------------------------------------------
+    // [N] Pro Kampftick ein dynamischer Prozentsatz, etwa 2 bis 5 %.
+    // Formel offen, deshalb fester Platzhalter.
+    KAPER_PROZENT_JE_TICK: 3, // [PLATZHALTER]
+    // [GN] mindestens 9 je Sorte bleiben immer. Von Nuter NICHT bestätigt.
+    MINDESTBESTAND_JE_SORTE: 9, // [GN, nicht bestätigt]
+
+    // ---------------------------------------------------------------
+    // Flugzeiten in Ticks (GN-Minuten / 15)
+    // ---------------------------------------------------------------
+    FLUG_ANGRIFF: 30, // [GN] 450 min
+    OP_ANGRIFF: 5, // [GN] 75 min Operationszeit im Ziel
+    FLUG_VERT_GALAXIE: 18, // [GN] 270 min (eigene Galaxie/Allianz)
+    OP_VERT_GALAXIE: 20, // [GN] 300 min
+    FLUG_VERT_SONST: 27, // [GN] 405 min
+    OP_VERT_SONST: 11, // [GN] 165 min
+    TRAEGER_KAPAZITAET: 100, // [GN] 100 Jäger/Bomber je Träger
+
+    // ---------------------------------------------------------------
+    // Grenzen [N bestätigt: GN-Grenzen vorerst übernommen]
+    // ---------------------------------------------------------------
+    ANGRIFFSGRENZE: 1 / 4, // [GN] Ziel muss mind. 1/4 der eigenen Punkte haben
+    VERTEIDIGUNGSGRENZE: 1 / 12, // [GN] entfällt in der eigenen Galaxie
+
+    // ---------------------------------------------------------------
+    // Punkte [GN]
+    // ---------------------------------------------------------------
+    PUNKTE_JE_ROBOTER: 15000, // [GN] Extraktor = 15.000 Punkte
+    PUNKTE_ROHSTOFF_ANTEIL: 0.1, // [GN] 10 % des Guthabens
+
+    // ---------------------------------------------------------------
+    // Reparatur [GN] (Entscheidung Punkt 4 setzt sie voraus)
+    // ---------------------------------------------------------------
+    REPARATUR_AB_TICKS: [10, 20], // [GN] 10 bis 20 Ticks nach dem letzten Kampftick
+    REPARATUR_GESCHUETZE: 0.3, // [GN] 30 % der Geschütze
+    REPARATUR_SCHIFFE: 0.15, // [GN] 15 % der Schiffe und von Achilles/Hektor
+
+    // ---------------------------------------------------------------
+    // NPCs [N: leichte NPC-Bots von GN übernehmen]
+    // ---------------------------------------------------------------
+    NPC_BAU_INTERVALL: 8, // [PLATZHALTER] GN: "mindestens einmal täglich, meist öfter"
+    NPC_VERTEIDIGUNG_ANTEIL: [0.2, 0.6], // [PLATZHALTER] zufälliger Teil der Flotte
+    NPC_VORLAGEN: [
+      // [PLATZHALTER] GN hat "mehrere Dutzend Vorlagen", Inhalt unbekannt.
+      // Anteil der Ausgaben je Einheit, Rest geht in Bergbauroboter.
+      { name: 'Bunker', roboter: 0.3, einheiten: { hektor: 0.3, achilles: 0.2, theseus: 0.1, patroklos: 0.1 } },
+      { name: 'Flotte', roboter: 0.3, einheiten: { jason: 0.2, odysseus: 0.2, leonidas: 0.1, patroklos: 0.2 } },
+      { name: 'Gemischt', roboter: 0.4, einheiten: { hektor: 0.2, perseus: 0.1, ikarus: 0.1, atlas: 0.05, patroklos: 0.15 } },
+    ],
+  };
+
+  // -----------------------------------------------------------------
+  // Einheiten. Namen [N] (Entscheidungen Punkt 3), Kampfwerte [GN].
+  // kosten: [PLATZHALTER], außer wo [GN] steht (Punkte = Anschaffungspreis).
+  // bauzeit in Ticks: [PLATZHALTER]
+  // ziele: [Zieltyp, Abschüsse je Einheit je Tick, Feuerverteilung in %] [GN]
+  // vorfeuer: Wirksamkeit 2 Ticks / 1 Tick vor Ankunft [GN]
+  // -----------------------------------------------------------------
+  const E = {
+    // ---------------- Geschütze ----------------
+    achilles: { name: 'Achilles', art: 'Abfangjäger', gn: 'Horus', geschuetz: true,
+      kosten: { metall: 1500, kristall: 1500 }, bauzeit: 4,
+      ziele: [['odysseus', 0.0114, 40], ['autolykos', 0.32, 60]] },
+    hektor: { name: 'Hektor', art: 'Leichtes Orbitalgeschütz', gn: 'Rubium', geschuetz: true,
+      kosten: { metall: 4000, kristall: 4000 }, kostenQuelle: '[GN] 8.000 Punkte, Aufteilung Platzhalter', bauzeit: 4,
+      ziele: [['ikarus', 0.3, 60], ['autolykos', 1.28, 40]] },
+    perseus: { name: 'Perseus', art: 'Leichtes Raumgeschütz', gn: 'Pulsar', geschuetz: true,
+      kosten: { metall: 3000, kristall: 3000 }, bauzeit: 6,
+      ziele: [['ajax', 1.2, 40], ['jason', 0.5334, 60]], vorfeuer: [0, 0.5] },
+    theseus: { name: 'Theseus', art: 'Mittleres Raumgeschütz', gn: 'Coon', geschuetz: true,
+      kosten: { metall: 7500, kristall: 7500 }, bauzeit: 8,
+      ziele: [['odysseus', 0.9143, 40], ['leonidas', 0.4267, 60]], vorfeuer: [0, 0.5] },
+    herakles: { name: 'Herakles', art: 'Schweres Raumgeschütz', gn: 'Centurion', geschuetz: true,
+      kosten: { metall: 25000, kristall: 25000 }, bauzeit: 12,
+      ziele: [['prometheus', 0.5, 50], ['atlas', 0.375, 50]], vorfeuer: [0.2, 0.6] },
+    troja: { name: 'Troja', art: 'Raumbasis', gn: 'Zitadelle', geschuetz: true, nurGalaxie: true,
+      kosten: { metall: 250000, kristall: 250000 }, bauzeit: 48,
+      ziele: [['agamemnon', 0.32, 60], ['autolykos', 125, 40]], vorfeuer: [0.25, 0.5] },
+
+    // ---------------- Schiffe ----------------
+    ikarus: { name: 'Ikarus', art: 'Jäger', gn: 'Leo', traegerpflichtig: true,
+      kosten: { metall: 2000, kristall: 2000 }, bauzeit: 4,
+      ziele: [['troja', 0.005, 35], ['ajax', 0.4, 30], ['leonidas', 0.0263, 35]] },
+    ajax: { name: 'Ajax', art: 'Bomber', gn: 'Aquilae', traegerpflichtig: true,
+      kosten: { metall: 2000, kristall: 2000 }, bauzeit: 4,
+      ziele: [['herakles', 0.008, 25], ['prometheus', 0.01, 25], ['atlas', 0.0075, 25], ['agamemnon', 0.004, 25]] },
+    jason: { name: 'Jason', art: 'Fregatte', gn: 'Fornax',
+      kosten: { metall: 7500, kristall: 7500 }, bauzeit: 8,
+      ziele: [['achilles', 4.5, 60], ['ikarus', 0.9, 40]] },
+    odysseus: { name: 'Odysseus', art: 'Zerstörer', gn: 'Draco',
+      kosten: { metall: 15000, kristall: 15000 }, bauzeit: 10,
+      ziele: [['hektor', 3.5, 60], ['jason', 1.2444, 40]] },
+    leonidas: { name: 'Leonidas', art: 'Kreuzer', gn: 'Goron',
+      kosten: { metall: 30000, kristall: 30000 }, bauzeit: 12,
+      ziele: [['perseus', 2.0, 35], ['odysseus', 0.8571, 30], ['patroklos', 10.0, 35]] },
+    prometheus: { name: 'Prometheus', art: 'Schlachtschiff', gn: 'Pentalin',
+      kosten: { metall: 60000, kristall: 60000 }, bauzeit: 16,
+      ziele: [['theseus', 1.0, 20], ['leonidas', 1.0666, 20], ['prometheus', 0.4, 20], ['atlas', 0.3019, 20], ['agamemnon', 0.16, 20]] },
+    atlas: { name: 'Atlas', art: 'Träger', gn: 'Zenit', traeger: true,
+      kosten: { metall: 25000, kristall: 25000 }, bauzeit: 12,
+      ziele: [['autolykos', 25.0, 50], ['patroklos', 14.0, 50]] },
+    agamemnon: { name: 'Agamemnon', art: 'Kommandoschiff', gn: 'Sculptor', einerJeFlotte: true,
+      kosten: { metall: 250000, kristall: 250000 }, bauzeit: 48,
+      ziele: [['troja', 0.5, 40], ['atlas', 1.2, 30], ['patroklos', 120.0, 30]] },
+    patroklos: { name: 'Patroklos', art: 'Schutzschiff', gn: 'Cancri', schutz: true,
+      kosten: { metall: 2500, kristall: 2500 }, bauzeit: 4,
+      ziele: [] },
+    autolykos: { name: 'Autolykos', art: 'Kaperschiff', gn: 'Cleptor', kaper: true,
+      kosten: { metall: 1250, kristall: 1250 }, kostenQuelle: '[GN] 2.500 Punkte, Aufteilung Platzhalter', bauzeit: 4,
+      ziele: [] },
+  };
+
+  CONFIG.EINHEITEN = E;
+  CONFIG.GESCHUETZE = Object.keys(E).filter((k) => E[k].geschuetz);
+  CONFIG.SCHIFFE = Object.keys(E).filter((k) => !E[k].geschuetz);
+  CONFIG.REIHENFOLGE = Object.keys(E);
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = CONFIG;
+  else root.CONFIG = CONFIG;
+})(typeof globalThis !== 'undefined' ? globalThis : this);

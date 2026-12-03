@@ -1,0 +1,336 @@
+/*
+ * Automatische Prüfungen. Start: node tests/tests.js
+ * Jede Prüfung nennt die Regel und ihre Quelle.
+ */
+const assert = require('assert');
+const C = require('../spiel/config.js');
+const K = require('../spiel/kampf.js');
+const S = require('../spiel/spiel.js');
+
+let ok = 0, fail = 0;
+function pruefe(name, fn) {
+  try { fn(); ok++; console.log('  OK    ' + name); }
+  catch (e) { fail++; console.log('  FEHLER ' + name + '\n         ' + e.message); }
+}
+const voll = (angreifer, verteidiger, roboter = { metall: 0, kristall: 0 }) =>
+  K.kampftick(C, { phase: 'voll', angreifer: [{ id: 'a', einheiten: angreifer }], verteidiger: [{ id: 'v', einheiten: verteidiger }], roboter });
+
+console.log('\nKampfsystem');
+
+pruefe('[GN] Beispiel Feuerverteilung: 2500 Achilles gegen 200 Odysseus + 1500 Autolykos → 11 Odysseus und 491 Autolykos', () => {
+  assert.deepStrictEqual(K.feuer(C.EINHEITEN.achilles.ziele, 2500, { odysseus: 200, autolykos: 1500 }), { odysseus: 11, autolykos: 491 });
+});
+
+pruefe('[GN] Beispiel im vollen Kampftick (ohne Roboter): Verluste 11 Odysseus, 491 Autolykos', () => {
+  const e = voll({ odysseus: 200, autolykos: 1500 }, { achilles: 2500 });
+  assert.deepStrictEqual(e.verlusteAngreifer[0], { odysseus: 11, autolykos: 491 });
+  assert.deepStrictEqual(e.verlusteVerteidiger[0], {});
+});
+
+pruefe('[GN] Nur ein Zieltyp da: er bekommt 100 % (2500 Achilles gegen 1000 Autolykos → 800)', () => {
+  assert.deepStrictEqual(K.feuer(C.EINHEITEN.achilles.ziele, 2500, { autolykos: 1000 }), { autolykos: 800 });
+});
+
+pruefe('[GN] Nur ganze Abschüsse (10 Achilles gegen 100 Odysseus → 0)', () => {
+  assert.deepStrictEqual(K.feuer(C.EINHEITEN.achilles.ziele, 10, { odysseus: 100 }), {});
+});
+
+pruefe('Nicht mehr Abschüsse als Ziele da sind (2500 Achilles gegen 50 Autolykos → 50)', () => {
+  assert.deepStrictEqual(K.feuer(C.EINHEITEN.achilles.ziele, 2500, { autolykos: 50 }), { autolykos: 50 });
+});
+
+pruefe('[GN] Schutzschiffe und Kaperschiffe schießen nicht', () => {
+  const e = voll({ autolykos: 1000, patroklos: 1000 }, { hektor: 0, patroklos: 500 });
+  assert.deepStrictEqual(e.verlusteVerteidiger[0], {});
+  assert.deepStrictEqual(e.verlusteAngreifer[0], {});
+});
+
+pruefe('[GN] Alle 16 Einheiten haben die GN-Kampfwerte und Feuerverteilungen', () => {
+  const soll = {
+    achilles: [['odysseus', 0.0114, 40], ['autolykos', 0.32, 60]],
+    hektor: [['ikarus', 0.3, 60], ['autolykos', 1.28, 40]],
+    perseus: [['ajax', 1.2, 40], ['jason', 0.5334, 60]],
+    theseus: [['odysseus', 0.9143, 40], ['leonidas', 0.4267, 60]],
+    herakles: [['prometheus', 0.5, 50], ['atlas', 0.375, 50]],
+    troja: [['agamemnon', 0.32, 60], ['autolykos', 125, 40]],
+    ikarus: [['troja', 0.005, 35], ['ajax', 0.4, 30], ['leonidas', 0.0263, 35]],
+    ajax: [['herakles', 0.008, 25], ['prometheus', 0.01, 25], ['atlas', 0.0075, 25], ['agamemnon', 0.004, 25]],
+    jason: [['achilles', 4.5, 60], ['ikarus', 0.9, 40]],
+    odysseus: [['hektor', 3.5, 60], ['jason', 1.2444, 40]],
+    leonidas: [['perseus', 2.0, 35], ['odysseus', 0.8571, 30], ['patroklos', 10.0, 35]],
+    prometheus: [['theseus', 1.0, 20], ['leonidas', 1.0666, 20], ['prometheus', 0.4, 20], ['atlas', 0.3019, 20], ['agamemnon', 0.16, 20]],
+    atlas: [['autolykos', 25.0, 50], ['patroklos', 14.0, 50]],
+    agamemnon: [['troja', 0.5, 40], ['atlas', 1.2, 30], ['patroklos', 120.0, 30]],
+    patroklos: [], autolykos: [],
+  };
+  assert.deepStrictEqual(Object.keys(C.EINHEITEN).sort(), Object.keys(soll).sort());
+  for (const [t, z] of Object.entries(soll)) assert.deepStrictEqual(C.EINHEITEN[t].ziele, z, t);
+  for (const t of Object.keys(soll)) {
+    const sum = C.EINHEITEN[t].ziele.reduce((a, z) => a + z[2], 0);
+    assert.ok(sum === 100 || sum === 0, t + ' Summe ' + sum);
+  }
+});
+
+pruefe('[GN] Vorfeuer-Wirksamkeiten: Herakles 20/60 %, Troja 25/50 %, Perseus und Theseus 0/50 %', () => {
+  assert.deepStrictEqual(C.EINHEITEN.herakles.vorfeuer, [0.2, 0.6]);
+  assert.deepStrictEqual(C.EINHEITEN.troja.vorfeuer, [0.25, 0.5]);
+  assert.deepStrictEqual(C.EINHEITEN.perseus.vorfeuer, [0, 0.5]);
+  assert.deepStrictEqual(C.EINHEITEN.theseus.vorfeuer, [0, 0.5]);
+  for (const t of ['achilles', 'hektor']) assert.ok(!C.EINHEITEN[t].vorfeuer);
+});
+
+pruefe('[GN] 2 Ticks vorher: 1000 Herakles mit 20 % gegen 1000 Prometheus → 100', () => {
+  const e = K.kampftick(C, { phase: 'vor2', angreifer: [{ id: 'a', einheiten: { prometheus: 1000 } }], verteidiger: [{ id: 'v', einheiten: { herakles: 1000, hektor: 1000 } }] });
+  assert.deepStrictEqual(e.verlusteAngreifer[0], { prometheus: 100 });
+});
+
+pruefe('[GN] 1 Tick vorher: Herakles 60 %, Hektor schießt noch nicht', () => {
+  const e = K.kampftick(C, { phase: 'vor1', angreifer: [{ id: 'a', einheiten: { prometheus: 1000, autolykos: 100 } }], verteidiger: [{ id: 'v', einheiten: { herakles: 1000, hektor: 1000 } }] });
+  assert.deepStrictEqual(e.verlusteAngreifer[0], { prometheus: 300 });
+});
+
+pruefe('[GN] Im Vorfeuer werden Bomber (in Trägern) nicht getroffen: Perseus schießt nur auf Jason', () => {
+  const e = K.kampftick(C, { phase: 'vor1', angreifer: [{ id: 'a', einheiten: { ajax: 1000, jason: 1000, atlas: 10 } }], verteidiger: [{ id: 'v', einheiten: { perseus: 1000 } }] });
+  // 1000 × 50 % = 500 Schützen, nur Jason da → 500 × 0,5334 = 266
+  assert.deepStrictEqual(e.verlusteAngreifer[0], { jason: 266 });
+});
+
+pruefe('[GN] Verteidiger schießt im Vorfeuer, Angreifer nicht', () => {
+  const e = K.kampftick(C, { phase: 'vor2', angreifer: [{ id: 'a', einheiten: { odysseus: 1000 } }], verteidiger: [{ id: 'v', einheiten: { hektor: 1000 } }] });
+  assert.deepStrictEqual(e.verlusteVerteidiger[0], {});
+});
+
+pruefe('[GN] Abgeschossener Träger im Anflug nimmt seine Jäger/Bomber mit', () => {
+  // 100 Herakles × 20 % = 20 Schützen, nur Atlas da → 20 × 0,375 = 7 Träger. 10 Träger mit je 100 Ikarus.
+  const e = K.kampftick(C, { phase: 'vor2', angreifer: [{ id: 'a', einheiten: { atlas: 10, ikarus: 1000 } }], verteidiger: [{ id: 'v', einheiten: { herakles: 100 } }] });
+  assert.deepStrictEqual(e.verlusteAngreifer[0], { atlas: 7, ikarus: 700 });
+});
+
+pruefe('Beide Seiten schießen gleichzeitig mit dem Bestand vom Tickbeginn', () => {
+  const e = voll({ jason: 100 }, { achilles: 1000 });
+  // 100 Jason gegen nur Achilles: 100 × 4,5 = 450. Achilles schießt nicht auf Jason.
+  assert.deepStrictEqual(e.verlusteVerteidiger[0], { achilles: 450 });
+  assert.deepStrictEqual(e.verlusteAngreifer[0], {});
+});
+
+console.log('\nKapern');
+
+pruefe('[N] Keine Roboter verloren, wenn Schutzschiffe ≥ Kaperschiffe', () => {
+  const e = voll({ autolykos: 100 }, { patroklos: 100 }, { metall: 1000, kristall: 1000 });
+  assert.deepStrictEqual(e.gekapert, { metall: 0, kristall: 0 });
+});
+
+pruefe('[N] Roboter verloren, wenn weniger Schutzschiffe als Kaperschiffe (Prozentsatz je Sorte, abgerundet)', () => {
+  const e = voll({ autolykos: 1000 }, { patroklos: 10 }, { metall: 1000, kristall: 500 });
+  const p = C.KAPER_PROZENT_JE_TICK / 100;
+  assert.deepStrictEqual(e.gekapert, { metall: Math.floor(1000 * p), kristall: Math.floor(500 * p) });
+});
+
+pruefe('[GN] Jedes Kaperschiff kapert nur einen Roboter und zählt danach als Verlust', () => {
+  const e = voll({ autolykos: 1000 }, {}, { metall: 1000, kristall: 1000 });
+  const g = e.gekapert.metall + e.gekapert.kristall;
+  assert.ok(g > 0);
+  assert.strictEqual(e.verlusteAngreifer[0].autolykos, g);
+});
+
+pruefe('[Lesart] Höchstens so viele Roboter wie Kaperschiffe über die Schutzschiffe hinaus', () => {
+  const e = voll({ autolykos: 15 }, { patroklos: 10 }, { metall: 10000, kristall: 10000 });
+  assert.strictEqual(e.gekapert.metall + e.gekapert.kristall, 5);
+});
+
+pruefe('[GN] Mindestbestand je Sorte bleibt (' + C.MINDESTBESTAND_JE_SORTE + ')', () => {
+  const e = voll({ autolykos: 1000 }, {}, { metall: C.MINDESTBESTAND_JE_SORTE + 1, kristall: C.MINDESTBESTAND_JE_SORTE });
+  assert.ok(e.gekapert.metall <= 1 && e.gekapert.kristall === 0);
+});
+
+pruefe('[GN] Beute mehrerer Angreifer nach Anzahl ihrer Kaperschiffe geteilt', () => {
+  const e = K.kampftick(C, { phase: 'voll', angreifer: [{ id: 'a', einheiten: { autolykos: 300 } }, { id: 'b', einheiten: { autolykos: 100 } }], verteidiger: [{ id: 'v', einheiten: {} }], roboter: { metall: 4000, kristall: 0 } });
+  const g = e.gekapert.metall;
+  assert.strictEqual(e.beute[0].metall + e.beute[1].metall, g);
+  assert.strictEqual(e.beute[0].metall, g * 3 / 4);
+});
+
+pruefe('[GN] Kampf vor dem Kapern: abgeschossene Kaperschiffe kapern nicht', () => {
+  const e = voll({ autolykos: 100 }, { hektor: 1000 }, { metall: 1000, kristall: 1000 });
+  assert.strictEqual(e.verlusteAngreifer[0].autolykos, 100);
+  assert.deepStrictEqual(e.gekapert, { metall: 0, kristall: 0 });
+});
+
+console.log('\nSpielablauf');
+
+const neu = () => S.neuesSpiel({ testspieler: 4, npcs: 6, galaxien: 3, seed: 42 });
+
+pruefe('[N] Galaxien haben höchstens 12 Spieler; neue Galaxie, wenn alle voll sind', () => {
+  const s = S.neuesSpiel({ testspieler: 30, npcs: 0, galaxien: 2, seed: 1 });
+  for (const g of s.galaxien) assert.ok(S.mitglieder(s, g.id).length <= 12);
+  assert.ok(s.galaxien.length >= 3);
+});
+
+pruefe('[GN] Einkommen: +50 je Roboter je Tick plus Grundeinkommen', () => {
+  const s = neu();
+  const p = s.spieler.p1;
+  const m0 = p.metall;
+  S.tick(s);
+  assert.strictEqual(p.metall - m0, C.GRUNDEINKOMMEN_METALL + p.roboter.metall * 50);
+});
+
+pruefe('[N] Jeder weitere eigene Roboter ist prozentual teurer', () => {
+  const s = neu();
+  assert.ok(S.roboterPreis(s, 'p1', 1) > S.roboterPreis(s, 'p1', 0));
+});
+
+pruefe('[N] Grundpreis steigt mit dem globalen Durchschnitt', () => {
+  const s = neu();
+  const vorher = S.roboterPreis(s, 'p1');
+  s.spieler.p2.roboter.metall += 1000;
+  assert.ok(S.roboterPreis(s, 'p1') > vorher);
+});
+
+pruefe('[N] Neulinge erhalten Rabatt', () => {
+  const s = neu();
+  const mit = S.roboterPreis(s, 'p1');
+  s.tick = C.NEULING_DAUER_TICKS;
+  assert.ok(S.roboterPreis(s, 'p1') > mit);
+});
+
+pruefe('[GN] Bauzeit unabhängig von der Stückzahl', () => {
+  const s = neu();
+  S.baue(s, 'p1', 'hektor', 1);
+  S.baue(s, 'p1', 'hektor', 20);
+  assert.strictEqual(s.spieler.p1.bau[0].fertig, s.spieler.p1.bau[1].fertig);
+  for (let i = 0; i < C.EINHEITEN.hektor.bauzeit; i++) S.tick(s);
+  assert.strictEqual(s.spieler.p1.einheiten.hektor, 21);
+});
+
+pruefe('[N] Troja kann kein Spieler bauen (nur Galaxie/Allianz/Meta)', () => {
+  const s = neu();
+  assert.throws(() => S.baue(s, 'p1', 'troja', 1), /Galaxie/);
+});
+
+function zweiGalaxien() {
+  const s = neu();
+  const ps = Object.values(s.spieler).filter((p) => !p.npc);
+  const a = ps[0];
+  const b = Object.values(s.spieler).find((p) => !p.npc && p.galaxie !== a.galaxie);
+  // Ziel groß genug für Kapern und Angriffsgrenze
+  b.roboter.metall = 1000; b.roboter.kristall = 1000;
+  return { s, a, b };
+}
+
+pruefe('[GN] Träger nötig: 100 Jäger/Bomber je Träger', () => {
+  const { s, a, b } = zweiGalaxien();
+  a.einheiten.ikarus = 150; a.einheiten.atlas = 1;
+  assert.throws(() => S.sendeFlotte(s, a.id, b.id, 'angriff', { ikarus: 150, atlas: 1 }), /Träger/);
+  a.einheiten.atlas = 2;
+  S.sendeFlotte(s, a.id, b.id, 'angriff', { ikarus: 150, atlas: 2 });
+});
+
+pruefe('[N] Höchstens ein Agamemnon je Flotte', () => {
+  const { s, a, b } = zweiGalaxien();
+  a.einheiten.agamemnon = 2;
+  assert.throws(() => S.sendeFlotte(s, a.id, b.id, 'angriff', { agamemnon: 2 }), /Agamemnon/);
+});
+
+pruefe('[GN] Geschütze können nicht fliegen', () => {
+  const { s, a, b } = zweiGalaxien();
+  a.einheiten.hektor = 10;
+  assert.throws(() => S.sendeFlotte(s, a.id, b.id, 'angriff', { hektor: 10 }), /Geschütze/);
+});
+
+pruefe('[N/GN] Angriffsgrenze: Ziel muss mind. 1/4 der eigenen Punkte haben', () => {
+  const { s, a, b } = zweiGalaxien();
+  a.einheiten.autolykos = 10;
+  a.roboter.metall += 10000; // a wird viel größer
+  assert.throws(() => S.sendeFlotte(s, a.id, b.id, 'angriff', { autolykos: 10 }), /Angriffsgrenze/);
+});
+
+pruefe('[GN] Flugzeit Angriff 30 Ticks (450 min), Verteidigung Galaxie 18 Ticks (270 min)', () => {
+  const { s, a, b } = zweiGalaxien();
+  a.einheiten.autolykos = 10;
+  const f = S.sendeFlotte(s, a.id, b.id, 'angriff', { autolykos: 5 });
+  assert.strictEqual(f.ankunft - f.start, 30);
+  const c = Object.values(s.spieler).find((p) => p.galaxie === a.galaxie && p !== a);
+  const g = S.sendeFlotte(s, a.id, c.id, 'verteidigung', { autolykos: 5 });
+  assert.strictEqual(g.ankunft - g.start, 18);
+});
+
+pruefe('[GN] Rückruf: Rückflug dauert so lange wie schon geflogen', () => {
+  const { s, a, b } = zweiGalaxien();
+  a.einheiten.autolykos = 10;
+  const f = S.sendeFlotte(s, a.id, b.id, 'angriff', { autolykos: 10 });
+  for (let i = 0; i < 7; i++) S.tick(s);
+  S.rueckruf(s, a.id, f.id);
+  assert.strictEqual(f.rueckkehr, s.tick + 7);
+  for (let i = 0; i < 7; i++) S.tick(s);
+  assert.strictEqual(a.einheiten.autolykos, 10);
+});
+
+pruefe('Ganzer Angriff: 5 Kampfticks, Beute kommt mit der Flotte nach Hause', () => {
+  const { s, a, b } = zweiGalaxien();
+  a.einheiten.autolykos = 500;
+  const robVorher = b.roboter.metall + b.roboter.kristall;
+  const f = S.sendeFlotte(s, a.id, b.id, 'angriff', { autolykos: 500 });
+  const aVorher = a.roboter.metall + a.roboter.kristall;
+  for (let i = 0; i < C.FLUG_ANGRIFF * 2 + C.OP_ANGRIFF + 1; i++) S.tick(s);
+  const kaperBerichte = s.berichte.filter((x) => x.ziel === b.id && x.phase === 'voll');
+  assert.strictEqual(kaperBerichte.length, C.OP_ANGRIFF);
+  const weg = robVorher - (b.roboter.metall + b.roboter.kristall);
+  assert.ok(weg > 0, 'nichts gekapert');
+  assert.ok(!s.flotten.includes(f), 'Flotte nicht zurück');
+  // a hat zwischendurch nicht gekauft; NPCs kaufen nur für sich
+  assert.strictEqual(a.roboter.metall + a.roboter.kristall - aVorher, weg);
+});
+
+pruefe('[GN] Reparatur: 30 % Geschütze (außer Achilles/Hektor), 15 % Schiffe und Achilles/Hektor', () => {
+  const { s, a, b } = zweiGalaxien();
+  b.einheiten.theseus = 1000; b.einheiten.hektor = 1000;
+  a.einheiten.odysseus = 1000; a.einheiten.prometheus = 200;
+  S.sendeFlotte(s, a.id, b.id, 'angriff', { odysseus: 1000, prometheus: 200 });
+  for (let i = 0; i < C.FLUG_ANGRIFF + 1; i++) S.tick(s);
+  const verl = { ...b.reparatur.verluste };
+  const vorher = { theseus: b.einheiten.theseus, hektor: b.einheiten.hektor };
+  // Ab hier keine weiteren Kämpfe: Flotte auf Rückflug zwingen
+  for (const f of s.flotten) if (f.ziel === b.id) { f.status = 'rueckflug'; f.rueckkehr = s.tick + 1000; }
+  // Bis zur Reparatur laufen lassen
+  for (let i = 0; i < 25; i++) S.tick(s);
+  assert.strictEqual(b.reparatur, null);
+  assert.ok(verl.hektor > 0 && verl.theseus > 0, JSON.stringify(verl));
+  assert.strictEqual(b.einheiten.hektor - vorher.hektor, Math.floor(verl.hektor * 0.15));
+  assert.strictEqual(b.einheiten.theseus - vorher.theseus, Math.floor(verl.theseus * 0.3));
+});
+
+pruefe('[GN] NPCs greifen nie an und bauen nur Einheiten, die Spieler schon gebaut haben', () => {
+  const s = neu();
+  for (let i = 0; i < C.NPC_BAU_INTERVALL * 3; i++) S.tick(s);
+  assert.ok(!s.flotten.some((f) => s.spieler[f.besitzer].npc && f.auftrag === 'angriff'));
+  for (const p of Object.values(s.spieler)) if (p.npc) for (const t of C.REIHENFOLGE) assert.strictEqual(p.einheiten[t], 0, t);
+  S.baue(s, 'p1', 'hektor', 1);
+  for (let i = 0; i < C.NPC_BAU_INTERVALL; i++) S.tick(s);
+  assert.ok(Object.values(s.spieler).some((p) => p.npc && p.einheiten.hektor > 0));
+});
+
+pruefe('[GN] Angriff auf NPC: andere NPCs der Galaxie schicken Verteidigung', () => {
+  const s = neu();
+  const npc = Object.values(s.spieler).find((p) => p.npc && S.mitglieder(s, p.galaxie).filter((q) => q.npc).length > 1);
+  const a = Object.values(s.spieler).find((p) => !p.npc && p.galaxie !== npc.galaxie);
+  for (const p of S.mitglieder(s, npc.galaxie)) if (p.npc) p.einheiten.jason = 100;
+  a.einheiten.autolykos = 10;
+  S.sendeFlotte(s, a.id, npc.id, 'angriff', { autolykos: 10 });
+  assert.ok(s.flotten.some((f) => f.auftrag === 'verteidigung' && f.ziel === npc.id));
+});
+
+pruefe('[GN] Troja der Galaxie schützt jedes Mitglied', () => {
+  const { s, a, b } = zweiGalaxien();
+  S.galaxieVon(s, b).troja = 1;
+  a.einheiten.autolykos = 100;
+  S.sendeFlotte(s, a.id, b.id, 'angriff', { autolykos: 100 });
+  for (let i = 0; i < C.FLUG_ANGRIFF; i++) S.tick(s);
+  const ber = s.berichte.filter((x) => x.ziel === b.id);
+  assert.ok(ber.every((x) => x.verteidiger.some((v) => v.name.includes('Troja'))));
+  // Vorfeuer: 2 Ticks vorher 25 % von 125 = 31, 1 Tick vorher 50 % = 62, Rest 7 bei Ankunft
+  const verl = (ph) => ber.find((x) => x.phase === ph).angreifer[0].verluste.autolykos;
+  assert.deepStrictEqual([verl('vor2'), verl('vor1'), verl('voll')], [31, 62, 7]);
+});
+
+console.log('\n' + ok + ' bestanden, ' + fail + ' fehlgeschlagen.');
+process.exit(fail ? 1 : 0);
