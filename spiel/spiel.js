@@ -325,11 +325,20 @@
 
     const gal = galaxieVon(s, zp);
     const helfer = s.flotten.filter((f) => f.ziel === ziel && f.auftrag === 'verteidigung' && f.status === 'im_ziel');
-    // [Lesart] Mehrere Angriffswellen in verschiedenen Phasen: jede Phase ist ein eigener
-    //          Schusswechsel im selben Tick.
+    // [N] Wird schon im Orbit gekämpft, entfällt das Vorfeuer gegen weitere Wellen
+    //     (Geschütze und Flotte sind im Orbitkampf ausgelastet) – aber nur, wenn mehr als
+    //     90 % der angreifenden Flotte schon im Orbit kämpft.
+    // [Lesart] 90 % gemessen am Rohstoffwert aller Angriffsflotten, die in diesem Tick
+    //          am Ziel kämpfen oder im Vorfeuer-Abstand sind.
+    const wertVon = (fs) => fs.reduce((a, f) => a + Object.entries(f.einheiten).reduce((b, [ty, n]) => b + n * kosten(ty), 0), 0);
+    const wOrbit = wertVon(gruppen.voll);
+    const wGesamt = wOrbit + wertVon(gruppen.vor3) + wertVon(gruppen.vor2) + wertVon(gruppen.vor1);
+    const ohneVorfeuer = gruppen.voll.length > 0 && wOrbit > C.ORBITKAMPF_ANTEIL * wGesamt;
+    // Sonst: jede Phase ist ein eigener Schusswechsel im selben Tick.
     for (const phase of ['vor3', 'vor2', 'vor1', 'voll']) {
       const fl = gruppen[phase];
       if (!fl.length) continue;
+      if (phase !== 'voll' && ohneVorfeuer) continue;
       const verteidiger = [{ id: ziel, einheiten: { ...zp.einheiten } }];
       if (gal.troja > 0) verteidiger.push({ id: 'gal' + gal.id, einheiten: { troja: gal.troja } });
       // [N] Verteidigende Flotten vor Ort feuern schon 1 Tick vorher mit.

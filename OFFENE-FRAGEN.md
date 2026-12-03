@@ -59,10 +59,11 @@ Von dir bestätigt (eingebaut):
    kapert davon 20 %. Verteidiger verlieren keine.
    [Lesart] Fremde Verteidigungsflotten fliegen im Prototyp trotzdem vollständig heim.
 
-Noch offen [Lesart]:
-7. **Mehrere Angriffswellen** in verschiedenen Phasen (eine im Vorfeuer, eine im
-   Orbit) gelten im selben Tick als getrennte Schusswechsel; die Geschütze feuern
-   dann für jede Welle.
+7. ✓ **Mehrere Angriffswellen**: Wird schon im Orbit gekämpft, entfällt das Vorfeuer
+   (Geschütze und Flotte) gegen weitere Wellen, aber nur, wenn mehr als 90 % der
+   Angreiferflotte schon im Orbit kämpft. Sonst gibt es das Vorfeuer wie gewohnt.
+   [Lesart] Die 90 % werden am Rohstoffwert aller Angriffsflotten gemessen, die in dem
+   Tick am Ziel kämpfen oder im Vorfeuer-Abstand sind.
 
 ## C2. Technologiebaum
 

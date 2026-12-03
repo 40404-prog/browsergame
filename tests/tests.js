@@ -554,5 +554,23 @@ pruefe('[N] Rückzug mit zu wenig Trägern: Überschuss verloren, Verteidiger ka
   assert.strictEqual(b.einheiten.ajax, 80);
 });
 
+pruefe('[N] Kampf im Orbit: kein Vorfeuer gegen weitere Wellen, wenn mehr als 90 % schon im Orbit kämpfen', () => {
+  const lauf = (vorne, hinten) => {
+    const { s, a, b } = zweiGalaxien();
+    const c = Object.values(s.spieler).find((p) => !p.npc && p !== a && p !== b && p.galaxie !== b.galaxie);
+    b.einheiten.herakles = 1000; b.roboter.metall = 100000;
+    a.einheiten.odysseus = vorne; c.einheiten.prometheus = hinten;
+    S.sendeFlotte(s, a.id, b.id, 'angriff', { odysseus: vorne });
+    S.tick(s); S.tick(s); S.tick(s); S.tick(s);
+    S.sendeFlotte(s, c.id, b.id, 'angriff', { prometheus: hinten });
+    for (let i = 0; i < C.FLUG_ANGRIFF - 1; i++) S.tick(s);
+    return s.berichte.filter((x) => x.ziel === b.id && x.phase !== 'voll' && x.angreifer[0].name === c.name).length;
+  };
+  // Welle 1: 10.000 Odysseus (300 Mio. Wert) im Orbit, Welle 2: 100 Prometheus (12 Mio.) → über 90 %
+  assert.strictEqual(lauf(10000, 100), 0);
+  // Nur 1 Schiff vorausgeschickt → Vorfeuer findet statt
+  assert.ok(lauf(1, 100) > 0);
+});
+
 console.log('\n' + ok + ' bestanden, ' + fail + ' fehlgeschlagen.');
 process.exit(fail ? 1 : 0);
