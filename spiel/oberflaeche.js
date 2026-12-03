@@ -69,7 +69,7 @@
         <button data-a="ticks" data-w="10">+10</button>
         <button data-a="ticks" data-w="96">+1 Tag</button></span>
       <span class="zeile">Du spielst als <select id="ichwahl">${optionen}</select></span>
-      <span>Metall <b>${zahl(p.metall)}</b> · Kristall <b>${zahl(p.kristall)}</b> · Roboter <b>${p.roboter.metall}</b>/<b>${p.roboter.kristall}</b> · Punkte <b>${zahl(S.punkte(s, ich))}</b></span>`;
+      <span>Metall <b>${zahl(p.metall)}</b> · Kristall <b>${zahl(p.kristall)}</b> · Ehre <b>${zahl(p.ehre || 0)}</b> · Roboter <b>${p.roboter.metall}</b>/<b>${p.roboter.kristall}</b> · Punkte <b>${zahl(S.punkte(s, ich))}</b></span>`;
   }
   const REITER = [
     ['planet', 'Planet'], ['konstruktion', 'Konstruktion'], ['forschung', 'Forschung'], ['bauen', 'Einheiten'], ['flotte', 'Flotte'],
@@ -106,6 +106,7 @@
         <table>
           <tr><td>Metall</td><td class="z"><b>${zahl(p.metall)}</b></td></tr>
           <tr><td>Kristall</td><td class="z"><b>${zahl(p.kristall)}</b></td></tr>
+          <tr><td>Ehre <span class="leise">(Kampfwährung)</span></td><td class="z"><b>${zahl(p.ehre || 0)}</b></td></tr>
           <tr><td>Punkte</td><td class="z">${zahl(S.punkte(s, ich))}</td></tr>
           <tr><td>Macht (Wert der Flotte)</td><td class="z">${zahl(S.macht(s, ich))}</td></tr>
         </table></div>
@@ -119,14 +120,15 @@
         </table></div>
       <div class="panel"><h2>Bergbauroboter</h2>
         <p>Metall-Roboter: <b>${p.roboter.metall}</b> · Kristall-Roboter: <b>${p.roboter.kristall}</b></p>
-        ${p.tech.extraktoren ? `<p>Nächster Roboter kostet <b>${zahl(preis1)}</b> Metall <span class="platz">Platzhalter-Formel</span>
+        ${S.erfuellt(p, 'extraktoren') ? `<p>Nächster Roboter kostet <b>${zahl(preis1)}</b> Metall <span class="platz">Platzhalter-Formel</span>
           ${S.istNeuling(s, p) ? '<span class="gut"> · Neulingsrabatt aktiv</span>' : ''}</p>
         <div class="zeile">
           <input type="number" id="robAnz" min="1" value="1">
           <select id="robSorte"><option value="metall">Metall</option><option value="kristall">Kristall</option></select>
           <button data-a="roboter">Kaufen</button> <span class="leise" id="robPreis"></span></div>
-        <p class="leise">Globaler Durchschnitt: ${S.globalerDurchschnitt(s).toFixed(1)} Roboter je Spieler.</p>`
-        : '<p class="leise">Kaufen erst nach der Forschung „Extraktoren“.</p>'}</div>
+        <p class="leise">Ab ${zahl(C.EHRE_AB_ROBOTER)} Robotern kostet jeder weitere zusätzlich ${C.EHRE_JE_ROBOTER} Ehre <span class="platz">Platzhalter</span>.
+          Globaler Durchschnitt: ${S.globalerDurchschnitt(s).toFixed(1)} Roboter je Spieler.</p>`
+        : '<p class="leise">Kaufen erst, wenn Extraktoren frei sind (Bergbaulaser und Observatorium).</p>'}</div>
       <div class="panel"><h2>Konstruktion und Forschung</h2>
         <p>${lauf('konstruktion', 'Konstruktion')}</p><p>${lauf('forschung', 'Forschung')}</p>
         <p>Gebäude (${gebaeude.length}): ${gebaeude.join(', ')}</p>
@@ -140,7 +142,7 @@
     </div>`;
   }
 
-  const STATUS = { fertig: ['fertig', 'gut'], laeuft: ['läuft', 'warn'], moeglich: ['möglich', ''], gesperrt: ['gesperrt', 'leise'], ausgeschlossen: ['ausgeschlossen (oder)', 'leise'], aus: ['nicht im Spiel', 'leise'] };
+  const STATUS = { fertig: ['fertig', 'gut'], laeuft: ['läuft', 'warn'], moeglich: ['möglich', ''], gesperrt: ['gesperrt', 'leise'], ausgeschlossen: ['ausgeschlossen (oder)', 'leise'], aus: ['nicht im Spiel', 'leise'], frei: ['frei', 'gut'] };
 
   function techSeite(art) {
     const p = s.spieler[ich];
@@ -150,20 +152,20 @@
       const b = T[k];
       const st = S.techStatus(p, k);
       const [txt, cls] = STATUS[st];
-      const braucht = b.braucht.map((x) => `<span class="${p.tech[x] ? 'gut' : 'schlecht'}">${T[x].name}</span>`).join(', ') || '–';
+      const braucht = b.braucht.map((x) => `<span class="${S.erfuellt(p, x) ? 'gut' : 'schlecht'}">${T[x].name}</span>`).join(', ') || '–';
       const knopf = st === 'moeglich' ? `<button data-a="tech" data-w="${k}">${art === 'forschung' ? 'Erforschen' : 'Bauen'}</button>`
         : st === 'laeuft' ? `<button data-a="abbruch" data-w="${slot}">Abbrechen</button>` : '';
       return `<tr><td><b>${b.name}</b>${b.oder ? ' <span class="warn">oder</span>' : ''}<br><span class="leise">${esc(b.wirkung || 'noch ohne Wirkung im Prototyp')}</span></td>
         <td class="${cls}">${txt}${st === 'laeuft' ? '<br>Tick ' + p[slot].fertig : ''}</td>
         <td class="z">${zahl(b.kosten.metall)} / ${zahl(b.kosten.kristall)}</td><td class="z">${b.dauer}</td><td>${braucht}</td><td>${knopf}</td></tr>`;
     }).join('');
-    const kopfz = '<tr><th>Name</th><th>Status</th><th class="z">Metall / Kristall <span class="platz">Platzhalter</span></th><th class="z">Ticks <span class="platz">Platzhalter</span></th><th>Braucht <span class="platz">Lesart</span></th><th></th></tr>';
+    const kopfz = '<tr><th>Name</th><th>Status</th><th class="z">Metall / Kristall <span class="platz">Platzhalter</span></th><th class="z">Ticks <span class="platz">Platzhalter</span></th><th>Braucht <span class="leise">(GN-Baum)</span></th><th></th></tr>';
     const offen = reihen((st) => st === 'moeglich' || st === 'laeuft');
     const fertig = reihen((st) => st === 'fertig');
     const zu = reihen((st) => st === 'gesperrt' || st === 'ausgeschlossen' || st === 'aus');
     return `<div class="panel"><h2>${art === 'forschung' ? 'Forschung' : 'Konstruktion'}</h2>
       <p class="leise">Gleichzeitig läuft eine Konstruktion und eine Forschung. Abbruch: nicht Verbautes zurück plus 20 % des Verbauten (GN).
-      Die Verbindungen im Baum sind meine Deutung des GN-Techbaums, Kosten und Zeiten Platzhalter.</p>
+      Die Verbindungen stammen aus dem GN-Technologiebaum, Kosten und Zeiten sind Platzhalter.</p>
       <h3>Jetzt möglich</h3><div class="overflow"><table>${kopfz}${offen || '<tr><td class="leise">nichts</td></tr>'}</table></div>
       <h3>Noch gesperrt</h3><div class="overflow"><table>${kopfz}${zu || '<tr><td class="leise">nichts</td></tr>'}</table></div>
       <h3>Fertig</h3><div class="overflow"><table>${kopfz}${fertig || '<tr><td class="leise">nichts</td></tr>'}</table></div></div>`;
@@ -191,7 +193,7 @@
     const zeilen = (liste) => liste.map((t) => {
       const e = E[t];
       const fo = S.einheitForschung(t);
-      if (!e.nurGalaxie && fo && !p.tech[fo]) return `<tr><td><b>${e.name}</b><br><span class="leise">${e.art}</span></td><td colspan="4" class="leise">Braucht die Forschung „${T[fo].name}“.</td></tr>`;
+      if (!e.nurGalaxie && fo && !S.erfuellt(p, fo)) return `<tr><td><b>${e.name}</b><br><span class="leise">${e.art}</span></td><td colspan="4" class="leise">Noch gesperrt. Braucht: ${T[fo].braucht.map((x) => `<span class="${S.erfuellt(p, x) ? 'gut' : 'schlecht'}">${T[x].name}</span>`).join(', ')}</td></tr>`;
       if (e.nurGalaxie) return `<tr><td><b>${e.name}</b><br><span class="leise">${e.art}</span></td><td colspan="4" class="leise">Nur von Galaxie, Allianz oder Meta baubar. Im Prototyp unter „Testwerkzeuge“.</td></tr>`;
       return `<tr><td><b>${e.name}</b><br><span class="leise">${e.art}</span></td>
         <td class="z">${zahl(e.kosten.metall)} / ${zahl(e.kosten.kristall)}</td>
@@ -302,6 +304,7 @@
       <div class="zeile"><button data-a="freischalten">Alle Gebäude und Forschungen sofort fertig</button>
         <span class="leise">(zweite Flotte dann offensiv)</span></div>
       <h3>Rohstoffe für ${esc(p.name)}</h3>
+      <div class="zeile"><button data-a="ehregeben">+1.000 Ehre</button></div>
       <div class="zeile"><button data-a="geben" data-w="100000">+100.000 Metall und Kristall</button>
         <button data-a="geben" data-w="1000000">+1 Mio.</button><button data-a="geben" data-w="10000000">+10 Mio.</button></div>
       <h3>Einheiten sofort fertig (ohne Kosten)</h3>
@@ -337,6 +340,10 @@
       ${z('FLUG_VERT_GALAXIE', 'GN', 'Flugzeit Verteidigung Galaxie (Ticks)')}${z('FLUG_VERT_SONST', 'GN', 'Flugzeit Verteidigung sonst (Ticks)')}
       ${z('NPC_BAU_INTERVALL', 'P', 'NPCs bauen alle (Ticks)')}
       ${z('BERGUNG_OPFER', 'GN', 'Bergung für das Opfer (Anteil)')}
+      ${z('EHRE_AB_ROBOTER', 'Nuter', 'Ehre nötig ab so vielen eigenen Robotern')}
+      ${z('EHRE_JE_ROBOTER', 'P', 'Ehre je Roboter über der Grenze')}
+      ${z('EHRE_JE_ZERSTOERT', 'P', 'Ehre je Rohstoff Wert zerstörter Gegner')}
+      ${z('EHRE_ERFOLGREICHE_VERTEIDIGUNG', 'P', 'Ehre je abgewehrtem Angriff')}
       </table>
       <h3>Minen</h3><p class="leise">Koloniezentrum 500, Mine 1.000, Zweite Mine 2.000, Tiefe Mine 4.000, Automatische Mine 10.000 je Tick und Sorte.
         Quelle: GN-Gebäudebeschreibungen (nicht aus deinem Material, noch nicht bestätigt).</p>
@@ -374,7 +381,8 @@
     const el = document.getElementById('robPreis');
     if (!el) return;
     const n = zahlWert('robAnz');
-    el.textContent = n > 0 ? '= ' + zahl(S.roboterGesamtpreis(s, ich, Math.min(n, 5000))) + ' Metall' : '';
+    const ehre = n > 0 ? S.roboterEhre(s, ich, n) : 0;
+    el.textContent = n > 0 ? '= ' + zahl(S.roboterGesamtpreis(s, ich, Math.min(n, 5000))) + ' Metall' + (ehre ? ' + ' + zahl(ehre) + ' Ehre' : '') : '';
   }
 
   function leseRechner() {
@@ -415,6 +423,7 @@
       rechner.ergebnis = K.kampftick(C, { phase: rechner.phase, angreifer: [{ id: 'a', einheiten: rechner.a }], verteidiger: [{ id: 'v', einheiten: rechner.v }], roboter: { metall: rechner.roboter, kristall: rechner.roboter } });
       zeichneRechner();
     },
+    ehregeben: () => versuche(() => { s.spieler[ich].ehre = (s.spieler[ich].ehre || 0) + 1000; }),
     geben: (w) => versuche(() => { s.spieler[ich].metall += Number(w); s.spieler[ich].kristall += Number(w); }),
     geschenk: () => versuche(() => { s.spieler[ich].einheiten[wert('tEinheit')] += zahlWert('tAnz'); }, 'Hinzugefügt.'),
     robsetzen: () => versuche(() => { s.spieler[ich].roboter = { metall: zahlWert('tRobM'), kristall: zahlWert('tRobK') }; }, 'Gesetzt.'),

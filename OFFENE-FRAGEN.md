@@ -23,13 +23,19 @@ Alle in `spiel/config.js`, markiert mit `[PLATZHALTER]`.
 
 1. ~~Mindestbestand 9 je Sorte~~ → **entschieden:** die ersten 200 Roboter insgesamt sind geschützt (eingebaut).
 2. ~~Zwei Sorten~~ → **entschieden:** Metall- und Kristallroboter, frei wählbar beim Kauf (eingebaut).
-3. **Roboter werden mit Metall bezahlt** (wie GN-Extraktoren).
+3. ~~Bezahlung~~ → **entschieden:** bis 2.000 Roboter nur Metall, danach zusätzlich **Ehre** (eingebaut).
+   Ehre gibt es für zerstörte gegnerische Flotte/Verteidigung und für erfolgreiche Verteidigungen.
+   Platzhalter: 10 Ehre je Roboter über 2.000; 1 Ehre je 1.000 Rohstoffe Wert zerstörter Gegner;
+   100 Ehre je abgewehrtem Angriff.
+   [Lesart] Die 2.000 zählen beide Sorten zusammen. „Erfolgreich verteidigt“ heißt: der
+   Angreifer hat keinen Roboter gekapert. Ehre für Abschüsse wird auf die Beteiligten einer
+   Seite nach dem Wert ihrer Einheiten verteilt.
 4. **Minen-Förderung** 500 (Koloniezentrum) / 1.000 / 2.000 / 4.000 / 10.000 je Tick und Sorte.
    Quelle: GN-Gebäudebeschreibungen (bugs.galaxy-network.de, „Konstruktionen.pdf“), nicht aus deinem Material.
 5. **Bergung** für das Opfer: 40 % des Werts der zerstörten Angreiferschiffe, nur mit Bergungstechnologie.
    Der 20-%-Anteil der anderen Verteidiger fehlt noch.
-6. **Reparatur** 10–20 Ticks nach dem Kampf: 30 % der Geschütze, 15 % der Schiffe
-   sowie von Achilles und Hektor (deine Entscheidung zu Punkt 4 setzt sie voraus).
+6. ~~Reparatur 30/15 %~~ → **entschieden:** 80 % der zerstörten Geschütze, 30 % der Schiffe
+   (eingebaut). Zeitpunkt wie GN: 10–20 Ticks nach dem letzten Kampftick.
 
 ## C. Meine Deutungen [Lesart], wo die GN-Texte eine Lücke lassen
 
@@ -50,29 +56,22 @@ Alle in `spiel/config.js`, markiert mit `[PLATZHALTER]`.
    Orbit) gelten im selben Tick als getrennte Schusswechsel; die Geschütze feuern
    dann für jede Welle.
 
-## C2. Technologiebaum [Lesart]
+## C2. Technologiebaum
 
-Dein eingefügter GN-Baum enthält nur die Namen, nicht die Pfeile und nicht, wo die
-8 „oder“ stehen. Deshalb:
+Abgeschrieben aus deinem Screenshot des GN-Technologiebaums
+(Projektdateien „GN Material/GN Technologiebaum.png“): alle Pfeile, die 8 „oder“
+(Offensive/Defensive Flotte und die Scan-Kette) und die Farben
+(gelb = Gebäude, grau = Forschung, blau = Einheit). Einheiten werden nicht
+erforscht, sie sind frei, sobald alle Pfeile in sie hinein erfüllt sind.
 
-1. **Alle Verbindungen („braucht“)** in `spiel/techbaum.js` sind meine Deutung,
-   außer: Tiefe Minen brauchen Robotik, Marineakademie braucht Raumwerften,
-   Extraktoren brauchen das Observatorium (GN-Gebäudetexte).
-2. **„oder“**: Eingebaut ist nur Offensive **oder** Defensive Flotte (sicher aus GN).
-   Die anderen 7 „oder“ kenne ich nicht. Vermutlich gehören Einheitenscan/Geschützscan
-   dazu (sie stehen doppelt im Baum).
-3. **Gebäude oder Forschung**: Gebäude sind die Minen, Planetare Werften,
-   Observatorium, Raumstation, Raumhafen, Handelsplatz, Raumwerften,
-   Raumantriebsfabriken, Nanofabriken, Mak'Tol Werften, Waffenfabriken,
-   Marineakademie, Offensive/Defensive Flotte, Hangar, Reparaturdock, Casino.
-   Alles andere ist Forschung.
-4. **Gleichzeitig** läuft eine Konstruktion und eine Forschung.
-5. **Flotten unterwegs**: 1 mit der Marineakademie, 2 mit dem Anbau; die zweite nur
+Noch meine Deutung [Lesart]:
+1. **Gleichzeitig** läuft eine Konstruktion und eine Forschung.
+2. **Flotten unterwegs**: 1 mit der Marineakademie, 2 mit dem Anbau; die zweite nur
    für Angriff (offensiv) oder nur für Verteidigung (defensiv).
-6. **Noch ohne Wirkung**: alle Scans, Störfelder, Ortungssystem, Raumhafen, Handel,
-   Handelsplatz, Hangar (Recyclen), Reparaturdock, Casino, Fortgeschrittene Robotik.
-7. **Planetarer Schild** steht im Baum, ist aber gesperrt (deine Entscheidung 12).
-8. **Raumbasis (Troja)**: Forschung vorhanden, bauen kann sie weiterhin nur die Galaxie.
+3. **Noch ohne Wirkung**: alle Scans, Störfelder, Ortungssystem, Raumhafen, Handel,
+   Handelsplatz, Hangar (Recyclen), Reparaturdock, Casino, Robotik-Forschungen.
+4. **Planetarer Schild** steht im Baum, ist aber gesperrt (deine Entscheidung 12).
+5. **Raumbasis (Troja)**: im Baum freischaltbar, bauen kann sie weiterhin nur die Galaxie.
 
 ## D. Auffällig beim Testen
 
@@ -82,6 +81,9 @@ Dein eingefügter GN-Baum enthält nur die Namen, nicht die Pfeile und nicht, wo
   wichtig für die spätere „dynamische“ Kaperformel.
 - Beim Schutz der ersten 200: [Lesart] Die 3 % werden vom ganzen Bestand
   gerechnet und dann auf den Teil über 200 gekürzt (bei 205 Robotern höchstens 5).
+- Die Platzhalter-Preisformel (+2 % je eigenem Roboter, aufgezinst) wird bei 2.000 Robotern
+  astronomisch (über 10^17-fach). Die Formel muss beim Balancing anders werden, sonst erreicht
+  niemand die Ehre-Grenze.
 - Die Platzhalter-Kosten machen die Automatischen Minen sehr billig im Verhältnis
   zu ihrem Ertrag. Das ist beim Balancing zu ändern.
 

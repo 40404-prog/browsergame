@@ -44,6 +44,14 @@
     NEULING_RABATT_PROZENT: 50, // [PLATZHALTER]
     NEULING_DAUER_TICKS: 96 * 7, // [PLATZHALTER] (7 Tage)
 
+    // Ehre [N]: Kampfwährung. Roboter kosten bis zu einer Grenze nur Metall,
+    // danach zusätzlich Ehre. Ehre gibt es für zerstörte gegnerische Flotte und
+    // Verteidigung und für erfolgreiche Verteidigungen. Mengen offen.
+    EHRE_AB_ROBOTER: 2000, // [N] ab dem 2.001. eigenen Roboter (beide Sorten zusammen)
+    EHRE_JE_ROBOTER: 10, // [PLATZHALTER] Ehre je Roboter über der Grenze
+    EHRE_JE_ZERSTOERT: 1 / 1000, // [PLATZHALTER] Ehre je Rohstoff Wert der zerstörten Einheiten
+    EHRE_ERFOLGREICHE_VERTEIDIGUNG: 100, // [PLATZHALTER] je abgewehrtem Angriff
+
     // ---------------------------------------------------------------
     // Kapern
     // ---------------------------------------------------------------
@@ -80,8 +88,8 @@
     // Reparatur [GN] (Entscheidung Punkt 4 setzt sie voraus)
     // ---------------------------------------------------------------
     REPARATUR_AB_TICKS: [10, 20], // [GN] 10 bis 20 Ticks nach dem letzten Kampftick
-    REPARATUR_GESCHUETZE: 0.3, // [GN] 30 % der Geschütze
-    REPARATUR_SCHIFFE: 0.15, // [GN] 15 % der Schiffe und von Achilles/Hektor
+    REPARATUR_GESCHUETZE: 0.8, // [N] 80 % der zerstörten Geschütze
+    REPARATUR_SCHIFFE: 0.3, // [N] 30 % der zerstörten Schiffe
 
     BERGUNG_OPFER: 0.4, // [GN] 40 % des Werts der zerstörten Schiffe
 

@@ -215,7 +215,7 @@ pruefe('[Lesart] Eine Konstruktion und eine Forschung gleichzeitig, nicht zwei v
   p.tech.bergbau = true;
   S.starteTech(s, 'p1', 'metallmine');
   assert.throws(() => S.starteTech(s, 'p1', 'kristallmine'), /Konstruktion/);
-  S.starteTech(s, 'p1', 'robotik');
+  S.starteTech(s, 'p1', 'raumfahrt');
 });
 
 pruefe('[GN] Abbruch: nicht Verbautes zurück plus 20 % des Verbauten (40 % Fortschritt → 68 %)', () => {
@@ -244,15 +244,40 @@ pruefe('[GN] Offensive oder Defensive Flotte: nur eines davon', () => {
 pruefe('[N] Planetarer Schild ist nicht im Spiel', () => {
   const s = neu(false);
   const p = s.spieler.p1;
-  Object.assign(p.tech, { raumwerften: true });
+  Object.assign(p.tech, { raumstation: true });
   assert.throws(() => S.starteTech(s, 'p1', 'planetarer_schild'), /nicht im Spiel/);
 });
 
-pruefe('Jede Einheit braucht ihre Forschung; Roboter brauchen „Extraktoren“', () => {
+pruefe('Jede Einheit ist erst frei, wenn ihre Pfeile im Baum erfüllt sind; Roboter brauchen „Extraktoren“', () => {
   const s = neu(false);
   for (const t of C.REIHENFOLGE) assert.ok(S.einheitForschung(t), t);
-  assert.throws(() => S.baue(s, 'p1', 'hektor', 1), /Leichtes Orbitalgeschütz/);
+  assert.throws(() => S.baue(s, 'p1', 'hektor', 1), /Wiederverwendbare Trägersysteme/);
   assert.throws(() => S.kaufeRoboter(s, 'p1', 'metall', 1), /Extraktoren/);
+});
+
+pruefe('[GN-Bild] Techbaum: Stichproben aus dem Screenshot', () => {
+  const B = T.BAUM;
+  assert.deepStrictEqual(B.robotik.braucht, ['kristallmine', 'metallmine']);
+  assert.deepStrictEqual(B.marineakademie.braucht, ['raumfahrt']);
+  assert.deepStrictEqual(B.extraktoren.braucht, ['bergbaulaser', 'observatorium']);
+  assert.deepStrictEqual(B.agamemnon.braucht, ['antimaterieantrieb', 'antimaterietorpedos', 'kristalline_ki']);
+  assert.deepStrictEqual(B.hangar.braucht, ['bergungstechnologie', 'raumstation']);
+  const oder = Object.values(B).filter((b) => b.oder).length;
+  assert.strictEqual(oder, 8); // 4 Gruppen à 2 = die 8 "oder" im Bild
+  const arten = (a) => Object.values(B).filter((b) => b.art === a).length;
+  assert.strictEqual(arten('einheit'), 17); // 16 Einheiten + Extraktoren
+});
+
+pruefe('[GN-Bild] Scan-oder: Einheitenscan schließt Geschützscan aus, danach Geschützscan oder Militärscan', () => {
+  const s = neu(false);
+  const p = s.spieler.p1;
+  p.tech.sektorscan = true; p.metall = p.kristall = 1e9;
+  S.starteTech(s, 'p1', 'einheitenscan');
+  assert.strictEqual(S.techStatus(p, 'geschuetzscan'), 'ausgeschlossen');
+  for (let i = 0; i < 40; i++) S.tick(s);
+  S.starteTech(s, 'p1', 'militaerscan');
+  assert.strictEqual(S.techStatus(p, 'geschuetzscan_2'), 'ausgeschlossen');
+  assert.strictEqual(S.techStatus(p, 'nachrichtenscan'), 'gesperrt');
 });
 
 pruefe('Alle Verweise im Techbaum zeigen auf vorhandene Einträge, keine Kreise', () => {
@@ -294,6 +319,44 @@ pruefe('[GN] Bergung: Opfer mit Bergungstechnologie erhält 40 % des Werts zerst
   S.tick(s);
   const e = S.einkommen(b).metall.summe;
   assert.strictEqual(b.metall - m0 - e, Math.floor(100 * C.EINHEITEN.autolykos.kosten.metall * 0.4));
+});
+
+pruefe('[N] Bis 2.000 Roboter nur Metall, danach zusätzlich Ehre', () => {
+  const s = neu();
+  const p = s.spieler.p1;
+  p.metall = Infinity; // Platzhalter-Preisformel wird bei 2.000 Robotern riesig
+  p.roboter = { metall: C.EHRE_AB_ROBOTER - 1, kristall: 0 };
+  assert.strictEqual(S.roboterEhre(s, 'p1', 1), 0);
+  assert.strictEqual(S.roboterEhre(s, 'p1', 3), 2 * C.EHRE_JE_ROBOTER);
+  p.ehre = 0;
+  S.kaufeRoboter(s, 'p1', 'kristall', 1); // der 2.000. kostet noch keine Ehre
+  assert.throws(() => S.kaufeRoboter(s, 'p1', 'metall', 1), /Ehre/);
+  p.ehre = C.EHRE_JE_ROBOTER;
+  S.kaufeRoboter(s, 'p1', 'metall', 1);
+  assert.strictEqual(p.ehre, 0);
+});
+
+pruefe('[N] Ehre für zerstörte Einheiten und für erfolgreiche Verteidigung', () => {
+  const s = neu();
+  const a = s.spieler.p1;
+  const b = Object.values(s.spieler).find((p) => !p.npc && p.galaxie !== a.galaxie);
+  b.roboter.metall = 1000; b.einheiten.hektor = 1000;
+  a.einheiten.autolykos = 100;
+  S.sendeFlotte(s, a.id, b.id, 'angriff', { autolykos: 100 });
+  for (let i = 0; i < C.FLUG_ANGRIFF; i++) S.tick(s);
+  const wert = 100 * S.kosten('autolykos');
+  // Flotte ganz vernichtet: Ehre für Abschüsse und für die erfolgreiche Verteidigung
+  assert.strictEqual(b.ehre, Math.floor(wert * C.EHRE_JE_ZERSTOERT) + C.EHRE_ERFOLGREICHE_VERTEIDIGUNG);
+  assert.strictEqual(a.ehre, 0);
+  // Angreifer bekommt Ehre für zerstörte Verteidigung
+  const s2 = neu();
+  const a2 = s2.spieler.p1;
+  const b2 = Object.values(s2.spieler).find((p) => !p.npc && p.galaxie !== a2.galaxie);
+  b2.roboter.metall = 1000; b2.einheiten.hektor = 100;
+  a2.einheiten.odysseus = 100;
+  S.sendeFlotte(s2, a2.id, b2.id, 'angriff', { odysseus: 100 });
+  for (let i = 0; i < C.FLUG_ANGRIFF; i++) S.tick(s2);
+  assert.strictEqual(a2.ehre, Math.floor(100 * S.kosten('hektor') * C.EHRE_JE_ZERSTOERT));
 });
 
 pruefe('[GN] Einkommen: +50 je Roboter je Tick plus Grundeinkommen', () => {
@@ -412,7 +475,7 @@ pruefe('Ganzer Angriff: 5 Kampfticks, Beute kommt mit der Flotte nach Hause', ()
   assert.strictEqual(a.roboter.metall + a.roboter.kristall - aVorher, weg);
 });
 
-pruefe('[GN] Reparatur: 30 % Geschütze (außer Achilles/Hektor), 15 % Schiffe und Achilles/Hektor', () => {
+pruefe('[N] Reparatur: 80 % der Geschütze, 30 % der Schiffe', () => {
   const { s, a, b } = zweiGalaxien();
   b.einheiten.theseus = 1000; b.einheiten.hektor = 1000;
   a.einheiten.odysseus = 1000; a.einheiten.prometheus = 200;
@@ -426,8 +489,8 @@ pruefe('[GN] Reparatur: 30 % Geschütze (außer Achilles/Hektor), 15 % Schiffe u
   for (let i = 0; i < 25; i++) S.tick(s);
   assert.strictEqual(b.reparatur, null);
   assert.ok(verl.hektor > 0 && verl.theseus > 0, JSON.stringify(verl));
-  assert.strictEqual(b.einheiten.hektor - vorher.hektor, Math.floor(verl.hektor * 0.15));
-  assert.strictEqual(b.einheiten.theseus - vorher.theseus, Math.floor(verl.theseus * 0.3));
+  assert.strictEqual(b.einheiten.hektor - vorher.hektor, Math.floor(verl.hektor * 0.8));
+  assert.strictEqual(b.einheiten.theseus - vorher.theseus, Math.floor(verl.theseus * 0.8));
 });
 
 pruefe('[GN] NPCs greifen nie an und bauen nur Einheiten, die Spieler schon gebaut haben', () => {

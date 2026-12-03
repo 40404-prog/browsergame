@@ -71,12 +71,12 @@
     const platz = Math.max(0, ...mitglieder(s, gal.id).map((p) => p.platz || 0)) + 1;
     // [GN] NPCs haben alle Forschungen und Konstruktionen freigeschaltet.
     const tech = {};
-    for (const k of Object.keys(B)) if (B[k].start || (npc && !B[k].aus && !B[k].oder)) tech[k] = true;
+    for (const k of Object.keys(B)) if (B[k].start || (npc && !B[k].aus && !B[k].oder && B[k].art !== 'einheit')) tech[k] = true;
     if (npc) tech.defensive_flotte = true;
     s.spieler[id] = {
       id, name, npc, galaxie: gal.id, platz, startTick: s.tick,
       tech, forschung: null, konstruktion: null,
-      metall: C.START_METALL, kristall: C.START_KRISTALL,
+      metall: C.START_METALL, kristall: C.START_KRISTALL, ehre: 0,
       roboter: { metall: C.START_ROBOTER_METALL, kristall: C.START_ROBOTER_KRISTALL },
       einheiten: leer(),
       bau: [],
@@ -126,15 +126,27 @@
     return summe;
   }
 
+  // [N] Ab EHRE_AB_ROBOTER eigenen Robotern kostet jeder weitere zusätzlich Ehre.
+  // [Lesart] Gezählt werden beide Sorten zusammen.
+  function roboterEhre(s, id, anzahl) {
+    const sp = s.spieler[id];
+    const eigene = sp.roboter.metall + sp.roboter.kristall;
+    const ueber = Math.max(0, eigene + anzahl - Math.max(eigene, C.EHRE_AB_ROBOTER));
+    return ueber * C.EHRE_JE_ROBOTER;
+  }
+
   function kaufeRoboter(s, id, sorte, anzahl) {
     const sp = s.spieler[id];
     anzahl = Math.floor(anzahl);
     if (!(anzahl > 0)) fehler('Anzahl muss mindestens 1 sein.');
     if (sorte !== 'metall' && sorte !== 'kristall') fehler('Unbekannte Sorte.');
-    if (!sp.tech.extraktoren) fehler('Erst die Forschung „Extraktoren“ abschließen.');
+    if (!erfuellt(sp, 'extraktoren')) fehler('Extraktoren sind noch nicht freigeschaltet (braucht ' + fehlend(sp, 'extraktoren') + ').');
     const preis = roboterGesamtpreis(s, id, anzahl);
     if (preis > sp.metall) fehler('Nicht genug Metall (' + preis + ' nötig).');
+    const ehre = sp.npc ? 0 : roboterEhre(s, id, anzahl);
+    if (ehre > (sp.ehre || 0)) fehler('Nicht genug Ehre (' + ehre + ' nötig). Ab ' + C.EHRE_AB_ROBOTER + ' Robotern kostet jeder weitere auch Ehre.');
     sp.metall -= preis;
+    sp.ehre = (sp.ehre || 0) - ehre;
     sp.roboter[sorte] += anzahl;
     return preis;
   }
@@ -148,7 +160,7 @@
     if (e.nurGalaxie) fehler(e.name + ' kann nur von Galaxie, Allianz oder Meta gebaut werden.');
     if (!(anzahl > 0)) fehler('Anzahl muss mindestens 1 sein.');
     const f = einheitForschung(typ);
-    if (f && !sp.tech[f]) fehler('Erst die Forschung „' + B[f].name + '“ abschließen.');
+    if (f && !erfuellt(sp, f)) fehler(e.name + ' ist noch nicht freigeschaltet (braucht ' + fehlend(sp, f) + ').');
     const m = e.kosten.metall * anzahl, k = e.kosten.kristall * anzahl;
     if (m > sp.metall || k > sp.kristall) fehler('Nicht genug Rohstoffe (' + m + ' Metall, ' + k + ' Kristall nötig).');
     sp.metall -= m;
@@ -354,6 +366,19 @@
       zp.roboter.metall -= erg.gekapert.metall;
       zp.roboter.kristall -= erg.gekapert.kristall;
 
+      // [N] Ehre für zerstörte gegnerische Flotte und Verteidigung.
+      // [Lesart] Auf die Beteiligten einer Seite verteilt nach dem Wert ihrer Einheiten
+      //          bei Tickbeginn (wer genau welchen Abschuss hatte, wird nicht erfasst).
+      const wert = (einh) => Object.entries(einh).reduce((a, [ty, n]) => a + n * kosten(ty), 0);
+      const ehreVerteilen = (zerstoert, gruppen, besitzerVon) => {
+        const menge = Math.floor(zerstoert.reduce((a, v) => a + wert(v), 0) * C.EHRE_JE_ZERSTOERT);
+        if (!menge) return;
+        const anteile = K.verteile(menge, gruppen.map((g) => (besitzerVon(g) ? wert(g.einheiten) : 0)));
+        gruppen.forEach((g, i) => { const b = besitzerVon(g); if (b && anteile[i]) b.ehre = (b.ehre || 0) + anteile[i]; });
+      };
+      ehreVerteilen(erg.verlusteVerteidiger, angreifer, (g) => s.spieler[fl.find((f) => f.id === g.id).besitzer]);
+      ehreVerteilen(erg.verlusteAngreifer, verteidiger, (g) => (g.id === ziel ? zp : g.id.startsWith('gal') ? null : s.spieler[helfer.find((h) => h.id === g.id).besitzer]));
+
       const bericht = {
         id: 'b' + s.naechsteId++, tick: t, ziel, zielName: zp.name, phase,
         angreifer: angreifer.map((g, i) => ({ name: namenVon(s, g.id), vorher: g.einheiten, verluste: erg.verlusteAngreifer[i], beute: erg.beute[i] })),
@@ -407,15 +432,18 @@
     const ziele = [...new Set(s.flotten.filter((f) => f.auftrag === 'angriff').map((f) => f.ziel))];
     for (const z of ziele) kampfAmZiel(s, z);
     // Flotten ohne Schiffe auflösen
-    s.flotten = s.flotten.filter((f) => Object.values(f.einheiten).some((n) => n > 0) || f.beute.metall + f.beute.kristall > 0);
+    s.flotten = s.flotten.filter((f) => {
+      if (Object.values(f.einheiten).some((n) => n > 0) || f.beute.metall + f.beute.kristall > 0) return true;
+      if (f.status === 'im_ziel') abwehrPruefen(s, f); // ganz vernichtet
+      return false;
+    });
     // 5. Reparatur
     for (const sp of alle) {
       const r = sp.reparatur;
       if (!r || r.abTick > t) continue;
       const rep = {};
       for (const [ty, n] of Object.entries(r.verluste)) {
-        const voll = E[ty].geschuetz && ty !== 'achilles' && ty !== 'hektor';
-        const x = Math.floor(n * (voll ? C.REPARATUR_GESCHUETZE : C.REPARATUR_SCHIFFE));
+        const x = Math.floor(n * (E[ty].geschuetz ? C.REPARATUR_GESCHUETZE : C.REPARATUR_SCHIFFE));
         if (x) { sp.einheiten[ty] += x; rep[ty] = x; }
       }
       sp.reparatur = null;
@@ -429,6 +457,7 @@
   function startRueckflug(s, f) {
     f.status = 'rueckflug';
     f.rueckkehr = s.tick + f.flugzeit;
+    abwehrPruefen(s, f);
     // [GN] Zu wenig Träger nach dem Kampf: überschüssige Jäger/Bomber bleiben zurück (verloren).
     const platz = (f.einheiten.atlas || 0) * C.TRAEGER_KAPAZITAET;
     const last = (f.einheiten.ikarus || 0) + (f.einheiten.ajax || 0);
@@ -457,26 +486,36 @@
     return out;
   }
 
-  // Zustand eines Eintrags: 'fertig' | 'laeuft' | 'moeglich' | 'gesperrt' | 'ausgeschlossen' | 'aus'
+  // Ist ein Eintrag erfüllt? Einheiten (blau) sind erfüllt, sobald alles davor erfüllt ist.
+  function erfuellt(sp, k) {
+    const b = B[k];
+    if (b.art === 'einheit') return b.braucht.every((x) => erfuellt(sp, x));
+    return !!sp.tech[k];
+  }
+  const fehlend = (sp, k) => B[k].braucht.filter((x) => !erfuellt(sp, x)).map((x) => B[x].name).join(', ');
+
+  // Zustand eines Eintrags: 'fertig' | 'laeuft' | 'moeglich' | 'gesperrt' | 'ausgeschlossen' | 'aus' | 'frei'
   function techStatus(sp, k) {
     const b = B[k];
+    if (b.art === 'einheit') return erfuellt(sp, k) ? 'frei' : 'gesperrt';
     if (sp.tech[k]) return 'fertig';
     if ((sp.forschung && sp.forschung.key === k) || (sp.konstruktion && sp.konstruktion.key === k)) return 'laeuft';
     if (b.aus) return 'aus';
     if (b.oder && Object.keys(B).some((o) => o !== k && B[o].oder === b.oder && (sp.tech[o] || (sp.konstruktion && sp.konstruktion.key === o) || (sp.forschung && sp.forschung.key === o)))) return 'ausgeschlossen';
-    return b.braucht.every((x) => sp.tech[x]) ? 'moeglich' : 'gesperrt';
+    return b.braucht.every((x) => erfuellt(sp, x)) ? 'moeglich' : 'gesperrt';
   }
 
   function starteTech(s, id, k) {
     const sp = s.spieler[id];
     const b = B[k];
     if (!b) fehler('Unbekannt.');
+    if (b.art === 'einheit') fehler(b.name + ' wird nicht erforscht, sondern automatisch frei.');
     const st = techStatus(sp, k);
     if (st === 'fertig') fehler(b.name + ' ist schon fertig.');
     if (st === 'laeuft') fehler(b.name + ' läuft schon.');
     if (st === 'aus') fehler(b.name + ' ist nicht im Spiel.');
     if (st === 'ausgeschlossen') fehler(b.name + ' ist durch deine Entscheidung ausgeschlossen.');
-    if (st === 'gesperrt') fehler('Voraussetzungen fehlen: ' + b.braucht.filter((x) => !sp.tech[x]).map((x) => B[x].name).join(', ') + '.');
+    if (st === 'gesperrt') fehler('Voraussetzungen fehlen: ' + fehlend(sp, k) + '.');
     // [Lesart] Gleichzeitig eine Konstruktion und eine Forschung.
     const slot = b.art === 'forschung' ? 'forschung' : 'konstruktion';
     if (sp[slot]) fehler('Es läuft schon ' + (slot === 'forschung' ? 'eine Forschung' : 'eine Konstruktion') + ': ' + B[sp[slot].key].name + '.');
@@ -502,7 +541,7 @@
 
   function allesFreischalten(s, id) {
     const sp = s.spieler[id];
-    for (const k of Object.keys(B)) if (!B[k].aus && !B[k].oder) sp.tech[k] = true;
+    for (const k of Object.keys(B)) if (!B[k].aus && !B[k].oder && B[k].art !== 'einheit') sp.tech[k] = true;
     if (!sp.tech.offensive_flotte && !sp.tech.defensive_flotte) sp.tech.offensive_flotte = true;
     sp.forschung = null;
     sp.konstruktion = null;
@@ -516,10 +555,25 @@
     return p;
   }
 
+  // [N] Ehre für erfolgreiche Verteidigung.
+  // [Lesart] Erfolgreich = der Angreifer hat keinen einzigen Roboter gekapert
+  //          (Flotte zieht ab oder wurde ganz vernichtet).
+  //          Ehre bekommen das Ziel und jede Verteidigungsflotte vor Ort.
+  function abwehrPruefen(s, f) {
+    if (f.auftrag === 'angriff' && f.beute.metall + f.beute.kristall === 0) {
+      const ziel = s.spieler[f.ziel];
+      const empfaenger = [ziel, ...s.flotten.filter((h) => h.ziel === f.ziel && h.auftrag === 'verteidigung' && h.status === 'im_ziel').map((h) => s.spieler[h.besitzer])];
+      for (const sp of new Set(empfaenger)) {
+        sp.ehre = (sp.ehre || 0) + C.EHRE_ERFOLGREICHE_VERTEIDIGUNG;
+        nachricht(s, sp, 'Angriff von ' + s.spieler[f.besitzer].name + ' auf ' + ziel.name + ' abgewehrt: +' + C.EHRE_ERFOLGREICHE_VERTEIDIGUNG + ' Ehre.');
+      }
+    }
+  }
+
   const SPIEL = {
-    neuesSpiel, neuerSpieler, tick, punkte, roboterPreis, roboterGesamtpreis, kaufeRoboter,
+    neuesSpiel, neuerSpieler, tick, punkte, roboterPreis, roboterGesamtpreis, roboterEhre, kaufeRoboter,
     baue, sendeFlotte, rueckruf, mitglieder, galaxieVon, globalerDurchschnitt, istNeuling, kosten,
-    einkommen, techStatus, starteTech, brichAb, allesFreischalten, einheitForschung, macht,
+    einkommen, techStatus, erfuellt, starteTech, brichAb, allesFreischalten, einheitForschung, macht,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = SPIEL;
   else root.SPIEL = SPIEL;
