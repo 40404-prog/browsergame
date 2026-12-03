@@ -71,11 +71,11 @@ pruefe('[GN] Alle 16 Einheiten haben die GN-Kampfwerte und Feuerverteilungen', (
   }
 });
 
-pruefe('[GN] Vorfeuer-Wirksamkeiten: Herakles 20/60 %, Troja 25/50 %, Perseus und Theseus 0/50 %', () => {
-  assert.deepStrictEqual(C.EINHEITEN.herakles.vorfeuer, [0.2, 0.6]);
-  assert.deepStrictEqual(C.EINHEITEN.troja.vorfeuer, [0.25, 0.5]);
-  assert.deepStrictEqual(C.EINHEITEN.perseus.vorfeuer, [0, 0.5]);
-  assert.deepStrictEqual(C.EINHEITEN.theseus.vorfeuer, [0, 0.5]);
+pruefe('[GN] Vorfeuer-Wirksamkeiten (3/2/1 Tick vorher): Herakles 0/20/60 %, Troja 0/25/50 %, Perseus und Theseus 0/0/50 %', () => {
+  assert.deepStrictEqual(C.EINHEITEN.herakles.vorfeuer, [0, 0.2, 0.6]);
+  assert.deepStrictEqual(C.EINHEITEN.troja.vorfeuer, [0, 0.25, 0.5]);
+  assert.deepStrictEqual(C.EINHEITEN.perseus.vorfeuer, [0, 0, 0.5]);
+  assert.deepStrictEqual(C.EINHEITEN.theseus.vorfeuer, [0, 0, 0.5]);
   for (const t of ['achilles', 'hektor']) assert.ok(!C.EINHEITEN[t].vorfeuer);
 });
 
@@ -93,6 +93,18 @@ pruefe('[GN] Im Vorfeuer werden Bomber (in Trägern) nicht getroffen: Perseus sc
   const e = K.kampftick(C, { phase: 'vor1', angreifer: [{ id: 'a', einheiten: { ajax: 1000, jason: 1000, atlas: 10 } }], verteidiger: [{ id: 'v', einheiten: { perseus: 1000 } }] });
   // 1000 × 50 % = 500 Schützen, nur Jason da → 500 × 0,5334 = 266
   assert.deepStrictEqual(e.verlusteAngreifer[0], { jason: 266 });
+});
+
+pruefe('[N] Verteidigende Flotte feuert 1 Tick vorher, 2 Ticks vorher noch nicht', () => {
+  const ein = (phase) => K.kampftick(C, { phase, angreifer: [{ id: 'a', einheiten: { odysseus: 1000 } }], verteidiger: [{ id: 'v', einheiten: { leonidas: 100 } }] });
+  assert.deepStrictEqual(ein('vor2').verlusteAngreifer[0], {});
+  // 100 Leonidas, nur Odysseus da → 100 × 0,8571 × Wirksamkeit
+  assert.deepStrictEqual(ein('vor1').verlusteAngreifer[0], { odysseus: Math.floor(100 * 0.8571 * C.VORFEUER_FLOTTE) });
+});
+
+pruefe('[N] Vorfeuer 3 Ticks vorher möglich (mit GN-Zuordnung schießt noch keiner)', () => {
+  const e = K.kampftick(C, { phase: 'vor3', angreifer: [{ id: 'a', einheiten: { prometheus: 1000, atlas: 100 } }], verteidiger: [{ id: 'v', einheiten: { herakles: 1000, troja: 10, leonidas: 100 } }] });
+  assert.deepStrictEqual(e.verlusteAngreifer[0], {});
 });
 
 pruefe('[GN] Verteidiger schießt im Vorfeuer, Angreifer nicht', () => {

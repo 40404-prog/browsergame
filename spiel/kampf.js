@@ -108,7 +108,7 @@
   /**
    * Ein Kampftick.
    * eingabe = {
-   *   phase: 'vor2' | 'vor1' | 'voll',
+   *   phase: 'vor3' | 'vor2' | 'vor1' | 'voll',
    *   angreifer:   [{ id, einheiten: {typ: n} }],
    *   verteidiger: [{ id, einheiten: {typ: n} }],
    *   roboter: { metall, kristall }   // des Angegriffenen
@@ -126,11 +126,17 @@
       verlusteA = seiteFeuert(C, V, A, () => 1);
       verlusteV = seiteFeuert(C, A, V, () => 1);
     } else {
-      // Vorfeuer: nur Geschütze des Verteidigers mit vorfeuer-Wert.
-      // [GN] Jäger und Bomber sind in den Trägern und werden nicht getroffen.
-      const idx = phase === 'vor2' ? 0 : 1;
+      // Vorfeuer (erste Salve der Verteidiger, Angreifer schießen nicht zurück):
+      // - Geschütze mit vorfeuer-Wert [GN-Zuordnung; N: bis 3 Ticks vorher möglich]
+      // - [N] die verteidigende Flotte 1 Tick vorher
+      // [GN] Jäger und Bomber des Angreifers sind in den Trägern und werden nicht getroffen.
+      const idx = { vor3: 0, vor2: 1, vor1: 2 }[phase];
       verlusteA = seiteFeuert(C, V, A,
-        (t) => (C.EINHEITEN[t].vorfeuer ? C.EINHEITEN[t].vorfeuer[idx] : 0),
+        (t) => {
+          const e = C.EINHEITEN[t];
+          if (e.geschuetz) return e.vorfeuer ? e.vorfeuer[idx] : 0;
+          return phase === 'vor1' ? C.VORFEUER_FLOTTE : 0;
+        },
         (t) => !C.EINHEITEN[t].traegerpflichtig);
       verlusteV = {};
     }

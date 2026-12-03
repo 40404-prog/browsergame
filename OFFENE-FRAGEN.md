@@ -37,21 +37,25 @@ Alle in `spiel/config.js`, markiert mit `[PLATZHALTER]`.
 6. ~~Reparatur 30/15 %~~ → **entschieden:** 80 % der zerstörten Geschütze, 30 % der Schiffe
    (eingebaut). Zeitpunkt wie GN: 10–20 Ticks nach dem letzten Kampftick.
 
-## C. Meine Deutungen [Lesart], wo die GN-Texte eine Lücke lassen
+## C. Deutungen zum Kampf
 
-1. **Feuerverteilung bei teilweise anwesenden Zielen.** GN nennt nur „alle Typen
-   da“ (Prozentwerte) und „nur einer da“ (100 %). Sind z. B. 2 von 3 Zieltypen da,
-   rechne ich die Anteile hoch (35/30/35 ohne den ersten → 46/54).
-2. **Gleichzeitiges Feuer.** Beide Seiten schießen mit dem Bestand vom
-   Tickbeginn. Schießen mehrere Einheitentypen auf denselben Zieltyp, geht das in
-   der Reihenfolge der Einheitenliste, und kein Ziel stirbt doppelt.
-3. **Kaperobergrenze.** Es werden höchstens so viele Roboter gekapert, wie
-   Kaperschiffe über die Zahl der Schutzschiffe hinaus da sind (GN: ein
-   Schutzschiff hält ein Kaperschiff ab).
+Von dir bestätigt (eingebaut):
+1. ✓ **Feuerverteilung bei teilweise anwesenden Zielen**: Anteile werden hochgerechnet
+   (35/30/35 ohne den ersten → 46/54).
+2. ✓ **Gleichzeitiges Feuer** mit dem Bestand vom Tickbeginn. Neu dazu: Die Verteidiger
+   haben die erste Salve. Geschütze können bis zu 3 Ticks vor Ankunft feuern, die
+   verteidigende Flotte 1 Tick vorher. Die Angreifer schießen im Vorfeuer nicht zurück.
+   **Offen:** Welche Geschütze wie viele Ticks vorher feuern. Bis dahin gilt die
+   GN-Zuordnung (Herakles und Troja 2 Ticks, Perseus und Theseus 1 Tick, keines 3 Ticks).
+   **Offen:** Wirksamkeit der Flotte 1 Tick vorher (Platzhalter: volle Wirkung).
+3. ✓ **Kaperobergrenze**: höchstens so viele Roboter, wie Kaperschiffe über die Zahl der
+   Schutzschiffe hinaus da sind.
+5. ✓ **Eigene Galaxie**: Mitglieder kann man nur verteidigen, nie angreifen.
+6. ✓ **Globaler Durchschnitt** zählt nur menschliche Spieler.
+
+Noch offen [Lesart]:
 4. **Träger im Anflug.** Jäger und Bomber sind gleichmäßig auf die Träger
    verteilt. Stirbt ein Träger im Vorfeuer, sterben seine Jäger/Bomber anteilig mit.
-5. **Angriffe nur auf andere Galaxien**, nicht auf die eigene.
-6. **Globaler Durchschnitt** für den Roboterpreis zählt nur echte Spieler, keine NPCs.
 7. **Mehrere Angriffswellen** in verschiedenen Phasen (eine im Vorfeuer, eine im
    Orbit) gelten im selben Tick als getrennte Schusswechsel; die Geschütze feuern
    dann für jede Welle.

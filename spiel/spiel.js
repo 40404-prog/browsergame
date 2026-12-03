@@ -316,22 +316,24 @@
     const t = s.tick;
     const angriffe = s.flotten.filter((f) => f.ziel === ziel && f.auftrag === 'angriff');
     const gruppen = {
+      vor3: angriffe.filter((f) => f.status === 'hinflug' && f.ankunft - t === 3),
       vor2: angriffe.filter((f) => f.status === 'hinflug' && f.ankunft - t === 2),
       vor1: angriffe.filter((f) => f.status === 'hinflug' && f.ankunft - t === 1),
       voll: angriffe.filter((f) => f.status === 'im_ziel'),
     };
-    if (!gruppen.vor2.length && !gruppen.vor1.length && !gruppen.voll.length) return;
+    if (!gruppen.vor3.length && !gruppen.vor2.length && !gruppen.vor1.length && !gruppen.voll.length) return;
 
     const gal = galaxieVon(s, zp);
     const helfer = s.flotten.filter((f) => f.ziel === ziel && f.auftrag === 'verteidigung' && f.status === 'im_ziel');
     // [Lesart] Mehrere Angriffswellen in verschiedenen Phasen: jede Phase ist ein eigener
     //          Schusswechsel im selben Tick.
-    for (const phase of ['vor2', 'vor1', 'voll']) {
+    for (const phase of ['vor3', 'vor2', 'vor1', 'voll']) {
       const fl = gruppen[phase];
       if (!fl.length) continue;
       const verteidiger = [{ id: ziel, einheiten: { ...zp.einheiten } }];
       if (gal.troja > 0) verteidiger.push({ id: 'gal' + gal.id, einheiten: { troja: gal.troja } });
-      if (phase === 'voll') for (const h of helfer) verteidiger.push({ id: h.id, einheiten: { ...h.einheiten } });
+      // [N] Verteidigende Flotten vor Ort feuern schon 1 Tick vorher mit.
+      if (phase === 'voll' || phase === 'vor1') for (const h of helfer) verteidiger.push({ id: h.id, einheiten: { ...h.einheiten } });
       const angreifer = fl.map((f) => ({ id: f.id, einheiten: { ...f.einheiten } }));
       const erg = K.kampftick(C, { phase, angreifer, verteidiger, roboter: { ...zp.roboter } });
 
@@ -384,7 +386,7 @@
         angreifer: angreifer.map((g, i) => ({ name: namenVon(s, g.id), vorher: g.einheiten, verluste: erg.verlusteAngreifer[i], beute: erg.beute[i] })),
         verteidiger: verteidiger.map((g, i) => ({ name: namenVon(s, g.id), vorher: g.einheiten, verluste: erg.verlusteVerteidiger[i] })),
         gekapert: erg.gekapert, kaperInfo: erg.kaperInfo,
-        beteiligte: [...new Set([ziel, ...fl.map((f) => f.besitzer), ...(phase === 'voll' ? helfer.map((h) => h.besitzer) : [])])],
+        beteiligte: [...new Set([ziel, ...fl.map((f) => f.besitzer), ...(phase === 'voll' || phase === 'vor1' ? helfer.map((h) => h.besitzer) : [])])],
       };
       s.berichte.unshift(bericht);
       if (s.berichte.length > 300) s.berichte.length = 300;

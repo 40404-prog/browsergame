@@ -252,7 +252,7 @@
   function einheitenText(obj) {
     return Object.entries(obj).filter(([, n]) => n).map(([t, n]) => n + ' ' + E[t].name).join(', ') || '–';
   }
-  const PHASEN = { vor2: '2 Ticks vor Ankunft (Vorfeuer)', vor1: '1 Tick vor Ankunft (Vorfeuer)', voll: 'Kampftick' };
+  const PHASEN = { vor3: '3 Ticks vor Ankunft (Vorfeuer)', vor2: '2 Ticks vor Ankunft (Vorfeuer)', vor1: '1 Tick vor Ankunft (Vorfeuer)', voll: 'Kampftick' };
 
   function berichtTabelle(b) {
     const zeilen = (liste, seite) => liste.map((g) => `<tr><td>${seite}</td><td>${esc(g.name)}</td><td>${einheitenText(g.vorher)}</td><td class="schlecht">${einheitenText(g.verluste)}</td>
