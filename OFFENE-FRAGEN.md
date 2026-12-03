@@ -54,10 +54,12 @@ Von dir bestätigt (eingebaut):
    Schutzschiffe hinaus da sind.
 5. ✓ **Eigene Galaxie**: Mitglieder kann man nur verteidigen, nie angreifen.
 6. ✓ **Globaler Durchschnitt** zählt nur menschliche Spieler.
+4. ✓ **Träger**: Jäger und Bomber sterben nicht mit ihrem Träger, sie kämpfen weiter.
+   Beim Rückzug des Angreifers gehen überzählige Jäger/Bomber verloren, der Verteidiger
+   kapert davon 20 %. Verteidiger verlieren keine.
+   [Lesart] Fremde Verteidigungsflotten fliegen im Prototyp trotzdem vollständig heim.
 
 Noch offen [Lesart]:
-4. **Träger im Anflug.** Jäger und Bomber sind gleichmäßig auf die Träger
-   verteilt. Stirbt ein Träger im Vorfeuer, sterben seine Jäger/Bomber anteilig mit.
 7. **Mehrere Angriffswellen** in verschiedenen Phasen (eine im Vorfeuer, eine im
    Orbit) gelten im selben Tick als getrennte Schusswechsel; die Geschütze feuern
    dann für jede Welle.

@@ -460,14 +460,23 @@
     f.status = 'rueckflug';
     f.rueckkehr = s.tick + f.flugzeit;
     abwehrPruefen(s, f);
-    // [GN] Zu wenig Träger nach dem Kampf: überschüssige Jäger/Bomber bleiben zurück (verloren).
+    // [N] Angreifer: zu wenig Träger beim Rückzug → überschüssige Jäger/Bomber gehen
+    //     verloren, der Verteidiger kapert davon 20 %.
+    // [Lesart] Verteidigungsflotten verlieren nichts (ihre Jäger/Bomber "bleiben im
+    //          Orbit"); sie fliegen im Prototyp vollständig heim.
+    if (f.auftrag !== 'angriff') return;
     const platz = (f.einheiten.atlas || 0) * C.TRAEGER_KAPAZITAET;
     const last = (f.einheiten.ikarus || 0) + (f.einheiten.ajax || 0);
     if (last > platz) {
       const [wi, wa] = K.verteile(last - platz, [f.einheiten.ikarus || 0, f.einheiten.ajax || 0]);
       f.einheiten.ikarus -= wi;
       f.einheiten.ajax -= wa;
-      nachricht(s, s.spieler[f.besitzer], 'Zu wenig Träger: ' + wi + ' Ikarus und ' + wa + ' Ajax mussten zurückbleiben.');
+      const ziel = s.spieler[f.ziel];
+      const ki = Math.floor(wi * C.JAEGER_KAPERN + 1e-9), ka = Math.floor(wa * C.JAEGER_KAPERN + 1e-9);
+      ziel.einheiten.ikarus += ki;
+      ziel.einheiten.ajax += ka;
+      nachricht(s, s.spieler[f.besitzer], 'Zu wenig Träger: ' + wi + ' Ikarus und ' + wa + ' Ajax mussten zurückbleiben und sind verloren.');
+      if (ki + ka) nachricht(s, ziel, 'Vom Angreifer ' + s.spieler[f.besitzer].name + ' zurückgelassen und gekapert: ' + ki + ' Ikarus und ' + ka + ' Ajax.');
     }
   }
 

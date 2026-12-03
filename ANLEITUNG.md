@@ -76,5 +76,5 @@ starten. Jede Zahl ist markiert: `[GN]`, `[N]` (von dir) oder `[PLATZHALTER]`.
 ## 5. Automatische Prüfungen (nur falls gewünscht)
 
 Wer Node.js installiert hat, kann im Ordner `node tests/tests.js` ausführen.
-Das prüft 57 Regeln, darunter das GN-Rechenbeispiel. Für das Spielen ist das
+Das prüft 58 Regeln, darunter das GN-Rechenbeispiel. Für das Spielen ist das
 nicht nötig.

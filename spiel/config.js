@@ -72,7 +72,8 @@
     OP_VERT_SONST: 11, // [GN] 165 min
     // [N] Die verteidigende Flotte feuert 1 Tick vor Ankunft (erste Salve).
     VORFEUER_FLOTTE: 0.1, // [N] 10 % der Schusskraft der Flotte
-    TRAEGER_KAPAZITAET: 100, // [GN] 100 Jäger/Bomber je Träger
+    TRAEGER_KAPAZITAET: 100,
+    JAEGER_KAPERN: 0.2, // [N] Verteidiger kapert 20 % der zurückgelassenen Jäger/Bomber des Angreifers // [GN] 100 Jäger/Bomber je Träger
 
     // ---------------------------------------------------------------
     // Grenzen [N bestätigt: GN-Grenzen vorerst übernommen]

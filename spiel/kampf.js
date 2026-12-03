@@ -144,21 +144,8 @@
     const vA = verlusteVerteilen(angreifer, verlusteA);
     const vV = verlusteVerteilen(verteidiger, verlusteV);
 
-    // [GN] Wird ein Träger im Anflug abgeschossen, sterben Jäger/Bomber darin mit.
-    // [Lesart] Jäger und Bomber sind gleichmäßig auf die Träger der Flotte verteilt.
-    if (phase !== 'voll') {
-      angreifer.forEach((g, i) => {
-        const tr = g.einheiten.atlas || 0;
-        const weg = vA[i].atlas || 0;
-        if (!tr || !weg) return;
-        const ik = g.einheiten.ikarus || 0, aj = g.einheiten.ajax || 0;
-        const ladung = Math.min(ik + aj, tr * C.TRAEGER_KAPAZITAET);
-        const mit = Math.round((ladung * weg) / tr);
-        const [mi, ma] = verteile(mit, [ik, aj]);
-        if (mi) vA[i].ikarus = (vA[i].ikarus || 0) + mi;
-        if (ma) vA[i].ajax = (vA[i].ajax || 0) + ma;
-      });
-    }
+    // [N] Jäger und Bomber sterben NICHT mit ihrem Träger. Fehlen Träger, zählt das
+    //     erst beim Rückzug des Angreifers (siehe startRueckflug in spiel.js).
 
     // ---------------- Kapern (nur bei Ankunft) ----------------
     const beute = angreifer.map(() => ({ metall: 0, kristall: 0 }));

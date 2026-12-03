@@ -114,11 +114,12 @@ pruefe('[GN] Verteidiger schießt im Vorfeuer, Angreifer nicht', () => {
   assert.deepStrictEqual(e.verlusteVerteidiger[0], {});
 });
 
-pruefe('[GN] Abgeschossener Träger im Anflug nimmt seine Jäger/Bomber mit', () => {
-  // 100 Herakles × 20 % = 20 Schützen, nur Atlas da → 20 × 0,375 = 7 Träger. 10 Träger mit je 100 Ikarus.
+pruefe('[N] Abgeschossener Träger im Anflug: Jäger/Bomber sterben nicht mit', () => {
+  // 100 Herakles × 20 % = 20 Schützen, nur Atlas treffbar → 20 × 0,375 = 7 Träger.
   const e = K.kampftick(C, { phase: 'vor3', angreifer: [{ id: 'a', einheiten: { atlas: 10, ikarus: 1000 } }], verteidiger: [{ id: 'v', einheiten: { herakles: 100 } }] });
-  assert.deepStrictEqual(e.verlusteAngreifer[0], { atlas: 7, ikarus: 700 });
+  assert.deepStrictEqual(e.verlusteAngreifer[0], { atlas: 7 });
 });
+
 
 pruefe('Beide Seiten schießen gleichzeitig mit dem Bestand vom Tickbeginn', () => {
   const e = voll({ jason: 100 }, { achilles: 1000 });
@@ -538,6 +539,19 @@ pruefe('[GN] Troja der Galaxie schützt jedes Mitglied', () => {
   // Vorfeuer: 3 Ticks vorher 25 % von 125 = 31, 2 Ticks vorher 50 % = 62, Rest 7 einen Tick vorher
   const verl = (ph) => ber.find((x) => x.phase === ph).angreifer[0].verluste.autolykos;
   assert.deepStrictEqual([verl('vor3'), verl('vor2'), verl('vor1')], [31, 62, 7]);
+});
+
+pruefe('[N] Rückzug mit zu wenig Trägern: Überschuss verloren, Verteidiger kapert 20 %', () => {
+  const { s, a, b } = zweiGalaxien();
+  a.einheiten.atlas = 10; a.einheiten.ikarus = 600; a.einheiten.ajax = 400;
+  b.einheiten.herakles = 100; // schießt Träger ab
+  S.sendeFlotte(s, a.id, b.id, 'angriff', { atlas: 10, ikarus: 600, ajax: 400 });
+  for (let i = 0; i < C.FLUG_ANGRIFF + C.OP_ANGRIFF; i++) S.tick(s);
+  // Alle 10 Träger sind im Vorfeuer gefallen (7 + 3), Jäger/Bomber kämpften weiter,
+  // beim Rückzug sind alle 1.000 verloren, der Verteidiger kapert 20 %.
+  assert.ok(!s.flotten.some((x) => x.besitzer === a.id));
+  assert.strictEqual(b.einheiten.ikarus, 120);
+  assert.strictEqual(b.einheiten.ajax, 80);
 });
 
 console.log('\n' + ok + ' bestanden, ' + fail + ' fehlgeschlagen.');
