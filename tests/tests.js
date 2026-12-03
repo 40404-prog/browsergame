@@ -831,5 +831,84 @@ pruefe('[N-Test] Haupttestspieler ist per Testschalter immer Kommandant', () => 
   assert.strictEqual(s.galaxien[0].kommandant, b.id);
 });
 
+
+pruefe('[N] Scan: Genauigkeit (V−B)/V, ab B ≥ V gescheitert, Gegner erfährt es', () => {
+  assert.strictEqual(S.genauigkeit(2, 1), 0.5);
+  assert.strictEqual(S.genauigkeit(20, 1000), 0);
+  assert.strictEqual(S.genauigkeit(1, 1), 0);
+  assert.strictEqual(S.genauigkeit(10, 0), 1);
+  const { s, a, b } = zweiGalaxien();
+  assert.throws(() => S.scanne(s, a.id, b.id, 'sektor'), /Verstärker/);
+  S.baueAufklaerung(s, a.id, 'verstaerker', 10);
+  b.blocker = 10;
+  const k0 = a.kristall;
+  const r = S.scanne(s, a.id, b.id, 'sektor');
+  assert.strictEqual(r.erfolg, false);
+  assert.strictEqual(k0 - a.kristall, C.SCAN_KOSTEN.sektor); // [GN] 2.000 Kristall
+  assert.ok(b.nachrichten[0].text.includes('abgewehrt') && b.nachrichten[0].text.includes(a.name));
+});
+
+pruefe('[N] Scan: ohne Blocker exakt, Ergebnisse bleiben alle gespeichert', () => {
+  const { s, a, b } = zweiGalaxien();
+  S.baueAufklaerung(s, a.id, 'verstaerker', 5);
+  a.tech.geschuetzscan = true; a.tech.einheitenscan_2 = true; // eine der "oder"-Wahlen
+  b.einheiten.hektor = 123; b.einheiten.jason = 45;
+  const g = S.scanne(s, a.id, b.id, 'geschuetz');
+  assert.strictEqual(g.genauigkeit, 1);
+  assert.strictEqual(g.daten.einheiten.hektor, 123);
+  assert.strictEqual(g.daten.einheiten.jason, undefined); // Schiffe nicht im Geschützscan
+  const e = S.scanne(s, a.id, b.id, 'einheiten');
+  assert.strictEqual(e.daten.einheiten.jason, 45);
+  S.scanne(s, a.id, b.id, 'einheiten');
+  assert.strictEqual(s.scans[a.id][b.id].einheiten.length, 2);
+  assert.strictEqual(S.letzterScan(s, a.id, b.id, 'geschuetz'), g);
+  // [N] Teilen per Link: jeder mit dem Link kann den Scan sehen
+  assert.strictEqual(S.scanNachId(s, g.id), g);
+  assert.strictEqual(S.scanLink(g), '[scan:' + g.id + ']');
+  // [N] Höchstens die letzten 10 je Scanart
+  a.kristall = 1e9;
+  for (let i = 0; i < 12; i++) S.scanne(s, a.id, b.id, 'einheiten');
+  assert.strictEqual(s.scans[a.id][b.id].einheiten.length, 10);
+});
+
+pruefe('[N] Scan: Galaxie-Blocker zählen für alle Mitglieder gleich verteilt', () => {
+  const { s, a, b } = zweiGalaxien();
+  const g = S.galaxieVon(s, b);
+  const n = S.mitglieder(s, g.id).length;
+  g.blocker = n * 10;
+  assert.strictEqual(S.blockerVon(s, b.id), 10);
+  S.baueAufklaerung(s, a.id, 'verstaerker', 20);
+  const r = S.scanne(s, a.id, b.id, 'sektor');
+  assert.strictEqual(r.genauigkeit, 0.5);
+});
+
+
+pruefe('[N] Kampfberichte im Postfach: jeder Tick plus Abschlussbericht', () => {
+  const { s, a, b } = zweiGalaxien();
+  b.einheiten.herakles = 50;
+  a.einheiten.odysseus = 100; a.einheiten.autolykos = 500;
+  S.sendeFlotte(s, a.id, b.id, 'angriff', { odysseus: 100, autolykos: 500 });
+  for (let i = 0; i < C.FLUG_ANGRIFF + C.OP_ANGRIFF; i++) S.tick(s);
+  const ticks = s.berichte.filter((x) => x.ziel === b.id).length;
+  for (const p of [a, b]) {
+    const ein = S.posteingang(s, p.id);
+    assert.strictEqual(ein.filter((x) => x.art === 'kampf').length, ticks);
+    const ab = ein.filter((x) => x.art === 'abschluss');
+    assert.strictEqual(ab.length, 1);
+    assert.strictEqual(ab[0].abschluss.ticks, ticks);
+  }
+});
+
+
+pruefe('[Lesart] Verstärker brauchen Sektorscan, Blocker die Optoelektrischen Störfelder', () => {
+  const s = neu(false);
+  const p = Object.values(s.spieler).find((x) => !x.npc);
+  assert.throws(() => S.baueAufklaerung(s, p.id, 'verstaerker', 1), /Sektorscan/);
+  assert.throws(() => S.baueAufklaerung(s, p.id, 'blocker', 1), /Störfelder/);
+  p.tech.stoerfelder = true;
+  S.baueAufklaerung(s, p.id, 'blocker', 3);
+  assert.strictEqual(p.blocker, 3);
+});
+
 console.log('\n' + ok + ' bestanden, ' + fail + ' fehlgeschlagen.');
 process.exit(fail ? 1 : 0);

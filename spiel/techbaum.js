@@ -51,15 +51,15 @@
 
     // ---------------- Aufklärung ----------------
     observatorium: { name: 'Observatorium', art: 'gebaeude', braucht: ['wiederverwendbare_traeger'], wirkung: '' },
-    stoerfelder: { name: 'Optoelektrische Störfelder', art: 'forschung', braucht: ['observatorium'], wirkung: '' },
+    stoerfelder: { name: 'Optoelektrische Störfelder', art: 'forschung', braucht: ['observatorium'], wirkung: 'Scanblocker baubar [Lesart nach dem Namen]' },
     ortungssystem: { name: 'Intergalaktisches Ortungssystem', art: 'gebaeude', braucht: ['observatorium'], wirkung: '' },
-    sektorscan: { name: 'Sektorscan', art: 'forschung', braucht: ['observatorium'], wirkung: '' },
-    einheitenscan: { name: 'Einheitenscan', art: 'forschung', braucht: ['sektorscan'], oder: 'scan_1', wirkung: '' },
-    geschuetzscan: { name: 'Geschützscan', art: 'forschung', braucht: ['sektorscan'], oder: 'scan_1', wirkung: '' },
+    sektorscan: { name: 'Sektorscan', art: 'forschung', braucht: ['observatorium'], wirkung: 'Sektorscan und Scanverstärker [GN/Lesart]' },
+    einheitenscan: { name: 'Einheitenscan', art: 'forschung', braucht: ['sektorscan'], oder: 'scan_1', wirkung: 'Einheitenscan: Typ und Anzahl der Schiffe [GN]' },
+    geschuetzscan: { name: 'Geschützscan', art: 'forschung', braucht: ['sektorscan'], oder: 'scan_1', wirkung: 'Geschützscan: Typ und Anzahl der Geschütze [GN]' },
     geschuetzscan_2: { name: 'Geschützscan', art: 'forschung', braucht: ['einheitenscan'], oder: 'scan_e', gleich: 'geschuetzscan', wirkung: '' },
-    militaerscan: { name: 'Militärscan', art: 'forschung', braucht: ['einheitenscan'], oder: 'scan_e', wirkung: '' },
-    erw_militaerscan: { name: 'Erweiterter Militärscan', art: 'forschung', braucht: ['militaerscan'], wirkung: '' },
-    nachrichtenscan: { name: 'Nachrichtenscan', art: 'forschung', braucht: ['geschuetzscan'], oder: 'scan_g', wirkung: '' },
+    militaerscan: { name: 'Militärscan', art: 'forschung', braucht: ['einheitenscan'], oder: 'scan_e', wirkung: 'Militärscan: Zusammenstellung der Flotten [GN]' },
+    erw_militaerscan: { name: 'Erweiterter Militärscan', art: 'forschung', braucht: ['militaerscan'], wirkung: 'Militärscan zeigt auch, wo die Flotten sind [GN]' },
+    nachrichtenscan: { name: 'Nachrichtenscan', art: 'forschung', braucht: ['geschuetzscan'], oder: 'scan_g', wirkung: 'Nachrichtenscan: Nachrichten des Ziels [GN]' },
     einheitenscan_2: { name: 'Einheitenscan', art: 'forschung', braucht: ['geschuetzscan'], oder: 'scan_g', gleich: 'einheitenscan', wirkung: '' },
     erw_nachrichtenscan: { name: 'Erweiterter Nachrichtenscan', art: 'forschung', braucht: ['nachrichtenscan'], wirkung: '' },
 

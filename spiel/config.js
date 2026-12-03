@@ -106,6 +106,16 @@
     // ---------------------------------------------------------------
     NPC_BAU_INTERVALL: 8, // [PLATZHALTER] GN: "mindestens einmal täglich, meist öfter"
     NPC_VERTEIDIGUNG_ANTEIL: [0.2, 0.6], // [PLATZHALTER] zufälliger Teil der Flotte
+    // ---------------------------------------------------------------
+    // Aufklärung: Scans, Scanverstärker, Scanblocker
+    // ---------------------------------------------------------------
+    SCAN_HISTORIE: 10, // [N] je Spieler und Scanart werden die letzten 10 Scans automatisch gespeichert
+    SCAN_KOSTEN: { sektor: 2000, einheiten: 4000, geschuetz: 4000, militaer: 8000, nachrichten: 8000 }, // [GN] Kristall je Scan
+    VERSTAERKER_KOSTEN: { metall: 500, kristall: 1000 }, // [PLATZHALTER] je Scanverstärker
+    BLOCKER_KOSTEN: { metall: 500, kristall: 1000 }, // [PLATZHALTER] je Scanblocker
+    // [N] Genauigkeit = (V − B) / V, linear. Ab B ≥ V scheitert der Scan (Spielkonzept 2.7).
+    NPC_BLOCKER_ANTEIL: 0.05, // [PLATZHALTER] Teil des NPC-Budgets für Scanblocker (GN: Vorlagen enthalten Scanblocker)
+
     // Nur zum Testen [PLATZHALTER]: NPCs starten mit einem zufälligen Vorsprung von
     // 0 bis 5 Tagen Einkommen, damit die Galaxien unterschiedlich große Ziele haben.
     NPC_VORSPRUNG_TAGE: [0, 5],

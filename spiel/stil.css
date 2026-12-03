@@ -122,3 +122,18 @@ input.breit { width: 100%; }
 button.mini { padding: 0 6px; font-size: 12px; }
 tr.ungelesen td { background: rgba(95,168,255,.08); }
 table.galaxie td:last-child { white-space: nowrap; }
+
+/* ---------- Ziel und Roboter auf der Startseite ---------- */
+.ziel-raster { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 18px; }
+.roboterbox { display: flex; flex-direction: column; gap: 4px; background: #0f1626; border: 2px solid var(--warn); border-radius: 10px; padding: 12px 14px; }
+.riesig { font-size: 40px; font-weight: 800; line-height: 1.1; color: #fff; }
+.roboterchip { border-color: var(--warn); }
+.kopfzeile a.chip { color: var(--text); }
+ol.weg { list-style: none; padding-left: 0; margin: 8px 0 0; }
+ol.weg li { margin: 5px 0; }
+ol.weg li.erledigt { color: var(--gut); }
+.scans { display: inline-flex; gap: 2px; margin-right: 6px; }
+.scans button.hat, button.mini.hat { border-color: var(--gut); }
+button.mini.fehl { border-color: var(--schlecht); }
+code { background: #0b1019; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+@media (max-width: 800px) { .ziel-raster { grid-template-columns: 1fr; } }

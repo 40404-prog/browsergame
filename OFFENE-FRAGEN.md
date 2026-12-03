@@ -124,6 +124,17 @@ Noch meine Deutung [Lesart]:
 - Testhilfen (nur Prototyp): Galaxien mit NPCs auf 12 auffüllen, NPC-Vorsprung 0 bis 5 Tage
   Einkommen [PLATZHALTER], NPCs dürfen sofort alle Einheiten bauen (abschaltbar; GN: erst wenn
   ein Spieler sie gebaut hat), Testspieler 1 ist per Schalter immer Kommandant [N].
+- Scans: Kosten [GN] (Sektor 2.000, Einheiten/Geschütz 4.000, Militär/Nachrichten 8.000 Kristall).
+  Genauigkeit [N] (V − B)/V, ab B ≥ V gescheitert, das Ziel erfährt es [GN]. [Lesart] Keine
+  zusätzliche Zufallsschwankung (GN hatte eine). Verzerrung: jede Zahl liegt bis zu (1 − Genauigkeit)
+  daneben; Nachrichten sind mit der Wahrscheinlichkeit der Genauigkeit lesbar.
+- Verstärker und Blocker: Kosten je 500 Metall und 1.000 Kristall [PLATZHALTER], sofort fertig
+  [Lesart]. Verstärker brauchen den Sektorscan, Blocker die „Optoelektrischen Störfelder“
+  [Lesart nach dem Namen]. Galaxie-Blocker aus der Kasse zählen für alle gleich verteilt [N].
+  NPCs stecken 5 % ihres Budgets in Blocker [PLATZHALTER].
+- Scan-Datenbank [N]: automatisch, je Ziel und Scanart die letzten 10, teilbar per Link.
+- Kampfberichte im Postfach [N]: jeder Kampftick einzeln plus Abschlussbericht. [PLATZHALTER]
+  Höchstens 1.000 Systemnachrichten im Speicher des Prototyps.
 - Inaktiv: Im Prototyp gibt es keine Anmeldung. „inaktiv setzen“ in der Verwaltung ist
   nur zum Testen.
 
@@ -131,7 +142,7 @@ Noch meine Deutung [Lesart]:
 
 Allianzen, Meta (Menüpunkte und Foren sind vorbereitet), Allianz- und Metasteuer, Ämter außer
 dem Kommandanten, Kassenchef, Einladungen, Verträge und Krieg,
-Scanwirkung/Scanner/Blocker, Recyclen, Handel, Kommandozentrale (1 % Schutz je Stufe),
+Allianz- und Metascanner, Interstellare Datenbank (Scans teilen in der Galaxie), Recyclen, Handel, Kommandozentrale (1 % Schutz je Stufe),
 Aufbauhilfe, Urlaubsmodus, echte Inaktivität, Ionensturm, Ranglisten, Rundenende,
 1/6-Grenze für mehrere Angreifer und Kriegsgrenze, Flotte 1/2/Orbit-Aufteilung, „Erneuern“ der NPCs,
 Handyansicht.

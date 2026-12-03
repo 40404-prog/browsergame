@@ -35,9 +35,16 @@ Oben siehst du die Zeit, deine Rohstoffe und was gerade läuft:
 
 Links ist das **Menü**. Jede Gruppe lässt sich auf- und zuklappen:
 
-- **🏠 Start**: Deine Galaxie auf einen Blick. Bei jedem Mitglied siehst du
+- **🏠 Start**: Oben steht dein Ziel (möglichst viele Bergbauroboter) mit den
+  Schritten dorthin und deinen Robotern (kaufen direkt dort). Darunter deine Galaxie auf einen Blick. Bei jedem Mitglied siehst du
   anfliegende Angriffe (⚔), Verteidiger (🛡) und eigene Flotten mit Ankunftszeit.
   „Verteidigen“ schickt dich mit einem Klick zur Flotte, das Ziel ist schon eingetragen.
+- **🔭 Aufklärung**: Scanverstärker und Scanblocker bauen, Spieler scannen
+  (Sektor, Einheiten, Geschütz, Militär, Nachrichten) und die Scan-Datenbank
+  (je Ziel und Scanart die letzten 10, automatisch gespeichert). Schneller: in
+  jeder Galaxieansicht scannen die Buchstaben S E G M N hinter jedem Spieler
+  sofort. Einen Scan teilst du mit „Im Galaxie-Chat teilen“ oder „Link kopieren“
+  (Text wie `[scan:sc12]`, funktioniert in Chat, Briefen und Forum).
 - **Mein Planet**: Übersicht (Rohstoffe, Produktion, Roboter kaufen),
   Konstruktion und Forschung (mit **Warteschlange**: „Vormerken“ legt fest, was
   danach automatisch startet), Einheiten, Flotte (mit **Kampfvorschau**; bei
@@ -46,8 +53,8 @@ Links ist das **Menü**. Jede Gruppe lässt sich auf- und zuklappen:
 - **Galaxie**: Mitglieder und Flotten, **Kommandant und Verwaltung** (Wahl des
   Kommandanten, Steuer, Kasse, Troja bauen, Ausschluss) und das **Forum**
   (Themen schreiben, antworten, lesen, Daumen hoch/runter).
-- **Kontakt**: **Briefe** an andere Spieler (Posteingang, Gesendet, Antworten,
-  Spieler blockieren) und der **Chat**. Der Chat ist ein Fenster unten rechts,
+- **Kontakt**: **Postfach** mit Briefen und Kampfberichten (Tick für Tick ⚔
+  und am Ende ein Abschlussbericht 🏁), Gesendet, Antworten, Spieler blockieren und der **Chat**. Der Chat ist ein Fenster unten rechts,
   umschaltbar zwischen Alle, Galaxie und Privatchats zu zweit. In der
   Galaxieansicht öffnen ✉ und 💬 direkt einen Brief oder Privatchat.
 - **Allianz** und **Meta**: kommen später.
@@ -87,5 +94,5 @@ starten. Jede Zahl ist markiert: `[GN]`, `[N]` (von dir) oder `[PLATZHALTER]`.
 ## 5. Automatische Prüfungen (nur falls gewünscht)
 
 Wer Node.js installiert hat, kann im Ordner `node tests/tests.js` ausführen.
-Das prüft 78 Regeln, darunter das GN-Rechenbeispiel. Für das Spielen ist das
+Das prüft 83 Regeln, darunter das GN-Rechenbeispiel. Für das Spielen ist das
 nicht nötig.

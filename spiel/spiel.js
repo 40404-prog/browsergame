@@ -49,6 +49,7 @@
       foren: {},
       briefe: [],
       chat: {},
+      scans: {},
       bekannteTypen: [],
       naechsteId: 1,
     };
@@ -109,6 +110,7 @@
       metall: C.START_METALL, kristall: C.START_KRISTALL, ehre: 0,
       roboter: { metall: C.START_ROBOTER_METALL, kristall: C.START_ROBOTER_KRISTALL },
       einheiten: leer(),
+      verstaerker: 0, blocker: 0,
       bau: [],
       reparatur: null,
       nachrichten: [],
@@ -330,6 +332,10 @@
         sp.einheiten[t] += m;
       }
     }
+    // [GN] NPC-Vorlagen enthalten Scanblocker (NPCs haben keine Verstärker).
+    const bl = Math.min(Math.floor((budget * C.NPC_BLOCKER_ANTEIL) / (C.BLOCKER_KOSTEN.metall + C.BLOCKER_KOSTEN.kristall)),
+      Math.floor(sp.metall / C.BLOCKER_KOSTEN.metall), Math.floor(sp.kristall / C.BLOCKER_KOSTEN.kristall));
+    if (bl > 0) { sp.metall -= bl * C.BLOCKER_KOSTEN.metall; sp.kristall -= bl * C.BLOCKER_KOSTEN.kristall; sp.blocker = (sp.blocker || 0) + bl; }
     let robBudget = Math.floor(budget * v.roboter);
     for (let i = 0; i < 500; i++) {
       const p = roboterPreis(s, sp.id);
@@ -435,11 +441,19 @@
         id: 'b' + s.naechsteId++, tick: t, ziel, zielName: zp.name, phase,
         angreifer: angreifer.map((g, i) => ({ name: namenVon(s, g.id), vorher: g.einheiten, verluste: erg.verlusteAngreifer[i], beute: erg.beute[i] })),
         verteidiger: verteidiger.map((g, i) => ({ name: namenVon(s, g.id), vorher: g.einheiten, verluste: erg.verlusteVerteidiger[i] })),
-        gekapert: erg.gekapert, kaperInfo: erg.kaperInfo,
+        gekapert: erg.gekapert, kaperInfo: erg.kaperInfo, flottenIds: fl.map((f) => f.id),
         beteiligte: [...new Set([ziel, ...fl.map((f) => f.besitzer), ...(phase === 'voll' || phase === 'vor1' ? helfer.map((h) => h.besitzer) : [])])],
       };
       s.berichte.unshift(bericht);
       if (s.berichte.length > 300) s.berichte.length = 300;
+      // [N] Kampfberichte kommen Tick für Tick ins Postfach.
+      const angr = [...new Set(fl.map((f) => s.spieler[f.besitzer].name))].join(', ');
+      const robo = erg.gekapert.metall + erg.gekapert.kristall;
+      for (const pid of bericht.beteiligte) {
+        systemBrief(s, pid, 'Kampfbericht Tick ' + t + ': ' + angr + ' → ' + zp.name + (phase === 'voll' ? '' : ' (Vorfeuer)'),
+          'Verluste Angreifer: ' + einheitenListe(erg.verlusteAngreifer) + '\nVerluste Verteidiger: ' + einheitenListe(erg.verlusteVerteidiger) + '\nGekaperte Roboter: ' + robo,
+          { art: 'kampf', berichtId: bericht.id });
+      }
     }
   }
 
@@ -498,6 +512,7 @@
     s.flotten = s.flotten.filter((f) => {
       if (Object.values(f.einheiten).some((n) => n > 0) || f.beute.metall + f.beute.kristall > 0) return true;
       if (f.status === 'im_ziel') abwehrPruefen(s, f); // ganz vernichtet
+      abschlussbericht(s, f);
       return false;
     });
     // 5. Reparatur
@@ -521,6 +536,7 @@
     f.status = 'rueckflug';
     f.rueckkehr = s.tick + f.flugzeit;
     abwehrPruefen(s, f);
+    abschlussbericht(s, f);
     // [N] Angreifer: zu wenig Träger beim Rückzug → überschüssige Jäger/Bomber gehen
     //     verloren, der Verteidiger kapert davon 20 %.
     // [Lesart] Verteidigungsflotten verlieren nichts (ihre Jäger/Bomber "bleiben im
@@ -780,15 +796,18 @@
   // [N] Galaxiegebäude werden aus der Kasse gebaut, Troja nur von Galaxie, Allianz oder Meta.
   function galaxieBaut(s, id, typ, anzahl) {
     if (!istKommandant(s, id)) fehler('Nur der Kommandant baut für die Galaxie.');
-    if (typ !== 'troja') fehler('Die Galaxie kann im Prototyp nur Troja bauen.');
+    if (typ !== 'troja' && typ !== 'blocker') fehler('Die Galaxie kann im Prototyp nur Troja und Scanblocker bauen.');
     anzahl = Math.floor(anzahl);
     if (!(anzahl > 0)) fehler('Anzahl muss mindestens 1 sein.');
     const g = galaxieVon(s, s.spieler[id]);
     g.kasse = g.kasse || { metall: 0, kristall: 0 };
-    const m = E[typ].kosten.metall * anzahl, k = E[typ].kosten.kristall * anzahl;
+    const preis = typ === 'blocker' ? C.BLOCKER_KOSTEN : E[typ].kosten;
+    const m = preis.metall * anzahl, k = preis.kristall * anzahl;
     if (m > g.kasse.metall || k > g.kasse.kristall) fehler('Nicht genug in der Galaxiekasse (' + m + ' Metall, ' + k + ' Kristall nötig).');
     g.kasse.metall -= m;
     g.kasse.kristall -= k;
+    // [N] Blocker der Galaxie zählen für alle Mitglieder; sofort fertig wie die eigenen [Lesart].
+    if (typ === 'blocker') { g.blocker = (g.blocker || 0) + anzahl; return; }
     g.bau = g.bau || [];
     g.bau.push({ typ, anzahl, fertig: s.tick + E[typ].bauzeit });
   }
@@ -839,6 +858,163 @@
     for (const z of Object.keys(g.ausschluss || {})) if (s.spieler[z] && s.spieler[z].galaxie === g.id) ausschlussPruefen(s, g.id, z);
   }
 
+  // ---------------- Aufklärung ----------------
+  const SCANS = {
+    sektor: { name: 'Sektorscan', kurz: 'S', tech: ['sektorscan'] },
+    einheiten: { name: 'Einheitenscan', kurz: 'E', tech: ['einheitenscan', 'einheitenscan_2'] },
+    geschuetz: { name: 'Geschützscan', kurz: 'G', tech: ['geschuetzscan', 'geschuetzscan_2'] },
+    militaer: { name: 'Militärscan', kurz: 'M', tech: ['militaerscan'] },
+    nachrichten: { name: 'Nachrichtenscan', kurz: 'N', tech: ['nachrichtenscan'] },
+  };
+  const kannScan = (sp, typ) => SCANS[typ].tech.some((k) => sp.tech[k]);
+  // [N] Blocker der Galaxie zählen für alle Mitglieder, gleich verteilt.
+  function blockerVon(s, id) {
+    const sp = s.spieler[id];
+    const g = galaxieVon(s, sp);
+    return (sp.blocker || 0) + Math.floor((g.blocker || 0) / Math.max(1, mitglieder(s, g.id).length));
+  }
+  // [N] Genauigkeit (V − B) / V, linear; B ≥ V: Scan scheitert. Ohne Verstärker kein Scan.
+  function genauigkeit(v, b) {
+    if (!(v > 0) || b >= v) return 0;
+    return (v - b) / v;
+  }
+  // [Lesart] Verzerrung: jede Zahl wird um bis zu (1 − Genauigkeit) nach oben oder unten verschoben.
+  const verzerre = (s, n, g) => Math.max(0, Math.round(n * (1 + (2 * zufall(s) - 1) * (1 - g))));
+  function baueAufklaerung(s, id, was, anzahl) {
+    const sp = s.spieler[id];
+    anzahl = Math.floor(anzahl);
+    if (!(anzahl > 0)) fehler('Anzahl muss mindestens 1 sein.');
+    if (was !== 'verstaerker' && was !== 'blocker') fehler('Unbekannt.');
+    // [Lesart] Verstärker brauchen den Sektorscan, Blocker die Optoelektrischen Störfelder
+    //          (der Name passt zu GNs EloKa-Satelliten). Beide sofort fertig.
+    if (was === 'verstaerker' && !sp.tech.sektorscan) fehler('Scanverstärker brauchen die Forschung Sektorscan.');
+    if (was === 'blocker' && !sp.tech.stoerfelder) fehler('Scanblocker brauchen die Forschung Optoelektrische Störfelder.');
+    const k = was === 'verstaerker' ? C.VERSTAERKER_KOSTEN : C.BLOCKER_KOSTEN;
+    if (k.metall * anzahl > sp.metall || k.kristall * anzahl > sp.kristall) fehler('Nicht genug Rohstoffe (' + k.metall * anzahl + ' Metall, ' + k.kristall * anzahl + ' Kristall nötig).');
+    sp.metall -= k.metall * anzahl;
+    sp.kristall -= k.kristall * anzahl;
+    sp[was] = (sp[was] || 0) + anzahl;
+  }
+  function scanne(s, id, ziel, typ) {
+    const sp = s.spieler[id], zp = s.spieler[ziel];
+    if (!zp) fehler('Ziel unbekannt.');
+    if (ziel === id) fehler('Dich selbst musst du nicht scannen.');
+    if (!SCANS[typ]) fehler('Unbekannte Scanart.');
+    if (!kannScan(sp, typ)) fehler(SCANS[typ].name + ' ist noch nicht erforscht.');
+    if (!(sp.verstaerker > 0)) fehler('Ohne Scanverstärker kein Scan. Baue zuerst Verstärker.');
+    const kosten = C.SCAN_KOSTEN[typ];
+    if (kosten > sp.kristall) fehler('Nicht genug Kristall (' + kosten + ' nötig).');
+    sp.kristall -= kosten;
+    const b = blockerVon(s, ziel);
+    const g = genauigkeit(sp.verstaerker, b);
+    if (g <= 0) {
+      // [GN] Der Gegner erfährt vom gescheiterten Scan und von wem er kam.
+      nachricht(s, zp, 'Deine Scanblocker haben einen ' + SCANS[typ].name + ' von ' + sp.name + ' abgewehrt.');
+      return scanSpeichern(s, id, { erfolg: false, typ, ziel, tick: s.tick, genauigkeit: 0 });
+    }
+    const z = (n) => verzerre(s, n, g);
+    const einh = (liste, quelle) => { const o = {}; for (const t of liste) { const n = z(quelle[t] || 0); if (n) o[t] = n; } return o; };
+    const unterwegs = s.flotten.filter((f) => f.besitzer === ziel);
+    const schiffeGesamt = {};
+    for (const t of C.SCHIFFE) schiffeGesamt[t] = (zp.einheiten[t] || 0) + unterwegs.reduce((a, f) => a + (f.einheiten[t] || 0), 0);
+    let daten;
+    if (typ === 'sektor') {
+      daten = {
+        punkte: z(punkte(s, ziel)), roboterMetall: z(zp.roboter.metall), roboterKristall: z(zp.roboter.kristall),
+        schiffe: z(Object.values(schiffeGesamt).reduce((a, n) => a + n, 0)),
+        geschuetze: z(C.GESCHUETZE.reduce((a, t) => a + (zp.einheiten[t] || 0), 0)),
+        metall: z(zp.metall), kristall: z(zp.kristall),
+      };
+    } else if (typ === 'einheiten') {
+      daten = { einheiten: einh(C.SCHIFFE, schiffeGesamt) };
+    } else if (typ === 'geschuetz') {
+      daten = { einheiten: einh(C.GESCHUETZE, zp.einheiten) };
+    } else if (typ === 'militaer') {
+      const erw = !!sp.tech.erw_militaerscan;
+      daten = {
+        flotten: [{ ort: 'Orbit (zu Hause)', einheiten: einh(C.SCHIFFE, zp.einheiten) },
+          ...unterwegs.map((f) => ({
+            ort: erw && zufall(s) < g ? (f.auftrag === 'angriff' ? 'Angriff auf ' : 'Verteidigung bei ') + s.spieler[f.ziel].name + ' (' + (f.status === 'hinflug' ? 'Hinflug' : f.status === 'im_ziel' ? 'im Ziel' : 'Rückflug') + ')'
+              : erw ? '#?%&§ (unlesbar)' : 'unterwegs (Ort braucht den Erweiterten Militärscan)',
+            einheiten: einh(C.SCHIFFE, f.einheiten),
+          }))],
+      };
+    } else {
+      // [Lesart] Jede Nachricht ist mit der Wahrscheinlichkeit der Genauigkeit lesbar, sonst verstümmelt.
+      daten = { nachrichten: zp.nachrichten.slice(0, 15).map((n) => ({ tick: n.tick, text: zufall(s) < g ? n.text : n.text.replace(/[^ ]/g, (c) => (zufall(s) < g ? c : '#')) })) };
+    }
+    return scanSpeichern(s, id, { erfolg: true, typ, ziel, tick: s.tick, genauigkeit: g, daten });
+  }
+  // [N] Scanergebnisse werden automatisch gespeichert: je Ziel und Scanart die letzten 10, neueste zuerst.
+  function scanSpeichern(s, id, bericht) {
+    if (!s.scans) s.scans = {};
+    bericht.id = 'sc' + s.naechsteId++;
+    bericht.von = id;
+    const db = s.scans[id] || (s.scans[id] = {});
+    const zu = db[bericht.ziel] || (db[bericht.ziel] = {});
+    const l = zu[bericht.typ] || (zu[bericht.typ] = []);
+    l.unshift(bericht);
+    if (l.length > C.SCAN_HISTORIE) l.length = C.SCAN_HISTORIE;
+    return bericht;
+  }
+  // [N] Scans lassen sich per Link teilen (in Chat, Briefen, Forum): [scan:<id>]
+  const scanLink = (b) => '[scan:' + b.id + ']';
+  function scanNachId(s, sid) {
+    for (const db of Object.values(s.scans || {})) for (const zu of Object.values(db)) for (const l of Object.values(zu)) {
+      const b = l.find((x) => x.id === sid);
+      if (b) return b;
+    }
+    return null;
+  }
+  // Neuester erfolgreicher Scan je Typ für ein Ziel
+  function letzterScan(s, id, ziel, typ) {
+    const l = (((s.scans || {})[id] || {})[ziel] || {})[typ] || [];
+    return l.find((b) => b.erfolg) || null;
+  }
+
+  // Liste mehrerer Verlust-Objekte als Text
+  function einheitenListe(liste) {
+    const o = {};
+    for (const v of liste) for (const [t, n] of Object.entries(v)) if (n) o[t] = (o[t] || 0) + n;
+    return Object.entries(o).map(([t, n]) => n + ' ' + E[t].name).join(', ') || 'keine';
+  }
+  // Systemnachricht ins Postfach (nur Menschen, NPCs lesen nicht)
+  function systemBrief(s, an, betreff, text, extra) {
+    const sp = s.spieler[an];
+    if (!sp || sp.npc) return;
+    if (!s.briefe) s.briefe = [];
+    s.briefe.unshift({ id: 'm' + s.naechsteId++, von: 'system', an, tick: s.tick, betreff, text, gelesen: false, ...extra });
+    // [PLATZHALTER] höchstens 1.000 Systemnachrichten insgesamt im Prototyp-Speicher
+    let n = 0;
+    s.briefe = s.briefe.filter((b) => b.von !== 'system' || ++n <= 1000);
+  }
+  // [N] Am Ende eines Angriffs ein Abschlussbericht für alle Beteiligten.
+  function abschlussbericht(s, f) {
+    if (f.auftrag !== 'angriff' || f.abschluss) return;
+    const teile = s.berichte.filter((b) => (b.flottenIds || []).includes(f.id));
+    if (!teile.length) return;
+    f.abschluss = true;
+    const zp = s.spieler[f.ziel];
+    const verlA = [], verlV = [], beteiligte = new Set();
+    for (const b of teile) {
+      verlA.push(b.angreifer[b.flottenIds.indexOf(f.id)].verluste);
+      for (const v of b.verteidiger) verlV.push(v.verluste);
+      for (const p of b.beteiligte) beteiligte.add(p);
+    }
+    const daten = {
+      angreifer: s.spieler[f.besitzer].name, ziel: zp.name, von: Math.min(...teile.map((b) => b.tick)), bis: Math.max(...teile.map((b) => b.tick)),
+      verlusteAngreifer: einheitenListe(verlA), verlusteVerteidiger: einheitenListe(verlV),
+      roboter: { ...f.beute }, uebrig: Object.entries(f.einheiten).filter(([, n]) => n).map(([t, n]) => n + ' ' + E[t].name).join(', ') || 'nichts',
+      ticks: teile.length, berichtIds: teile.map((b) => b.id),
+    };
+    for (const pid of beteiligte) {
+      systemBrief(s, pid, 'Abschlussbericht: ' + daten.angreifer + ' → ' + daten.ziel + ' (Tick ' + daten.von + '–' + daten.bis + ')',
+        'Kampfticks: ' + daten.ticks + '\nVerluste Angreifer: ' + daten.verlusteAngreifer + '\nVerluste Verteidiger: ' + daten.verlusteVerteidiger +
+        '\nGekaperte Roboter: ' + (f.beute.metall + f.beute.kristall) + ' (' + f.beute.metall + ' Metall, ' + f.beute.kristall + ' Kristall)\nAngreifer behält: ' + daten.uebrig,
+        { art: 'abschluss', abschluss: daten });
+    }
+  }
+
   // ---------------- Briefe ----------------
   // [N] Briefe zwischen Spielern.
   function sendeBrief(s, von, an, betreff, text) {
@@ -854,6 +1030,7 @@
     return b;
   }
   const posteingang = (s, id) => (s.briefe || []).filter((b) => b.an === id);
+  const berichtNachId = (s, bid) => s.berichte.find((b) => b.id === bid) || null;
   const postausgang = (s, id) => (s.briefe || []).filter((b) => b.von === id);
   function briefLesen(s, id, bid) {
     const b = (s.briefe || []).find((x) => x.id === bid && (x.an === id || x.von === id));
@@ -1022,7 +1199,8 @@
     baue, sendeFlotte, rueckruf, mitglieder, galaxieVon, globalerDurchschnitt, istNeuling, kosten,
     einkommen, techStatus, erfuellt, starteTech, brichAb, allesFreischalten, einheitForschung, macht,
     vormerken, ausSchlange, kampfVorschau, forum, forumDarf, forumThema, forumAntwort, forumBewerten,
-    sendeBrief, posteingang, postausgang, briefLesen, briefLoeschen,
+    SCANS, kannScan, blockerVon, genauigkeit, baueAufklaerung, scanne, letzterScan, scanLink, scanNachId,
+    sendeBrief, berichtNachId, posteingang, postausgang, briefLesen, briefLoeschen,
     blockieren, blockiert, privatKanal, chatDarf, chatLesen, chatSchreiben, privatChats,
     waehle, kommandantErmitteln, istKommandant, setzeTestKommandant, setzeSteuer, galaxieBaut, stimmeAusschluss, setzeInaktiv,
   };
