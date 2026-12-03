@@ -4,10 +4,18 @@
   const SPEICHER = 'browsergame-prototyp-stand';
 
   let s = laden();
-  if (!s || s.version !== 2) s = S.neuesSpiel({ seed: Date.now() });
+  const ersterBesuch = !s || s.version !== 2;
+  if (ersterBesuch) s = S.neuesSpiel({ seed: Date.now() });
   let ich = Object.values(s.spieler).find((p) => !p.npc).id;
-  let reiter = 'planet';
+  let reiter = ersterBesuch ? 'hilfe' : 'meinegalaxie';
   let tempo = 0;
+  let galAnsicht = null;
+  let suchText = '';
+  let vorschauHtml = '';
+  let forumThema = null;
+  let briefAnsicht = 'eingang';
+  let chatOffen = false;
+  let chatKanal = 'alle';
   let uhr = null;
   let rechner = { a: {}, v: {}, phase: 'voll', roboter: 1000, ergebnis: null };
 
@@ -20,6 +28,31 @@
     const h = Math.floor((min % 1440) / 60), m = min % 60;
     return 'Tag ' + tag + ', ' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
   }
+  // Ticks als Spielzeit lesbar machen (1 Tick = 15 Minuten)
+  function dauer(ticks) {
+    const min = ticks * C.TICK_MINUTEN;
+    const h = Math.floor(min / 60), m = min % 60;
+    if (!h) return m + ' Min';
+    return h + ' Std' + (m ? ' ' + m + ' Min' : '');
+  }
+  const tickText = (n) => n + (n === 1 ? ' Tick' : ' Ticks') + ' (' + dauer(n) + ')';
+  function fortschritt(start, ende) {
+    const p = Math.max(0, Math.min(100, Math.round(((s.tick - start) / Math.max(1, ende - start)) * 100)));
+    return `<span class="balken"><span style="width:${p}%"></span></span>`;
+  }
+  // Was fehlt an Rohstoffen? "" wenn genug da ist
+  function fehltText(p, m, k) {
+    const f = [];
+    if (m > p.metall) f.push(zahl(m - p.metall) + ' Metall');
+    if (k > p.kristall) f.push(zahl(k - p.kristall) + ' Kristall');
+    return f.length ? 'Es fehlen ' + f.join(' und ') + '.' : '';
+  }
+  function zielText(t) {
+    const z = E[t].ziele;
+    if (!z.length) return E[t].kaper ? 'Schießt nicht. Kapert je Schiff einen Bergbauroboter.' : E[t].schutz ? 'Schießt nicht. Hält je Tick ein Kaperschiff ab.' : '';
+    return 'Schießt auf: ' + z.map(([ty, w, a]) => E[ty].name + ' (' + String(w).replace('.', ',') + ' je Tick, ' + a + ' %)').join(', ');
+  }
+
   function laden() {
     try { const t = localStorage.getItem(SPEICHER); return t ? JSON.parse(t) : null; } catch (e) { return null; }
   }
@@ -58,29 +91,72 @@
   // ---------------- Kopf und Reiter ----------------
   function kopf() {
     const p = s.spieler[ich];
+    const ek = S.einkommen(p, s);
     const optionen = Object.values(s.spieler).map((q) =>
-      `<option value="${q.id}" ${q.id === ich ? 'selected' : ''}>${esc(q.name)}${q.npc ? ' (NPC)' : ''} – G${q.galaxie}</option>`).join('');
+      `<option value="${q.id}" ${q.id === ich ? 'selected' : ''}>${esc(q.name)}${q.npc ? ' (NPC)' : ''} – Galaxie ${q.galaxie}</option>`).join('');
     const tempoKnoepfe = C.TICK_SEKUNDEN_ECHT.map((t) =>
-      `<button data-a="tempo" data-w="${t}" class="${t === tempo ? 'an' : ''}">${t === 0 ? 'Pause' : '1 Tick / ' + t + ' s'}</button>`).join('');
-    return `<span class="titel">Prototyp</span>
-      <span>Tick <b>${s.tick}</b> <span class="leise">(${spielzeit(s.tick)})</span></span>
-      <span class="zeile">${tempoKnoepfe}
-        <button data-a="ticks" data-w="1">+1 Tick</button>
-        <button data-a="ticks" data-w="10">+10</button>
-        <button data-a="ticks" data-w="96">+1 Tag</button></span>
-      <span class="zeile">Du spielst als <select id="ichwahl">${optionen}</select></span>
-      <span>Metall <b>${zahl(p.metall)}</b> · Kristall <b>${zahl(p.kristall)}</b> · Ehre <b>${zahl(p.ehre || 0)}</b> · Roboter <b>${p.roboter.metall}</b>/<b>${p.roboter.kristall}</b> · Punkte <b>${zahl(S.punkte(s, ich))}</b></span>`;
+      `<button data-a="tempo" data-w="${t}" class="${t === tempo ? 'an' : ''}" title="${t === 0 ? 'Zeit anhalten' : 'Alle ' + t + ' Sekunden vergeht ein Tick (15 Minuten Spielzeit)'}">${t === 0 ? '⏸ Pause' : '▶ ' + t + ' s'}</button>`).join('');
+    const lauf = (slot, wort, ziel) => {
+      const a = p[slot];
+      const n = schlangeVon(p, slot).length;
+      const dahinter = n ? ` <span class="leise">+ ${n} vorgemerkt</span>` : '';
+      return a ? `<a href="#" data-a="reiter" data-w="${ziel}">${wort}: <b>${T[a.key].name}</b> ${fortschritt(a.start, a.fertig)} noch ${tickText(a.fertig - s.tick)}${dahinter}</a>`
+        : n ? `<a href="#" data-a="reiter" data-w="${ziel}" class="warn">${wort}: ${wartetText(p, schlangeVon(p, slot)[0])}</a>`
+        : `<a href="#" data-a="reiter" data-w="${ziel}" class="warn">${wort}: nichts läuft – jetzt starten</a>`;
+    };
+    const angriffe = s.flotten.filter((f) => f.ziel === ich && f.auftrag === 'angriff' && f.status !== 'rueckflug');
+    const warnung = angriffe.length ? `<div class="alarm">⚠ ${angriffe.length === 1 ? 'Ein Angriff kommt' : angriffe.length + ' Angriffe kommen'}:
+      ${angriffe.map((f) => esc(s.spieler[f.besitzer].name) + (f.status === 'im_ziel' ? ' – kämpft gerade im Orbit' : ' – Ankunft in ' + tickText(f.ankunft - s.tick))).join(' · ')}
+      <button data-a="reiter" data-w="bauen">Verteidigung bauen</button></div>` : '';
+    return `<div class="kopfzeile">
+        <span class="titel">Prototyp</span>
+        <span title="1 Tick = 15 Minuten Spielzeit">⏱ Tick <b>${s.tick}</b> <span class="leise">(${spielzeit(s.tick)})</span></span>
+        <span class="zeile">${tempoKnoepfe}
+          <button data-a="ticks" data-w="1" title="Einen Tick (15 Minuten) weiter">+1 Tick</button>
+          <button data-a="ticks" data-w="4" title="Eine Stunde weiter">+1 Std</button>
+          <button data-a="ticks" data-w="96" title="Einen Tag (96 Ticks) weiter">+1 Tag</button></span>
+        <span class="zeile" title="Wechsle zwischen deinen Testspielern, um alle Seiten selbst zu spielen">👤 <select id="ichwahl">${optionen}</select></span>
+      </div>
+      <div class="kopfzeile">
+        <span class="chip" title="Metall, Zuwachs je Tick">Metall <b>${zahl(p.metall)}</b> <span class="gut">+${zahl(ek.metall.summe)}</span></span>
+        <span class="chip" title="Kristall, Zuwachs je Tick">Kristall <b>${zahl(p.kristall)}</b> <span class="gut">+${zahl(ek.kristall.summe)}</span></span>
+        <span class="chip" title="Kampfwährung. Gibt es für Abschüsse und abgewehrte Angriffe. Ab ${zahl(C.EHRE_AB_ROBOTER)} Robotern nötig.">Ehre <b>${zahl(p.ehre || 0)}</b></span>
+        <span class="chip" title="Bergbauroboter: Metall / Kristall. Jeder bringt ${C.ERTRAG_JE_ROBOTER} je Tick.">Roboter <b>${p.roboter.metall}</b> / <b>${p.roboter.kristall}</b></span>
+        <span class="chip" title="Punkte: Roboter, Einheiten und 10 % der Rohstoffe">Punkte <b>${zahl(S.punkte(s, ich))}</b></span>
+      </div>
+      <div class="kopfzeile klein">${lauf('konstruktion', 'Konstruktion', 'konstruktion')} ${lauf('forschung', 'Forschung', 'forschung')}</div>
+      ${warnung}`;
   }
+  // Menü: aufklappbare Gruppen. Allianz und Meta kommen später.
   const REITER = [
-    ['planet', 'Planet'], ['konstruktion', 'Konstruktion'], ['forschung', 'Forschung'], ['bauen', 'Einheiten'], ['flotte', 'Flotte'],
-    ['meinegalaxie', 'Meine Galaxie'], ['galaxien', 'Alle Galaxien'],
-    ['berichte', 'Kampfberichte'], ['rechner', 'Kampfrechner'], ['test', 'Testwerkzeuge'], ['werte', 'Werte'], ['neu', 'Neues Spiel'],
+    ['Mein Planet', [['planet', 'Übersicht'], ['konstruktion', 'Konstruktion'], ['forschung', 'Forschung'], ['bauen', 'Einheiten'], ['flotte', 'Flotte']]],
+    ['Galaxie', [['meinegalaxie', 'Mitglieder und Flotten'], ['verwaltung', 'Kommandant und Verwaltung'], ['forum', 'Forum']]],
+    ['Kontakt', [['briefe', 'Briefe'], ['chat', 'Chat']]],
+    ['Allianz', [], 'Allianzen kommen später, mit eigener Seite und eigenem Forum.'],
+    ['Meta', [], 'Metas kommen später, mit eigener Seite und eigenem Forum.'],
+    ['Universum', [['galaxien', 'Alle Galaxien'], ['berichte', 'Kampfberichte']]],
+    ['Werkzeuge', [['hilfe', 'Hilfe'], ['rechner', 'Kampfrechner'], ['test', 'Testwerkzeuge'], ['werte', 'Werte'], ['neu', 'Neues Spiel']]],
   ];
+  const MENUE = 'browsergame-prototyp-menue';
+  let zu = (() => { try { return new Set(JSON.parse(localStorage.getItem(MENUE)) || ['Werkzeuge']); } catch (e) { return new Set(['Werkzeuge']); } })();
+  function menue() {
+    const zahlBerichte = s.berichte.filter((b) => b.beteiligte.includes(ich)).length;
+    const themen = (s.foren && s.foren['galaxie:' + s.spieler[ich].galaxie] || []).length;
+    const ungelesen = S.posteingang(s, ich).filter((b) => !b.gelesen).length;
+    const extra = { berichte: zahlBerichte, forum: themen, briefe: ungelesen };
+    const knopf = ([k, v]) => k === 'chat' ? `<button data-a="chatauf" class="${chatOffen ? 'aktiv' : ''}">💬 ${v} ${chatOffen ? '(offen)' : ''}</button>` : `<button data-a="reiter" data-w="${k}" class="${k === reiter ? 'aktiv' : ''}">${v}${extra[k] ? ' <span class="zaehler">' + extra[k] + '</span>' : ''}</button>`;
+    return `<button data-a="reiter" data-w="meinegalaxie" class="start ${reiter === 'meinegalaxie' ? 'aktiv' : ''}">🏠 Start</button>
+      ${REITER.map(([gruppe, liste, spaeter]) => {
+        const offen = !zu.has(gruppe) || liste.some(([k]) => k === reiter);
+        return `<details class="gruppe" data-gruppe="${gruppe}" ${offen ? 'open' : ''}><summary>${gruppe}</summary>
+          ${liste.length ? liste.map(knopf).join('') : `<p class="leise klein spaeter">${spaeter}</p>`}</details>`;
+      }).join('')}`;
+  }
 
   // ---------------- Seiten ----------------
   function planet() {
     const p = s.spieler[ich];
-    const ek = S.einkommen(p);
+    const ek = S.einkommen(p, s);
     const preis1 = S.roboterPreis(s, ich);
     const gebaeude = Object.keys(T).filter((k) => T[k].art === 'gebaeude' && p.tech[k]).map((k) => T[k].name);
     const forschungen = Object.keys(T).filter((k) => T[k].art === 'forschung' && p.tech[k]).length;
@@ -114,7 +190,7 @@
         <table><tr><th></th><th class="z">Metall</th><th class="z">Kristall</th></tr>
           <tr><td>Minen <span class="leise">(${esc(ek.metall.mineName)} / ${esc(ek.kristall.mineName)})</span></td><td class="z">${zahl(ek.metall.mine)}</td><td class="z">${zahl(ek.kristall.mine)}</td></tr>
           <tr><td>Bergbauroboter <span class="leise">(${p.roboter.metall} / ${p.roboter.kristall} × ${C.ERTRAG_JE_ROBOTER})</span></td><td class="z">${zahl(ek.metall.roboter)}</td><td class="z">${zahl(ek.kristall.roboter)}</td></tr>
-          <tr><td>Galaxiesteuer <span class="leise">(noch nicht im Prototyp)</span></td><td class="z">− ${zahl(ek.metall.steuer)}</td><td class="z">− ${zahl(ek.kristall.steuer)}</td></tr>
+          <tr><td>Galaxiesteuer <span class="leise">(${S.galaxieVon(s, p).steuer || 0} %, legt der Kommandant fest)</span></td><td class="z">− ${zahl(ek.metall.steuer)}</td><td class="z">− ${zahl(ek.kristall.steuer)}</td></tr>
           <tr><th>Summe</th><th class="z">${zahl(ek.metall.summe)}</th><th class="z">${zahl(ek.kristall.summe)}</th></tr>
           <tr><td class="leise">Pro Tag (96 Ticks)</td><td class="z leise">${zahl(ek.metall.summe * 96)}</td><td class="z leise">${zahl(ek.kristall.summe * 96)}</td></tr>
         </table></div>
@@ -142,111 +218,469 @@
     </div>`;
   }
 
-  const STATUS = { fertig: ['fertig', 'gut'], laeuft: ['läuft', 'warn'], moeglich: ['möglich', ''], gesperrt: ['gesperrt', 'leise'], ausgeschlossen: ['ausgeschlossen (oder)', 'leise'], aus: ['nicht im Spiel', 'leise'], frei: ['frei', 'gut'] };
+  // "Was als Nächstes?" – konkrete Vorschläge mit Knopf
+  function naechsteSchritte(p) {
+    const tipps = [];
+    const angriffe = s.flotten.filter((f) => f.ziel === ich && f.auftrag === 'angriff' && f.status !== 'rueckflug');
+    if (angriffe.length) tipps.push(`<li class="schlecht">Du wirst angegriffen. Baue Geschütze und Patroklos (Schutzschiffe), oder bitte deine Galaxie um Verteidigung.
+      <button data-a="reiter" data-w="bauen">Zu den Einheiten</button></li>`);
+    const vorschlag = (art, slot, wort) => {
+      if (p[slot] || schlangeVon(p, slot).length) return;
+      const moeglich = Object.keys(T).filter((k) => T[k].art === art && S.techStatus(p, k) === 'moeglich').slice(0, 3);
+      if (!moeglich.length) return;
+      tipps.push(`<li>Keine ${wort} läuft. Vorschläge: ${moeglich.map((k) => {
+        const b = T[k];
+        const fehlt = fehltText(p, b.kosten.metall, b.kosten.kristall);
+        return `<button data-a="tech" data-w="${k}" ${fehlt ? 'disabled' : ''} title="${esc((b.wirkung || 'noch ohne Wirkung') + ' · ' + zahl(b.kosten.metall) + ' Metall, ' + zahl(b.kosten.kristall) + ' Kristall, ' + tickText(b.dauer) + (fehlt ? ' · ' + fehlt : ''))}">${b.name}</button>`;
+      }).join(' ')}</li>`);
+    };
+    vorschlag('gebaeude', 'konstruktion', 'Konstruktion');
+    vorschlag('forschung', 'forschung', 'Forschung');
+    if (S.erfuellt(p, 'extraktoren') && S.roboterPreis(s, ich) <= p.metall) tipps.push('<li>Du kannst Bergbauroboter kaufen (unten). Jeder bringt ' + C.ERTRAG_JE_ROBOTER + ' Rohstoffe je Tick.</li>');
+    const schiffe = C.SCHIFFE.some((t) => p.einheiten[t] > 0);
+    if (schiffe && !p.tech.marineakademie) tipps.push('<li>Du hast Schiffe, aber noch keine Marineakademie. Ohne sie kannst du keine Flotte losschicken.</li>');
+    if (!p.forschung && !p.konstruktion && !tipps.length) tipps.push('<li>Alles läuft. Lass die Zeit laufen (oben ▶) oder spule vor.</li>');
+    if (p.forschung && p.konstruktion && !angriffe.length) tipps.push('<li class="leise">Konstruktion und Forschung laufen. Lass die Zeit laufen (oben ▶ oder „+1 Std“).</li>');
+    return `<div class="panel hinweis"><h2>Was als Nächstes?</h2><ul>${tipps.join('')}</ul></div>`;
+  }
+
+  // Warum startet der erste Auftrag der Warteschlange noch nicht?
+  function wartetText(p, k) {
+    const offen = T[k].braucht.filter((x) => !S.erfuellt(p, x)).map((x) => T[x].name);
+    if (offen.length) return T[k].name + ' wartet, bis ' + offen.join(', ') + ' fertig ist.';
+    return T[k].name + ' wartet auf Rohstoffe. ' + fehltText(p, T[k].kosten.metall, T[k].kosten.kristall);
+  }
+  const schlangeVon = (p, slot) => (p.warteschlange ? p.warteschlange[slot] : []);
+  const STATUS = { fertig: ['fertig', 'gut'], laeuft: ['läuft', 'warn'], geplant: ['vorgemerkt', 'warn'], moeglich: ['möglich', ''], gesperrt: ['gesperrt', 'leise'], ausgeschlossen: ['ausgeschlossen (oder)', 'leise'], aus: ['nicht im Spiel', 'leise'], frei: ['frei', 'gut'] };
 
   function techSeite(art) {
     const p = s.spieler[ich];
     const slot = art === 'forschung' ? 'forschung' : 'konstruktion';
+    const wort = art === 'forschung' ? 'Forschung' : 'Konstruktion';
     const keys = Object.keys(T).filter((k) => T[k].art === art);
-    const reihen = (filter) => keys.filter((k) => filter(S.techStatus(p, k))).map((k) => {
+    const braucht = (b) => b.braucht.map((x) => `<span class="${S.erfuellt(p, x) ? 'gut' : 'schlecht'}">${S.erfuellt(p, x) ? '✓' : '✗'} ${T[x].name}</span>`).join(', ') || '–';
+    const laufend = p[slot];
+    const q = schlangeVon(p, slot);
+    // Gesperrt, aber alles Fehlende läuft schon oder ist vorgemerkt → vormerkbar
+    const kommt = (x) => S.erfuellt(p, x) || ['laeuft', 'geplant'].includes(S.techStatus(p, x));
+    const planbar = (k) => S.techStatus(p, k) === 'gesperrt' && T[k].braucht.every(kommt);
+    // Laufend und Warteschlange
+    let ende = laufend ? laufend.fertig : s.tick;
+    const schlangeZeilen = q.map((k, i) => {
       const b = T[k];
-      const st = S.techStatus(p, k);
-      const [txt, cls] = STATUS[st];
-      const braucht = b.braucht.map((x) => `<span class="${S.erfuellt(p, x) ? 'gut' : 'schlecht'}">${T[x].name}</span>`).join(', ') || '–';
-      const knopf = st === 'moeglich' ? `<button data-a="tech" data-w="${k}">${art === 'forschung' ? 'Erforschen' : 'Bauen'}</button>`
-        : st === 'laeuft' ? `<button data-a="abbruch" data-w="${slot}">Abbrechen</button>` : '';
-      return `<tr><td><b>${b.name}</b>${b.oder ? ' <span class="warn">oder</span>' : ''}<br><span class="leise">${esc(b.wirkung || 'noch ohne Wirkung im Prototyp')}</span></td>
-        <td class="${cls}">${txt}${st === 'laeuft' ? '<br>Tick ' + p[slot].fertig : ''}</td>
-        <td class="z">${zahl(b.kosten.metall)} / ${zahl(b.kosten.kristall)}</td><td class="z">${b.dauer}</td><td>${braucht}</td><td>${knopf}</td></tr>`;
+      ende += b.dauer;
+      return `<tr><td class="z leise">${i + 1}.</td><td><b>${b.name}</b></td><td class="z">${zahl(b.kosten.metall)} / ${zahl(b.kosten.kristall)}</td>
+        <td class="leise">${tickText(b.dauer)} · frühestens fertig Tick ${ende}</td><td><button data-a="ausschlange" data-w="${k}">Entfernen</button></td></tr>`;
     }).join('');
-    const kopfz = '<tr><th>Name</th><th>Status</th><th class="z">Metall / Kristall <span class="platz">Platzhalter</span></th><th class="z">Ticks <span class="platz">Platzhalter</span></th><th>Braucht <span class="leise">(GN-Baum)</span></th><th></th></tr>';
-    const offen = reihen((st) => st === 'moeglich' || st === 'laeuft');
-    const fertig = reihen((st) => st === 'fertig');
-    const zu = reihen((st) => st === 'gesperrt' || st === 'ausgeschlossen' || st === 'aus');
-    return `<div class="panel"><h2>${art === 'forschung' ? 'Forschung' : 'Konstruktion'}</h2>
-      <p class="leise">Gleichzeitig läuft eine Konstruktion und eine Forschung. Abbruch: nicht Verbautes zurück plus 20 % des Verbauten (GN).
-      Die Verbindungen stammen aus dem GN-Technologiebaum, Kosten und Zeiten sind Platzhalter.</p>
-      <h3>Jetzt möglich</h3><div class="overflow"><table>${kopfz}${offen || '<tr><td class="leise">nichts</td></tr>'}</table></div>
-      <h3>Noch gesperrt</h3><div class="overflow"><table>${kopfz}${zu || '<tr><td class="leise">nichts</td></tr>'}</table></div>
-      <h3>Fertig</h3><div class="overflow"><table>${kopfz}${fertig || '<tr><td class="leise">nichts</td></tr>'}</table></div></div>`;
+    const wartet = !laufend && q.length ? `<p class="warn">${wartetText(p, q[0])}</p>` : '';
+    const oben = `<div class="panel abschnitt"><h2>${wort}: läuft und geplant</h2>
+      ${laufend ? `<div class="laufend"><div><span class="etikett">Läuft gerade</span><br><b class="gross-wert">${T[laufend.key].name}</b></div>
+        <div>${fortschritt(laufend.start, laufend.fertig)} fertig in <b>${tickText(laufend.fertig - s.tick)}</b> <span class="leise">(Tick ${laufend.fertig})</span></div>
+        <button data-a="abbruch" data-w="${slot}" title="Nicht Verbautes zurück plus 20 % des Verbauten (GN). Was darauf aufbaut, fliegt aus der Warteschlange.">Abbrechen</button></div>`
+        : `<p class="leise">Gerade läuft keine ${wort}.</p>`}
+      ${wartet}
+      <h3>Warteschlange (${q.length})</h3>
+      ${q.length ? `<div class="overflow"><table>${schlangeZeilen}</table></div>` : '<p class="leise">Leer. Mit „Vormerken“ legst du fest, was danach automatisch startet.</p>'}
+      <p class="leise klein">Bezahlt wird erst, wenn ein Auftrag startet. Fehlen dann Rohstoffe, wartet er, bis genug da ist. <span class="platz">Lesart</span></p></div>`;
+    const karte = (k) => {
+      const b = T[k];
+      const jetzt = !laufend && !q.length && S.techStatus(p, k) === 'moeglich' && !fehltText(p, b.kosten.metall, b.kosten.kristall);
+      const offen = b.braucht.filter((x) => !S.erfuellt(p, x)).map((x) => T[x].name);
+      return `<div class="karte"><h3>${b.name}${b.oder ? ' <span class="warn" title="Du kannst nur eines aus dieser Gruppe wählen">oder</span>' : ''}</h3>
+        <p class="leise klein">${esc(b.wirkung || 'noch ohne Wirkung im Prototyp')}</p>
+        <p class="werte"><b>${zahl(b.kosten.metall)}</b> Metall · <b>${zahl(b.kosten.kristall)}</b> Kristall<br><span class="leise">Dauer ${tickText(b.dauer)}</span></p>
+        ${jetzt ? `<button data-a="tech" data-w="${k}" class="an">${art === 'forschung' ? 'Jetzt erforschen' : 'Jetzt bauen'}</button>`
+          : `<button data-a="vormerken" data-w="${k}">Vormerken</button>`}
+        ${offen.length ? `<p class="warn klein">Startet nach: ${offen.join(', ')}</p>` : !jetzt && fehltText(p, b.kosten.metall, b.kosten.kristall) ? `<p class="schlecht klein">${fehltText(p, b.kosten.metall, b.kosten.kristall)}</p>` : ''}</div>`;
+    };
+    const moeglich = keys.filter((k) => S.techStatus(p, k) === 'moeglich');
+    const spaeter = keys.filter(planbar);
+    const gesperrtKeys = keys.filter((k) => ['gesperrt', 'ausgeschlossen', 'aus'].includes(S.techStatus(p, k)) && !planbar(k));
+    const gesperrt = gesperrtKeys.map((k) => {
+      const b = T[k], st = S.techStatus(p, k);
+      return `<tr><td><b>${b.name}</b><br><span class="leise">${esc(b.wirkung || '')}</span></td><td class="leise">${STATUS[st][0]}</td><td>${braucht(b)}</td><td class="z">${zahl(b.kosten.metall)} / ${zahl(b.kosten.kristall)}</td></tr>`;
+    }).join('');
+    const fertig = keys.filter((k) => S.techStatus(p, k) === 'fertig').map((k) => T[k].name);
+    return `${oben}
+      <div class="panel abschnitt"><h2>Jetzt möglich <span class="leise">(${moeglich.length})</span></h2>
+      ${moeglich.length ? `<div class="karten">${moeglich.map(karte).join('')}</div>` : '<p class="leise">Gerade ist nichts Neues möglich. Schau unten, was fehlt.</p>'}</div>
+      ${spaeter.length ? `<div class="panel abschnitt"><h2>Danach möglich <span class="leise">(${spaeter.length}, Voraussetzungen laufen oder sind vorgemerkt)</span></h2>
+        <div class="karten">${spaeter.map(karte).join('')}</div></div>` : ''}
+      <div class="panel"><details><summary>Noch gesperrt (${gesperrtKeys.length}) – was fehlt?</summary>
+        <div class="overflow"><table><tr><th>Name</th><th>Status</th><th>Braucht</th><th class="z">Metall / Kristall</th></tr>${gesperrt}</table></div></details></div>
+      <div class="panel"><details><summary>Fertig (${fertig.length})</summary><p>${fertig.join(', ') || '–'}</p></details></div>
+      <p class="leise klein">Es läuft immer eine Konstruktion und eine Forschung gleichzeitig. Kosten und Dauer sind Platzhalter, die Voraussetzungen kommen aus dem GN-Technologiebaum.</p>`;
   }
 
+  // Eine Galaxie als Tabelle, mit ein- und ausgehenden Flotten je Mitglied
+  function galaxieTabelle(gid) {
+    const p = s.spieler[ich];
+    const liste = S.mitglieder(s, gid).sort((a, b) => S.punkte(s, b.id) - S.punkte(s, a.id));
+    const flottenText = (fs, wer) => fs.map((f) => {
+      const eta = f.status === 'im_ziel' ? '<b>im Orbit</b>' : 'in ' + tickText(f.ankunft - s.tick);
+      return `<div class="flotte ${f.auftrag === 'angriff' ? 'angriff' : 'vert'}" title="${esc(einheitenText(f.einheiten))}">${f.auftrag === 'angriff' ? '⚔' : '🛡'} ${esc(s.spieler[wer(f)].name)} · ${eta} ${rueckrufKnopf(f)}</div>`;
+    }).join('');
+    const zeilen = liste.map((q, i) => {
+      const rein = s.flotten.filter((f) => f.ziel === q.id && f.status !== 'rueckflug');
+      const raus = s.flotten.filter((f) => f.besitzer === q.id && f.status !== 'rueckflug');
+      const knoepfe = q.id === ich ? '<span class="leise">du</span>'
+        : q.galaxie === p.galaxie ? `<button data-a="verteidigen" data-w="${q.id}">Verteidigen</button>`
+        : `<button data-a="zielwahl" data-w="${q.id}">Angreifen</button>`;
+      return `<tr class="${q.id === ich ? 'ich' : ''}"><td>${gid}:${q.platz}</td><td class="z">${i + 1}</td>
+        <td><b>${esc(q.name)}</b>${q.npc ? ' <span class="leise">(NPC)</span>' : ''}</td>
+        <td class="z">${zahl(S.punkte(s, q.id))}</td><td class="z">${q.roboter.metall + q.roboter.kristall}</td><td class="z">${zahl(S.macht(s, q.id))}</td>
+        <td>${flottenText(rein.filter((f) => f.auftrag === 'angriff'), (f) => f.besitzer) || '<span class="leise">–</span>'}</td>
+        <td>${flottenText(rein.filter((f) => f.auftrag === 'verteidigung'), (f) => f.besitzer) || '<span class="leise">–</span>'}</td>
+        <td>${flottenText(raus, (f) => f.ziel) || '<span class="leise">–</span>'}</td>
+        <td>${knoepfe}${q.id !== ich ? ` <button data-a="schreiben" data-w="${q.id}" title="Brief schreiben">✉</button> <button data-a="chatprivat" data-w="${q.id}" title="Privatchat">💬</button>` : ''}${!q.npc && q.id !== ich ? ` <button data-a="werden" data-w="${q.id}" title="Diesen Testspieler übernehmen">👤</button>` : ''}</td></tr>`;
+    }).join('');
+    return `<div class="overflow"><table class="galaxie"><tr><th>Koord.</th><th class="z">Rang</th><th>Name</th><th class="z">Punkte</th><th class="z">Roboter</th><th class="z">Macht</th>
+      <th>⚔ Angriffe auf ihn</th><th>🛡 Verteidiger unterwegs</th><th>Eigene Flotten unterwegs</th><th></th></tr>${zeilen}</table></div>`;
+  }
+
+  // Forum der eigenen Galaxie (Allianz und Meta folgen später)
+  function forumSeite() {
+    const p = s.spieler[ich];
+    const bereich = 'galaxie:' + p.galaxie;
+    const liste = S.forum(s, ich, bereich);
+    const name = (id) => (s.spieler[id] ? esc(s.spieler[id].name) : 'ehemaliges Mitglied');
+    const textHtml = (t) => esc(t).replace(/\n/g, '<br>');
+    const thema = liste.find((t) => t.id === forumThema);
+    if (thema) {
+      return `<div class="panel abschnitt"><p><button data-a="forumliste">◀ Alle Themen</button></p>
+        <h2>${esc(thema.titel)}</h2>
+        ${thema.beitraege.map((b, i) => {
+          const d = Object.values(b.daumen || {});
+          const mein = (b.daumen || {})[ich];
+          return `<div class="beitrag"><div class="beitrag-kopf"><b>${name(b.autor)}</b> <span class="leise klein">${spielzeit(b.tick)} · Tick ${b.tick}</span></div><div>${textHtml(b.text)}</div>
+            <div class="daumen"><button data-a="daumen" data-w="${thema.id}|${i}|1" class="${mein === 1 ? 'an' : ''}" title="Daumen hoch">👍 ${d.filter((x) => x === 1).length}</button>
+              <button data-a="daumen" data-w="${thema.id}|${i}|-1" class="${mein === -1 ? 'an' : ''}" title="Daumen runter">👎 ${d.filter((x) => x === -1).length}</button></div></div>`;
+        }).join('')}
+        <h3>Antworten</h3>
+        <textarea id="foAntwort" rows="4" placeholder="Deine Antwort"></textarea>
+        <p><button data-a="forumantwort" data-w="${thema.id}" class="an">Antwort senden</button></p></div>`;
+    }
+    const zeilen = liste.map((t) => {
+      const letzt = t.beitraege[t.beitraege.length - 1];
+      return `<tr><td><a href="#" data-a="forumoeffnen" data-w="${t.id}"><b>${esc(t.titel)}</b></a><br><span class="leise klein">von ${name(t.beitraege[0].autor)}</span></td>
+        <td class="z">${t.beitraege.length - 1}</td><td class="leise klein">${name(letzt.autor)}, Tick ${letzt.tick}</td></tr>`;
+    }).join('');
+    return `<div class="panel abschnitt"><h2>Forum: ${esc(S.galaxieVon(s, p).name)} <span class="leise">(nur für Mitglieder)</span></h2>
+        ${zeilen ? `<div class="overflow"><table><tr><th>Thema</th><th class="z">Antworten</th><th>Letzter Beitrag</th></tr>${zeilen}</table></div>` : '<p class="leise">Noch keine Themen. Schreib das erste.</p>'}</div>
+      <div class="panel abschnitt"><h2>Neues Thema</h2>
+        <p><input type="text" id="foTitel" placeholder="Titel" class="breit"></p>
+        <p><textarea id="foText" rows="4" placeholder="Text"></textarea></p>
+        <button data-a="forumneu" class="an">Thema eröffnen</button>
+        <p class="leise klein">Allianz- und Meta-Foren kommen mit den Allianzen und Metas dazu. Wechsle oben den Spieler, um als anderes Mitglied zu antworten.</p></div>`;
+  }
+
+  // Galaxiefunktionen: Kommandantenwahl, Steuer, Kasse, Galaxiegebäude, Ausschluss
+  function verwaltungSeite() {
+    const p = s.spieler[ich];
+    const g = S.galaxieVon(s, p);
+    const w = S.kommandantErmitteln(s, g.id);
+    const ichKom = g.kommandant === ich;
+    const stimmen = g.stimmen || {};
+    const name = (id) => (s.spieler[id] ? esc(s.spieler[id].name) : '–');
+    const menschen = S.mitglieder(s, g.id).filter((q) => !q.npc);
+    const zeilen = menschen.sort((a, b) => (w.zaehl[b.id] || 0) - (w.zaehl[a.id] || 0)).map((q) => {
+      const n = w.zaehl[q.id] || 0;
+      const ja = (g.ausschluss && g.ausschluss[q.id]) || [];
+      const ichJa = ja.includes(ich);
+      const basis = menschen.filter((x) => !x.inaktiv && x.id !== q.id).length;
+      return `<tr class="${q.id === ich ? 'ich' : ''}">
+        <td><b>${esc(q.name)}</b>${g.kommandant === q.id ? ' <span class="platz">Kommandant</span>' : ''}${q.inaktiv ? ' <span class="leise">(inaktiv)</span>' : ''}</td>
+        <td class="z"><b>${n}</b></td>
+        <td>${stimmen[q.id] ? name(stimmen[q.id]) : '<span class="leise">–</span>'}</td>
+        <td>${stimmen[ich] === q.id ? '<span class="gut">deine Stimme</span>' : `<button data-a="waehlen" data-w="${q.id}" ${q.id === ich ? 'title="Du darfst dich selbst wählen"' : ''}>Wählen</button>`}</td>
+        <td class="klein">${q.id === ich ? '<span class="leise">–</span>' : `${ja.length} von ${Math.floor(basis / 2) + 1} nötig
+          <button data-a="ausschluss" data-w="${q.id}|${ichJa ? 0 : 1}">${ichJa ? 'Ja zurückziehen' : 'Ja zum Ausschluss'}</button>`}
+          ${ja.length ? `<br><span class="leise">Ja: ${ja.map(name).join(', ')}</span>` : ''}</td>
+        <td><button data-a="inaktiv" data-w="${q.id}" title="Nur zum Testen: Inaktive zählen bei Wahlen nicht mit">${q.inaktiv ? 'aktiv setzen' : 'inaktiv setzen'}</button></td></tr>`;
+    }).join('');
+    const kasse = g.kasse || { metall: 0, kristall: 0 };
+    const tr = E.troja;
+    const imBau = (g.bau || []).map((b) => `${b.anzahl} Troja, fertig in ${tickText(b.fertig - s.tick)}`).join(', ');
+    return `<div class="panel abschnitt"><h2>Kommandant von ${esc(g.name)}</h2>
+        <div class="bilanz">
+          <div><span class="etikett">Kommandant</span><b class="gross-wert">${g.kommandant ? name(g.kommandant) : '<span class="warn">unbesetzt</span>'}</b></div>
+          <div><span class="etikett">Mehrheit</span><b class="gross-wert">${w.noetig} Stimmen</b><span class="leise klein">von ${w.aktiv} aktiven Mitgliedern</span></div>
+          <div><span class="etikett">Deine Stimme</span><b class="gross-wert">${stimmen[ich] ? name(stimmen[ich]) : '–'}</b>${stimmen[ich] ? '<button data-a="waehlen" data-w="" class="klein">zurückziehen</button>' : ''}</div>
+        </div>
+        <div class="overflow"><table><tr><th>Mitglied</th><th class="z">Stimmen</th><th>Wählt</th><th>Deine Wahl</th><th>Ausschluss</th><th>Test</th></tr>${zeilen}</table></div>
+        <p class="leise klein">Die Wahl ist jederzeit offen, jeder sieht, wer wen wählt, du darfst dich selbst wählen. Gewählt ist, wer mehr als die Hälfte der aktiven Mitglieder hinter sich hat.
+          Bei Gleichstand (genau die Hälfte) bleibt der bisherige Kommandant. Ohne Mehrheit bleibt das Amt frei. Inaktive zählen nicht mit. NPCs wählen nicht. <span class="platz">Lesart</span><br>
+          Ausschluss: offene Abstimmung ohne Zeitlimit, nicht abstimmen zählt als Nein. Wer ausgeschlossen wird, kommt in eine andere Galaxie.</p></div>
+      <div class="raster">
+        <div class="panel abschnitt"><h2>Steuer und Kasse</h2>
+          <p><span class="etikett">Galaxiekasse</span><b>${zahl(kasse.metall)}</b> Metall · <b>${zahl(kasse.kristall)}</b> Kristall</p>
+          <p><span class="etikett">Steuersatz</span><b class="gross-wert">${g.steuer || 0} %</b></p>
+          ${ichKom ? `<div class="zeile"><input type="number" id="gSteuer" min="0" max="${C.STEUER_MAX_PROZENT}" value="${g.steuer || 0}"> % <button data-a="steuer">Festlegen</button></div>`
+            : '<p class="leise">Nur der Kommandant legt den Satz fest.</p>'}
+          <p class="leise klein">0 bis ${C.STEUER_MAX_PROZENT} %. Jedes Mitglied zahlt ihn je Tick auf seinen Ertrag aus Minen und Robotern. Keine freien Auszahlungen an Mitglieder.</p></div>
+        <div class="panel abschnitt"><h2>Galaxiegebäude</h2>
+          <p><span class="etikett">Troja (Raumbasis)</span><b class="gross-wert">${zahl(g.troja)}</b><span class="leise klein">schützt alle Mitglieder</span></p>
+          ${imBau ? `<p>Im Bau: ${imBau}</p>` : ''}
+          ${ichKom ? `<div class="zeile"><input type="number" id="gTroja" min="1" value="1"><button data-a="galtroja">Troja bauen</button></div>
+            <p class="leise klein">Je Troja ${zahl(tr.kosten.metall)} Metall und ${zahl(tr.kosten.kristall)} Kristall aus der Kasse, Bauzeit ${tickText(tr.bauzeit)}.</p>`
+            : '<p class="leise">Nur der Kommandant baut aus der Kasse.</p>'}</div>
+        <div class="panel"><h2>Kommt später</h2>
+          <ul class="klein"><li>Einladungen in geschlossene Galaxien (mit den Allianzen)</li><li>Kassenchef und Aufbauhilfe über eingereichte Kampfberichte</li>
+          <li>Kommandozentrale (Schutz der Roboter)</li><li>Galaxieflotte</li></ul></div>
+      </div>`;
+  }
+
+  // Spielerauswahl für Briefe, Blockliste und Privatchat
+  function spielerOptionen(gewaehlt) {
+    return Object.values(s.spieler).filter((q) => q.id !== ich).sort((a, b) => (a.npc - b.npc) || a.name.localeCompare(b.name))
+      .map((q) => `<option value="${q.id}" ${q.id === gewaehlt ? 'selected' : ''}>${esc(q.name)}${q.npc ? ' (NPC)' : ''} – ${q.galaxie}:${q.platz}</option>`).join('');
+  }
+
+  // Briefe: Posteingang, Postausgang, schreiben, blockieren
+  function briefeSeite() {
+    const p = s.spieler[ich];
+    const name = (id) => (s.spieler[id] ? esc(s.spieler[id].name) : 'unbekannt');
+    const textHtml = (t) => esc(t).replace(/\n/g, '<br>');
+    const ein = S.posteingang(s, ich), aus = S.postausgang(s, ich);
+    let oben = '';
+    const offen = (s.briefe || []).find((b) => b.id === briefAnsicht);
+    if (offen) {
+      const eingehend = offen.an === ich;
+      oben = `<div class="panel abschnitt"><p><button data-a="briefliste" data-w="${eingehend ? 'eingang' : 'ausgang'}">◀ Zurück</button></p>
+        <span class="etikett">${eingehend ? 'Von ' + name(offen.von) : 'An ' + name(offen.an)} · ${spielzeit(offen.tick)}</span>
+        <h2>${esc(offen.betreff)}</h2><div class="beitrag">${textHtml(offen.text)}</div>
+        ${eingehend ? `<button data-a="briefantwort" data-w="${offen.id}" class="an">Antworten</button> <button data-a="briefloeschen" data-w="${offen.id}">Löschen</button>` : ''}</div>`;
+    } else {
+      const liste = briefAnsicht === 'ausgang' ? aus : ein;
+      const zeilen = liste.map((b) => `<tr class="${!b.gelesen && b.an === ich ? 'ungelesen' : ''}"><td>${briefAnsicht === 'ausgang' ? 'an ' + name(b.an) : name(b.von)}</td>
+        <td><a href="#" data-a="briefoeffnen" data-w="${b.id}">${!b.gelesen && b.an === ich ? '<b>' + esc(b.betreff) + '</b>' : esc(b.betreff)}</a></td><td class="leise klein">${spielzeit(b.tick)}</td></tr>`).join('');
+      oben = `<div class="panel abschnitt"><div class="zeile">
+          <button data-a="briefliste" data-w="eingang" class="${briefAnsicht === 'eingang' ? 'an' : ''}">Posteingang (${ein.filter((b) => !b.gelesen).length} neu)</button>
+          <button data-a="briefliste" data-w="ausgang" class="${briefAnsicht === 'ausgang' ? 'an' : ''}">Gesendet</button></div>
+        ${zeilen ? `<div class="overflow"><table><tr><th>${briefAnsicht === 'ausgang' ? 'Empfänger' : 'Absender'}</th><th>Betreff</th><th>Wann</th></tr>${zeilen}</table></div>` : '<p class="leise">Keine Briefe.</p>'}</div>`;
+    }
+    const blockiert = (p.blockiert || []).map((id) => `<span class="chip">${name(id)} <button data-a="freigeben" data-w="${id}" class="klein">freigeben</button></span>`).join(' ');
+    return `${oben}
+      <div class="raster">
+      <div class="panel abschnitt"><h2>Brief schreiben</h2>
+        <p><label>An<br><select id="brAn">${spielerOptionen()}</select></label></p>
+        <p><input type="text" id="brBetreff" placeholder="Betreff" class="breit"></p>
+        <p><textarea id="brText" rows="5" placeholder="Text"></textarea></p>
+        <button data-a="briefsenden" class="an">Senden</button></div>
+      <div class="panel abschnitt"><h2>Blockierte Spieler</h2>
+        <p>${blockiert || '<span class="leise">Niemand.</span>'}</p>
+        <div class="zeile"><select id="blWen">${spielerOptionen()}</select><button data-a="blockieren">Blockieren</button></div>
+        <p class="leise klein">Blockierte können dir keine Briefe und keine Privatchats schicken, ihre Chatnachrichten siehst du nicht. Angriffe und andere Spielhandlungen bleiben möglich. <span class="platz">Lesart</span></p></div>
+      </div>`;
+  }
+
+  // Chatfenster: ein Fenster für alles, umschaltbar
+  function zeichneChat() {
+    const el = document.getElementById('chat');
+    if (!chatOffen) { el.hidden = true; return; }
+    el.hidden = false;
+    const p = s.spieler[ich];
+    if (!S.chatDarf(s, ich, chatKanal)) chatKanal = 'alle';
+    const name = (id) => (s.spieler[id] ? esc(s.spieler[id].name) : '?');
+    const privat = S.privatChats(s, ich);
+    const reiterKnopf = (k, t) => `<button data-a="chatkanal" data-w="${k}" class="${k === chatKanal ? 'an' : ''}">${t}</button>`;
+    const kanaele = [reiterKnopf('alle', 'Alle'), reiterKnopf('galaxie:' + p.galaxie, 'Galaxie'),
+      '<button disabled title="kommt mit den Allianzen">Allianz</button>', '<button disabled title="kommt mit den Metas">Meta</button>',
+      ...privat.map((k) => reiterKnopf(k, '👤 ' + name(k.slice(7).split('|').find((x) => x !== ich))))].join('');
+    const msgs = S.chatLesen(s, ich, chatKanal).slice(-60).map((m) => `<div class="chatzeile"><span class="leise klein">${spielzeit(m.tick).replace('Tag ', 'T')}</span>
+      <b>${name(m.von)}</b>${m.von !== ich ? ` <button data-a="chatprivat" data-w="${m.von}" class="mini" title="Privatchat">👤</button>` : ''}: ${esc(m.text)}</div>`).join('');
+    el.innerHTML = `<div class="chatkopf"><b>Chat</b><button data-a="chatauf" class="mini" title="Schließen">✕</button></div>
+      <div class="chatkanaele">${kanaele}</div>
+      <div class="chatliste" id="chatListe">${msgs || '<p class="leise klein">Noch nichts geschrieben.</p>'}</div>
+      <div class="zeile chateingabe"><input type="text" id="chatText" placeholder="Nachricht, Enter sendet"><button data-a="chatsenden">Senden</button></div>
+      <div class="zeile klein"><span class="leise">Privatchat mit</span><select id="chatMit">${spielerOptionen()}</select><button data-a="chatneu" class="mini">Öffnen</button></div>`;
+    const liste = document.getElementById('chatListe');
+    liste.scrollTop = liste.scrollHeight;
+  }
+
+  // Startseite: die eigene Galaxie auf einen Blick
   function meineGalaxie() {
     const p = s.spieler[ich];
     const g = S.galaxieVon(s, p);
-    const liste = S.mitglieder(s, g.id).sort((a, b) => S.punkte(s, b.id) - S.punkte(s, a.id));
-    const zeilen = liste.map((q, i) => {
-      const angr = s.flotten.filter((f) => f.ziel === q.id && f.auftrag === 'angriff' && f.status !== 'rueckflug').length;
-      return `<tr class="${q.id === ich ? 'ich' : ''}"><td>${g.id}:${q.platz}</td><td class="z">${i + 1}</td><td>${esc(q.name)}${q.npc ? ' <span class="leise">(NPC)</span>' : ''}</td>
-        <td class="z">${zahl(S.punkte(s, q.id))}</td><td class="z">${q.roboter.metall + q.roboter.kristall}</td><td class="z">${zahl(S.macht(s, q.id))}</td>
-        <td>${angr ? `<span class="schlecht">${angr} Angriff(e)</span>` : ''}</td>
-        <td>${q.id !== ich ? `<button data-a="verteidigen" data-w="${q.id}">Verteidigen</button>` : ''}</td></tr>`;
-    }).join('');
-    return `<div class="panel"><h2>${esc(g.name)} <span class="leise">(${liste.length}/${C.GALAXIE_MAX_SPIELER} Mitglieder)</span></h2>
-      <p class="leise">Kommandant: – (Wahlen noch nicht im Prototyp) · Allianz: – · Troja: ${g.troja}</p>
-      <div class="overflow"><table><tr><th>Koordinate</th><th class="z">Rang</th><th>Name</th><th class="z">Punkte</th><th class="z">Roboter</th><th class="z">Macht</th><th></th><th></th></tr>${zeilen}</table></div>
-      <p class="leise">Rang = Platz in der Galaxie nach Punkten. Macht = Wert der Flotte (GN).</p></div>`;
+    const n = S.mitglieder(s, g.id).length;
+    const angriffe = s.flotten.filter((f) => f.auftrag === 'angriff' && f.status !== 'rueckflug' && s.spieler[f.ziel].galaxie === g.id).length;
+    return `${naechsteSchritte(p)}
+      <div class="panel abschnitt"><h2>${esc(g.name)} <span class="leise">(${n}/${C.GALAXIE_MAX_SPIELER} Mitglieder · Troja: ${g.troja} · Kommandant: ${g.kommandant && s.spieler[g.kommandant] ? esc(s.spieler[g.kommandant].name) : 'unbesetzt'} · Steuer ${g.steuer || 0} %)</span>
+        ${angriffe ? `<span class="schlecht"> · ${angriffe} Angriff(e) auf die Galaxie</span>` : ''}</h2>
+        ${galaxieTabelle(g.id)}
+        <p class="leise klein">Eigene Galaxie: Mitglieder kann man nur verteidigen. Wahl des Kommandanten, Steuer und Kasse unter „Kommandant und Verwaltung“. Allianzen kommen später. Fahre über eine Flotte, um ihre Schiffe zu sehen.</p></div>`;
   }
 
   function bauen() {
     const p = s.spieler[ich];
-    const zeilen = (liste) => liste.map((t) => {
+    const frei = (t) => !E[t].nurGalaxie && S.erfuellt(p, S.einheitForschung(t));
+    const zeilen = (liste) => liste.filter(frei).map((t) => {
       const e = E[t];
-      const fo = S.einheitForschung(t);
-      if (!e.nurGalaxie && fo && !S.erfuellt(p, fo)) return `<tr><td><b>${e.name}</b><br><span class="leise">${e.art}</span></td><td colspan="4" class="leise">Noch gesperrt. Braucht: ${T[fo].braucht.map((x) => `<span class="${S.erfuellt(p, x) ? 'gut' : 'schlecht'}">${T[x].name}</span>`).join(', ')}</td></tr>`;
-      if (e.nurGalaxie) return `<tr><td><b>${e.name}</b><br><span class="leise">${e.art}</span></td><td colspan="4" class="leise">Nur von Galaxie, Allianz oder Meta baubar. Im Prototyp unter „Testwerkzeuge“.</td></tr>`;
-      return `<tr><td><b>${e.name}</b><br><span class="leise">${e.art}</span></td>
+      const maxN = Math.floor(Math.min(p.metall / e.kosten.metall, p.kristall / e.kosten.kristall));
+      return `<tr title="${esc(zielText(t))}"><td><b>${e.name}</b> <span class="leise">${e.art}</span><br><span class="leise klein">${esc(zielText(t))}</span></td>
         <td class="z">${zahl(e.kosten.metall)} / ${zahl(e.kosten.kristall)}</td>
-        <td class="z">${e.bauzeit}</td><td class="z">${p.einheiten[t]}</td>
-        <td><input type="number" id="bau_${t}" min="0" value="0"> <button data-a="bau" data-w="${t}">Bauen</button></td></tr>`;
+        <td class="z">${tickText(e.bauzeit)}</td><td class="z">${zahl(p.einheiten[t])}</td>
+        <td><div class="zeile"><input type="number" id="bau_${t}" min="0" value="0" data-kosten="${t}">
+          <button data-a="baumax" data-w="${t}" title="So viele, wie du bezahlen kannst">max (${zahl(maxN)})</button>
+          <button data-a="bau" data-w="${t}">Bauen</button></div><span class="leise klein" id="bk_${t}"></span></td></tr>`;
     }).join('');
-    const kopfzeile = '<tr><th>Einheit</th><th class="z">Kosten Metall / Kristall <span class="platz">Platzhalter</span></th><th class="z">Bauzeit (Ticks) <span class="platz">Platzhalter</span></th><th class="z">Vorhanden</th><th></th></tr>';
-    const auftraege = p.bau.map((b) => `<tr><td>${b.anzahl} ${E[b.typ].name}</td><td>fertig in Tick ${b.fertig} (noch ${b.fertig - s.tick})</td></tr>`).join('');
-    return `<div class="panel"><h2>Geschütze</h2><div class="overflow"><table>${kopfzeile}${zeilen(C.GESCHUETZE)}</table></div></div>
-      <div class="panel"><h2>Schiffe</h2><div class="overflow"><table>${kopfzeile}${zeilen(C.SCHIFFE)}</table></div></div>
-      <div class="panel"><h2>Im Bau</h2>${auftraege ? `<table>${auftraege}</table>` : '<p class="leise">Nichts im Bau.</p>'}</div>`;
+    const gesperrt = C.REIHENFOLGE.filter((t) => !frei(t)).map((t) => {
+      const e = E[t];
+      if (e.nurGalaxie) return `<tr><td><b>${e.name}</b></td><td class="leise">Baut nur Galaxie, Allianz oder Meta (im Prototyp: Testwerkzeuge).</td></tr>`;
+      const fo = S.einheitForschung(t);
+      return `<tr><td><b>${e.name}</b> <span class="leise">${e.art}</span></td><td>Braucht: ${T[fo].braucht.map((x) => `<span class="${S.erfuellt(p, x) ? 'gut' : 'schlecht'}">${S.erfuellt(p, x) ? '✓' : '✗'} ${T[x].name}</span>`).join(', ')}</td></tr>`;
+    }).join('');
+    const kopfzeile = '<tr><th>Einheit</th><th class="z">Metall / Kristall</th><th class="z">Bauzeit</th><th class="z">Vorhanden</th><th>Anzahl</th></tr>';
+    const g = zeilen(C.GESCHUETZE), sch = zeilen(C.SCHIFFE);
+    const auftraege = p.bau.map((b) => `<tr><td>${b.anzahl} ${E[b.typ].name}</td><td>fertig in ${tickText(b.fertig - s.tick)}</td></tr>`).join('');
+    return `${auftraege ? `<div class="panel"><h2>Im Bau</h2><table>${auftraege}</table></div>` : ''}
+      <div class="panel"><h2>Geschütze <span class="leise">(bleiben auf dem Planeten und verteidigen)</span></h2>
+        ${g ? `<div class="overflow"><table>${kopfzeile}${g}</table></div>` : '<p class="leise">Noch keine Geschütze freigeschaltet. Siehe unten, was fehlt.</p>'}</div>
+      <div class="panel"><h2>Schiffe <span class="leise">(verteidigen im Orbit, fliegen mit der Flotte)</span></h2>
+        ${sch ? `<div class="overflow"><table>${kopfzeile}${sch}</table></div>` : '<p class="leise">Noch keine Schiffe freigeschaltet. Siehe unten, was fehlt.</p>'}</div>
+      ${gesperrt ? `<div class="panel"><details><summary>Noch gesperrte Einheiten – was fehlt?</summary><table>${gesperrt}</table></details></div>` : ''}
+      <p class="leise">Kosten und Bauzeiten sind Platzhalter. Die Bauzeit hängt nicht von der Anzahl ab (GN). Fahre mit der Maus über eine Einheit, um ihre Ziele zu sehen.</p>`;
   }
 
   function flotte() {
     const p = s.spieler[ich];
-    const ziele = Object.values(s.spieler).filter((q) => q.id !== ich).map((q) =>
-      `<option value="${q.id}">${esc(q.name)}${q.npc ? ' (NPC)' : ''} – Galaxie ${q.galaxie} – ${zahl(S.punkte(s, q.id))} P.</option>`).join('');
-    const schiffe = C.SCHIFFE.map((t) => `<tr><td>${E[t].name} <span class="leise">${E[t].art}</span></td><td class="z">${p.einheiten[t]}</td>
-      <td><input type="number" id="fl_${t}" min="0" max="${p.einheiten[t]}" value="0"> <button data-a="alle" data-w="${t}">alle</button></td></tr>`).join('');
-    const geschuetze = C.GESCHUETZE.filter((t) => p.einheiten[t]).map((t) => `${p.einheiten[t]} ${E[t].name}`).join(', ') || 'keine';
-    const meine = s.flotten.filter((f) => f.besitzer === ich).map((f) => {
-      const inh = Object.entries(f.einheiten).filter(([, n]) => n).map(([t, n]) => n + ' ' + E[t].name).join(', ');
-      let st = f.status === 'hinflug' ? 'Hinflug, Ankunft Tick ' + f.ankunft : f.status === 'im_ziel' ? 'im Ziel bis Tick ' + f.opEnde : 'Rückflug, zurück Tick ' + f.rueckkehr;
-      const beute = f.beute.metall + f.beute.kristall ? ` · Beute ${f.beute.metall}/${f.beute.kristall} Roboter` : '';
-      const knopf = f.status === 'hinflug' && f.ankunft > s.tick ? `<button data-a="rueckruf" data-w="${f.id}">Zurückrufen</button>` : '';
-      return `<tr><td class="${f.auftrag === 'angriff' ? 'schlecht' : 'gut'}">${f.auftrag === 'angriff' ? 'Angriff' : 'Verteidigung'}</td><td>${esc(s.spieler[f.ziel].name)}</td><td>${inh}</td><td>${st}${beute}</td><td>${knopf}</td></tr>`;
+    if (!p.tech.marineakademie) {
+      return `<div class="panel hinweis"><h2>Noch keine Flotte</h2>
+        <p>Um Schiffe loszuschicken, brauchst du die <b>Marineakademie</b> (Konstruktion, braucht Raumfahrt).
+        Bis dahin verteidigen deine Schiffe automatisch im Orbit.</p>
+        <button data-a="reiter" data-w="konstruktion">Zur Konstruktion</button></div>`;
+    }
+    // fremde Galaxien zuerst, die eigene zuletzt
+    const gruppen = [...s.galaxien].sort((x, y) => (x.id === p.galaxie) - (y.id === p.galaxie)).map((g) => {
+      const opts = S.mitglieder(s, g.id).filter((q) => q.id !== ich).map((q) =>
+        `<option value="${q.id}">${esc(q.name)}${q.npc ? ' (NPC)' : ''} – ${zahl(S.punkte(s, q.id))} Punkte – ${q.roboter.metall + q.roboter.kristall} Roboter${g.id === p.galaxie ? ' – nur verteidigen' : ''}</option>`).join('');
+      return opts ? `<optgroup label="${esc(g.name)}${g.id === p.galaxie ? ' (deine Galaxie)' : ''}">${opts}</optgroup>` : '';
     }).join('');
+    const schiffe = C.SCHIFFE.filter((t) => p.einheiten[t] > 0).map((t) => `<tr><td>${E[t].name} <span class="leise">${E[t].art}</span></td><td class="z">${zahl(p.einheiten[t])}</td>
+      <td><div class="zeile"><input type="number" id="fl_${t}" min="0" max="${p.einheiten[t]}" value="0" data-flotte="1"> <button data-a="alle" data-w="${t}">alle</button></div></td></tr>`).join('');
+    const meine = s.flotten.filter((f) => f.besitzer === ich).map((f) => {
+      const st = f.status === 'hinflug' ? 'Hinflug, Ankunft in ' + tickText(f.ankunft - s.tick) : f.status === 'im_ziel' ? 'im Ziel bis Tick ' + f.opEnde + ' (noch ' + tickText(f.opEnde - s.tick + 1) + ')' : 'Rückflug, zurück in ' + tickText(f.rueckkehr - s.tick);
+      const beute = f.beute.metall + f.beute.kristall ? ` · Beute ${f.beute.metall}/${f.beute.kristall} Roboter` : '';
+      const knopf = rueckrufKnopf(f);
+      return `<tr><td class="${f.auftrag === 'angriff' ? 'schlecht' : 'gut'}">${f.auftrag === 'angriff' ? 'Angriff' : 'Verteidigung'}</td><td>${esc(s.spieler[f.ziel].name)}</td><td>${einheitenText(f.einheiten)}</td><td>${st}${beute}</td><td>${knopf}</td></tr>`;
+    }).join('');
+    const zweite = p.tech.offensive_flotte ? '2 (die zweite nur für Angriffe)' : p.tech.defensive_flotte ? '2 (die zweite nur für Verteidigung)' : '1 (eine zweite mit Offensiver oder Defensiver Flotte)';
     return `<div class="raster">
       <div class="panel"><h2>Flotte losschicken</h2>
-        <div class="zeile"><select id="flZiel">${ziele}</select>
-          <select id="flAuftrag"><option value="angriff">Angriff (30 Ticks)</option><option value="verteidigung">Verteidigung (18 Ticks in der Galaxie, sonst 27)</option></select></div>
-        <table>${schiffe}</table>
-        <p class="leise">Ikarus und Ajax brauchen Träger (Atlas): ${C.TRAEGER_KAPAZITAET} je Träger. Höchstens ein Agamemnon je Flotte.
-          Geschütze bleiben zu Hause: ${geschuetze}.</p>
-        <button data-a="senden">Losschicken</button>
+        ${schiffe ? `<p><label>Ziel<br><select id="flZiel" data-flotte="1">${gruppen}</select></label></p>
+        <p><label>Auftrag<br><select id="flAuftrag" data-flotte="1"><option value="angriff">Angriff – Roboter kapern</option><option value="verteidigung">Verteidigung – Ziel beschützen</option></select></label></p>
+        <p id="flDauerZeile" hidden><label>Wie lange verteidigen? (Stunden, bis 24)<br><input type="number" id="flDauer" data-flotte="1" min="0.25" max="24" step="0.25" value=""></label></p>
+        <table><tr><th>Schiff</th><th class="z">Im Orbit</th><th>Mitschicken</th></tr>${schiffe}</table>
+        <p><button data-a="allesschiffe">Alle Schiffe auswählen</button></p>
+        <p id="flInfo" class="hinweistext"></p>
+        <div class="zeile"><button data-a="vorschau" title="Rechnet den Angriff mit dem heutigen Stand des Ziels durch">Kampfvorschau</button>
+          <button data-a="senden" class="gross">Losschicken</button></div>
+        <div id="flVorschau">${vorschauHtml}</div>`
+        : '<p class="leise">Keine Schiffe im Orbit. Baue zuerst Schiffe unter „Einheiten“.</p>'}
+        <p class="leise klein">Flotten gleichzeitig unterwegs: ${zweite}. Geschütze bleiben immer zu Hause.</p>
       </div>
       <div class="panel"><h2>Deine Flotten unterwegs</h2>
         ${meine ? `<div class="overflow"><table>${meine}</table></div>` : '<p class="leise">Keine.</p>'}</div>
     </div>`;
   }
 
+  // Zurückrufen geht jederzeit: im Hinflug dauert der Rückflug so lange wie schon geflogen,
+  // aus dem Orbit die volle Flugzeit.
+  const rueckrufKnopf = (f) => (f.besitzer !== ich || f.status === 'rueckflug' ? ''
+    : `<button data-a="rueckruf" data-w="${f.id}" class="klein" title="${f.status === 'hinflug' ? 'Rückflug dauert so lange wie schon geflogen (' + tickText(s.tick - f.start) + ')' : 'Sofort abziehen, Rückflug ' + tickText(f.flugzeit)}">Zurückrufen</button>`);
+
+  // Verteidigungsdauer aus dem Feld (Stunden) in Ticks
+  const dauerTicks = () => Math.round(Number(wert('flDauer')) * 60 / C.TICK_MINUTEN);
+
+  // Live-Infos beim Zusammenstellen der Flotte
+  function zeigeFlottenInfo() {
+    const el = document.getElementById('flInfo');
+    if (!el) return;
+    const p = s.spieler[ich];
+    const ziel = s.spieler[wert('flZiel')];
+    if (!ziel) { el.textContent = ''; return; }
+    const auftragEl = document.getElementById('flAuftrag');
+    const gleich = ziel.galaxie === p.galaxie;
+    if (gleich && auftragEl.value === 'angriff') auftragEl.value = 'verteidigung';
+    const auftrag = auftragEl.value;
+    const flug = auftrag === 'angriff' ? C.FLUG_ANGRIFF : gleich ? C.FLUG_VERT_GALAXIE : C.FLUG_VERT_SONST;
+    let op = auftrag === 'angriff' ? C.OP_ANGRIFF : gleich ? C.OP_VERT_GALAXIE : C.OP_VERT_SONST;
+    const dz = document.getElementById('flDauerZeile'), de = document.getElementById('flDauer');
+    if (dz) {
+      dz.hidden = auftrag !== 'verteidigung';
+      if (auftrag === 'verteidigung') {
+        // Vorauswahl: GN-Zeit, solange der Spieler nichts selbst eingetragen hat
+        if (!de.dataset.selbst) de.value = op * C.TICK_MINUTEN / 60;
+        op = dauerTicks();
+      }
+    }
+    let jb = 0, tr = 0, n = 0;
+    for (const t of C.SCHIFFE) { const x = zahlWert('fl_' + t); n += x; if (E[t].traegerpflichtig) jb += x; if (E[t].traeger) tr += x; }
+    const platz = tr * C.TRAEGER_KAPAZITAET;
+    const teile = [
+      `Flugzeit ${tickText(flug)} → Ankunft Tick ${s.tick + flug}, im Ziel ${tickText(op)}, zurück etwa Tick ${s.tick + flug + op - 1 + flug}.`,
+      `${zahl(n)} Schiffe ausgewählt.`,
+    ];
+    if (auftrag === 'verteidigung' && !(op >= 1 && op <= C.VERT_DAUER_MAX)) teile.push('<span class="schlecht">Dauer: 15 Minuten bis 24 Stunden.</span>');
+    if (jb) teile.push(jb > platz ? `<span class="schlecht">Träger reichen nicht: ${zahl(jb)} Jäger/Bomber, Platz für ${zahl(platz)}.</span>` : `Träger-Platz: ${zahl(jb)} von ${zahl(platz)}.`);
+    if (gleich) teile.push('Eigene Galaxie: nur Verteidigung möglich.');
+    el.innerHTML = teile.join(' ');
+  }
+
+  function vorschauLeeren() {
+    if (!vorschauHtml) return;
+    vorschauHtml = '';
+    const el = document.getElementById('flVorschau');
+    if (el) el.innerHTML = '';
+  }
+  const wertVon = (einh) => Object.entries(einh).reduce((a, [t, n]) => a + n * S.kosten(t), 0);
+
+  // Ergebnis der Kampfvorschau: oben das Wichtigste, darunter jeder Tick
+  function vorschauText(v, ziel, einh) {
+    const zp = s.spieler[ziel];
+    const rob = v.gekapert.metall + v.gekapert.kristall;
+    const ubrig = Object.values(v.rest).reduce((a, n) => a + n, 0);
+    const wA = wertVon(v.verlusteAngreifer), wV = wertVon(v.verlusteVerteidiger);
+    const zeilen = v.schritte.map((x) => `<tr><td>Tick ${x.tick}</td><td class="leise">${PHASEN[x.phase]}</td>
+      <td class="schlecht">${einheitenText(x.verlusteAngreifer)}</td><td>${einheitenText(K.summe(x.verlusteVerteidiger.map((e) => ({ einheiten: e }))))}</td>
+      <td class="z"><b>${x.gekapert.metall + x.gekapert.kristall}</b></td></tr>`).join('');
+    return `<div class="vorschau"><h3>Kampfvorschau gegen ${esc(zp.name)} <span class="leise">(Stand Tick ${s.tick}, Ankunft Tick ${v.ankunft})</span></h3>
+      <div class="bilanz">
+        <div><span class="etikett">Roboter gekapert</span><b class="gross-wert ${rob ? 'gut' : 'schlecht'}">${zahl(rob)}</b><span class="leise klein">${v.gekapert.metall} Metall · ${v.gekapert.kristall} Kristall</span></div>
+        <div><span class="etikett">Deine Verluste</span><b class="gross-wert schlecht">${zahl(wA)}</b><span class="leise klein">Rohstoffwert</span></div>
+        <div><span class="etikett">Verluste des Ziels</span><b class="gross-wert">${zahl(wV)}</b><span class="leise klein">Rohstoffwert</span></div>
+        <div><span class="etikett">Schiffe übrig</span><b class="gross-wert">${zahl(ubrig)}</b><span class="leise klein">von ${zahl(Object.values(einh).reduce((a, n) => a + n, 0))}</span></div>
+      </div>
+      <p class="klein">Du verlierst: <span class="schlecht">${einheitenText(v.verlusteAngreifer)}</span><br>Das Ziel verliert: ${einheitenText(v.verlusteVerteidiger)}</p>
+      <details><summary>Jeder Tick einzeln</summary><div class="overflow"><table><tr><th>Wann</th><th>Phase</th><th>Du verlierst</th><th>Ziel verliert</th><th class="z">Gekapert</th></tr>${zeilen}</table></div></details>
+      <p class="leise klein">Gerechnet mit den heutigen Einheiten des Ziels${v.helfer ? ', der Troja und ' + v.helfer + ' Verteidigungsflotte(n), die rechtzeitig da sind' : ' und der Troja'}.
+        Nicht dabei: was das Ziel bis dahin noch baut, neue Verteidiger, andere Angreifer. Scans gibt es im Prototyp noch nicht, darum siehst du die echten Zahlen. <span class="platz">Lesart</span></p></div>`;
+  }
+
+  // Galaxienavigation: blättern, springen, Spieler suchen
   function galaxien() {
-    return s.galaxien.map((g) => {
-      const zeilen = S.mitglieder(s, g.id).sort((a, b) => S.punkte(s, b.id) - S.punkte(s, a.id)).map((q) => {
-        const angr = s.flotten.filter((f) => f.ziel === q.id && f.auftrag === 'angriff' && f.status !== 'rueckflug').length;
-        return `<tr class="${q.id === ich ? 'ich' : ''}"><td>${esc(q.name)}${q.npc ? ' <span class="leise">(NPC)</span>' : ''}</td>
-          <td class="z">${zahl(S.punkte(s, q.id))}</td><td class="z">${q.roboter.metall}</td><td class="z">${q.roboter.kristall}</td>
-          <td>${angr ? `<span class="schlecht">${angr} Angriff(e)</span>` : ''}</td>
-          <td>${q.id !== ich ? `<button data-a="zielwahl" data-w="${q.id}">Anfliegen</button> <button data-a="werden" data-w="${q.id}">Spielen als</button>` : ''}</td></tr>`;
-      }).join('');
-      return `<div class="panel"><h2>${esc(g.name)} <span class="leise">(${S.mitglieder(s, g.id).length}/${C.GALAXIE_MAX_SPIELER} Spieler, Troja: ${g.troja})</span></h2>
-        <div class="overflow"><table><tr><th>Spieler</th><th class="z">Punkte</th><th class="z">Roboter Metall</th><th class="z">Roboter Kristall</th><th></th><th></th></tr>${zeilen}</table></div></div>`;
-    }).join('');
+    if (!s.galaxien.some((g) => g.id === galAnsicht)) galAnsicht = s.spieler[ich].galaxie;
+    const ids = s.galaxien.map((g) => g.id);
+    const i = ids.indexOf(galAnsicht);
+    const g = s.galaxien[i];
+    const such = suchText.trim().toLowerCase();
+    const treffer = such ? Object.values(s.spieler).filter((q) => q.name.toLowerCase().includes(such)) : [];
+    return `<div class="panel"><div class="zeile nav-gal">
+        <button data-a="galblaettern" data-w="-1" title="Vorige Galaxie">◀</button>
+        <b>Galaxie ${g.id}</b> <span class="leise">von ${ids.length}</span>
+        <button data-a="galblaettern" data-w="1" title="Nächste Galaxie">▶</button>
+        <span class="leise">Gehe zu</span><input type="number" id="galNr" min="1" max="${ids.length}" value="${g.id}" style="width:70px"><button data-a="galspringen">Los</button>
+        <button data-a="galeigene">Meine Galaxie</button>
+        <span class="leise">Spieler suchen</span><input type="text" id="galSuche" value="${esc(suchText)}" placeholder="Name" style="width:140px">
+      </div>
+      ${treffer.length ? `<p class="klein">Treffer: ${treffer.slice(0, 12).map((q) => `<button data-a="galzeige" data-w="${q.galaxie}">${esc(q.name)} (${q.galaxie}:${q.platz})</button>`).join(' ')}</p>` : such ? '<p class="leise klein">Kein Spieler gefunden.</p>' : ''}
+      </div>
+      <div class="panel"><h2>${esc(g.name)} <span class="leise">(${S.mitglieder(s, g.id).length}/${C.GALAXIE_MAX_SPIELER} Mitglieder · Troja: ${g.troja})</span>${g.id === s.spieler[ich].galaxie ? ' <span class="gut">· deine Galaxie</span>' : ''}</h2>
+        ${galaxieTabelle(g.id)}</div>
+      <div class="panel"><h2>Alle Galaxien</h2><div class="zeile">${s.galaxien.map((x) => {
+        const angr = s.flotten.filter((f) => f.auftrag === 'angriff' && f.status !== 'rueckflug' && s.spieler[f.ziel].galaxie === x.id).length;
+        return `<button data-a="galzeige" data-w="${x.id}" class="${x.id === g.id ? 'an' : ''}">${x.id}${angr ? ' ⚔' + angr : ''}</button>`;
+      }).join('')}</div></div>`;
   }
 
   function einheitenText(obj) {
@@ -263,10 +697,46 @@
       ${zeilen(b.angreifer, 'Angreifer')}${zeilen(b.verteidiger, 'Verteidiger')}</table></div>${ki}`;
   }
 
+  // Kampfberichte: zusammengehörige Ticks am selben Ziel als ein Kampf, oben die Bilanz
   function berichte() {
-    const liste = s.berichte.filter((b) => b.beteiligte.includes(ich)).slice(0, 40);
+    const liste = s.berichte.filter((b) => b.beteiligte.includes(ich));
     if (!liste.length) return '<div class="panel"><p class="leise">Noch keine Kampfberichte für diesen Spieler.</p></div>';
-    return liste.map((b) => `<div class="panel"><h2>Tick ${b.tick}: ${esc(b.zielName)} · ${PHASEN[b.phase]}</h2>${berichtTabelle(b)}</div>`).join('');
+    const kaempfe = [];
+    for (const b of liste) { // neueste zuerst
+      const k = kaempfe[kaempfe.length - 1];
+      if (k && k.ziel === b.ziel && b.tick >= k.von - 1) { k.teile.push(b); k.von = b.tick; } else kaempfe.push({ ziel: b.ziel, von: b.tick, bis: b.tick, teile: [b] });
+    }
+    const meinName = s.spieler[ich].name;
+    const addiere = (o, e) => { for (const [t, n] of Object.entries(e)) if (n) o[t] = (o[t] || 0) + n; return o; };
+    return kaempfe.slice(0, 25).map((k) => {
+      const vA = {}, vV = {}, rob = { metall: 0, kristall: 0 };
+      const angreiferNamen = new Set();
+      for (const b of k.teile) {
+        b.angreifer.forEach((g) => { addiere(vA, g.verluste); angreiferNamen.add(g.name); });
+        b.verteidiger.forEach((g) => addiere(vV, g.verluste));
+        rob.metall += b.gekapert.metall; rob.kristall += b.gekapert.kristall;
+      }
+      const ichAngreifer = k.ziel !== ich && angreiferNamen.has(meinName);
+      const rolle = k.ziel === ich ? 'Du wurdest angegriffen' : ichAngreifer ? 'Dein Angriff' : 'Deine Verteidigung';
+      const eigene = ichAngreifer ? vA : vV, fremde = ichAngreifer ? vV : vA;
+      const wE = wertVon(eigene), wF = wertVon(fremde);
+      const r = rob.metall + rob.kristall;
+      const robKlasse = ichAngreifer ? (r ? 'gut' : '') : (r ? 'schlecht' : 'gut');
+      const robWort = ichAngreifer ? 'Roboter erbeutet' : 'Roboter verloren';
+      const besser = wF > wE;
+      const teile = k.teile.slice().reverse().map((b) => `<h3>Tick ${b.tick} · ${PHASEN[b.phase]}</h3>${berichtTabelle(b)}`).join('');
+      return `<div class="panel bericht ${ichAngreifer ? (r ? 'gut-rand' : 'schlecht-rand') : (r ? 'schlecht-rand' : 'gut-rand')}">
+        <div class="bericht-kopf"><span class="etikett">${rolle} · Tick ${k.von}${k.bis !== k.von ? '–' + k.bis : ''}</span>
+          <h2>${[...angreiferNamen].map(esc).join(', ')} → ${esc(s.spieler[k.ziel] ? s.spieler[k.ziel].name : k.teile[0].zielName)}</h2></div>
+        <div class="bilanz">
+          <div><span class="etikett">${robWort}</span><b class="gross-wert ${robKlasse}">${zahl(r)}</b><span class="leise klein">${rob.metall} Metall · ${rob.kristall} Kristall</span></div>
+          <div><span class="etikett">Deine Seite verlor</span><b class="gross-wert schlecht">${zahl(wE)}</b><span class="leise klein">Rohstoffwert</span></div>
+          <div><span class="etikett">Gegner verlor</span><b class="gross-wert">${zahl(wF)}</b><span class="leise klein">Rohstoffwert</span></div>
+          <div><span class="etikett">Bilanz</span><b class="gross-wert ${besser ? 'gut' : wF === wE ? '' : 'schlecht'}">${besser ? 'Gegner verlor mehr' : wF === wE ? 'Gleichstand' : 'Du verlorst mehr'}</b><span class="leise klein">nach Rohstoffwert</span></div>
+        </div>
+        <p class="klein"><b>Deine Seite:</b> <span class="schlecht">${einheitenText(eigene)}</span><br><b>Gegner:</b> ${einheitenText(fremde)}</p>
+        <details><summary>Einzelne Ticks (${k.teile.length})</summary>${teile}</details></div>`;
+    }).join('');
   }
 
   function rechnerSeite() {
@@ -294,6 +764,28 @@
       ${ergHtml}
       <div class="raster"><div class="panel"><h2>Angreifer</h2><table>${eingaben('a')}</table></div>
       <div class="panel"><h2>Verteidiger</h2><table>${eingaben('v')}</table></div></div>`;
+  }
+
+  function hilfeSeite() {
+    return `<div class="panel"><h2>So spielst du den Prototyp</h2>
+      <ol class="schritte">
+        <li><b>Zeit laufen lassen.</b> Oben ▶ startet die Zeit, ⏸ hält sie an. „+1 Std“ und „+1 Tag“ spulen vor. Ein Tick sind 15 Minuten Spielzeit.</li>
+        <li><b>Aufbauen.</b> Unter „Konstruktion“ baust du Gebäude (Minen bringen Rohstoffe), unter „Forschung“ schaltest du Neues frei. Je eines läuft gleichzeitig. Die Übersicht zeigt dir unter „Was als Nächstes?“ passende Vorschläge.</li>
+        <li><b>Bergbauroboter kaufen.</b> Sobald „Extraktoren“ frei sind, kaufst du in der Übersicht Metall- oder Kristallroboter. Jeder bringt ${C.ERTRAG_JE_ROBOTER} je Tick. Sie sind die Beute im Spiel.</li>
+        <li><b>Einheiten bauen.</b> Geschütze verteidigen deinen Planeten, Schiffe verteidigen im Orbit und fliegen mit der Flotte.</li>
+        <li><b>Angreifen.</b> Mit der Marineakademie schickst du unter „Flotte“ Schiffe los. Autolykos (Kaperschiffe) kapern Roboter. Patroklos (Schutzschiffe) des Gegners halten je eines davon ab.</li>
+        <li><b>Alle Seiten spielen.</b> Oben bei 👤 wechselst du den Spieler. So greifst du mit einem an und verteidigst mit dem anderen.</li>
+        <li><b>Schnell testen.</b> Unter „Testwerkzeuge“ schaltest du alles frei und schenkst dir Rohstoffe oder Einheiten.</li>
+      </ol></div>
+      <div class="panel"><h2>Begriffe</h2><dl class="begriffe">
+        <dt>Tick</dt><dd>Spielzeit-Schritt von 15 Minuten. Jeden Tick kommen Rohstoffe, Bauten werden fertig, Flotten fliegen.</dd>
+        <dt>Bergbauroboter</dt><dd>Bringen Rohstoffe und sind die Beute. Die ersten ${C.GESCHUETZTE_ROBOTER} sind vor Kapern geschützt.</dd>
+        <dt>Ehre</dt><dd>Kampfwährung. Gibt es für Abschüsse und abgewehrte Angriffe. Ab ${zahl(C.EHRE_AB_ROBOTER)} Robotern kostet jeder weitere Roboter auch Ehre.</dd>
+        <dt>Feuerverteilung</dt><dd>Jede Einheit schießt auf bestimmte Ziele. Sind mehrere Zieltypen da, teilt sie ihr Feuer auf. Fahre unter „Einheiten“ mit der Maus über eine Einheit.</dd>
+        <dt>Vorfeuer</dt><dd>Die Verteidiger schießen zuerst: manche Geschütze bis 3 Ticks vor Ankunft, die Flotte 1 Tick vorher mit 10 %.</dd>
+        <dt>Kapern</dt><dd>Kaperschiffe, die den Kampf überleben, nehmen je einen Roboter mit, solange sie die Schutzschiffe überzählen.</dd>
+        <dt>Platzhalter</dt><dd>Zahl, die noch nicht entschieden ist. Siehe „Werte“.</dd>
+      </dl></div>`;
   }
 
   function testSeite() {
@@ -365,16 +857,31 @@
   function zeichne(behalten = true) {
     // Eingaben merken, damit der laufende Tick sie nicht löscht
     const merk = {};
-    document.querySelectorAll('main input, main select').forEach((el) => { if (el.id && behalten) merk[el.id] = el.value; });
+    document.querySelectorAll('main input, main select, main textarea, #chat input, #chat select').forEach((el) => { if (el.id && behalten) merk[el.id] = el.value; });
     const fokus = document.activeElement && document.activeElement.id;
     if (!s.spieler[ich]) ich = Object.keys(s.spieler)[0];
     document.getElementById('kopf').innerHTML = kopf();
-    document.getElementById('reiter').innerHTML = REITER.map(([k, v]) => `<button data-a="reiter" data-w="${k}" class="${k === reiter ? 'aktiv' : ''}">${v}</button>`).join('');
-    const seiten = { planet, konstruktion: () => techSeite('gebaeude'), forschung: () => techSeite('forschung'), meinegalaxie: meineGalaxie, bauen, flotte, galaxien, berichte, rechner: rechnerSeite, test: testSeite, werte: werteSeite, neu: neuSeite };
+    document.getElementById('reiter').innerHTML = menue();
+    const seiten = { hilfe: hilfeSeite, planet, konstruktion: () => techSeite('gebaeude'), forschung: () => techSeite('forschung'), meinegalaxie: meineGalaxie, briefe: briefeSeite, verwaltung: verwaltungSeite, forum: forumSeite, bauen, flotte, galaxien, berichte, rechner: rechnerSeite, test: testSeite, werte: werteSeite, neu: neuSeite };
     document.getElementById('inhalt').innerHTML = seiten[reiter]();
+    zeichneChat();
     for (const [id, v] of Object.entries(merk)) { const el = document.getElementById(id); if (el) el.value = v; }
-    if (fokus) { const el = document.getElementById(fokus); if (el) el.focus(); }
+    if (fokus) { const el = document.getElementById(fokus); if (el) { el.focus(); if (el.tagName === 'TEXTAREA' || el.type === 'text') { const n = el.value.length; el.setSelectionRange(n, n); } } }
     zeigeRoboterPreis();
+    zeigeFlottenInfo();
+    document.querySelectorAll('[data-kosten]').forEach(zeigeBauKosten);
+  }
+
+  function zeigeBauKosten(el) {
+    const t = el.dataset.kosten;
+    const out = document.getElementById('bk_' + t);
+    if (!out) return;
+    const n = Math.max(0, Math.floor(Number(el.value) || 0));
+    if (!n) { out.textContent = ''; return; }
+    const p = s.spieler[ich];
+    const m = n * E[t].kosten.metall, k = n * E[t].kosten.kristall;
+    const fehlt = fehltText(p, m, k);
+    out.innerHTML = '= ' + zahl(m) + ' Metall, ' + zahl(k) + ' Kristall' + (fehlt ? ' <span class="schlecht">' + fehlt + '</span>' : '');
   }
 
   function zeigeRoboterPreis() {
@@ -396,26 +903,92 @@
 
   // ---------------- Knöpfe ----------------
   const AKTIONEN = {
-    reiter: (w) => { reiter = w; zeichne(false); },
+    reiter: (w) => { reiter = w; zeichne(false); window.scrollTo(0, 0); },
+    baumax: (t) => {
+      const p = s.spieler[ich], e = E[t];
+      const el = document.getElementById('bau_' + t);
+      el.value = Math.floor(Math.min(p.metall / e.kosten.metall, p.kristall / e.kosten.kristall));
+      zeigeBauKosten(el);
+    },
+    galblaettern: (w) => { const ids = s.galaxien.map((g) => g.id); const i = ids.indexOf(galAnsicht); galAnsicht = ids[(i + Number(w) + ids.length) % ids.length]; zeichne(false); },
+    galspringen: () => { const n = zahlWert('galNr'); if (s.galaxien.some((g) => g.id === n)) { galAnsicht = n; zeichne(false); } else melde('Diese Galaxie gibt es nicht.'); },
+    galeigene: () => { galAnsicht = s.spieler[ich].galaxie; zeichne(false); },
+    galzeige: (w) => { galAnsicht = Number(w); reiter = 'galaxien'; zeichne(false); },
+    allesschiffe: () => { for (const t of C.SCHIFFE) { const el = document.getElementById('fl_' + t); if (el) el.value = s.spieler[ich].einheiten[t]; } zeigeFlottenInfo(); },
     tempo: (w) => setzeTempo(Number(w)),
     ticks: (w) => ticks(Number(w)),
     roboter: () => versuche(() => { const p = S.kaufeRoboter(s, ich, wert('robSorte'), zahlWert('robAnz')); melde('Gekauft für ' + zahl(p) + ' Metall.', true); }),
-    bau: (t) => versuche(() => S.baue(s, ich, t, zahlWert('bau_' + t)), 'Bauauftrag erteilt.'),
-    alle: (t) => { document.getElementById('fl_' + t).value = s.spieler[ich].einheiten[t]; },
+    bau: (t) => {
+      const n = zahlWert('bau_' + t);
+      versuche(() => { S.baue(s, ich, t, n); document.getElementById('bau_' + t).value = 0; }, n + ' ' + E[t].name + ' in Auftrag, fertig in ' + tickText(E[t].bauzeit) + '.');
+    },
+    alle: (t) => { document.getElementById('fl_' + t).value = s.spieler[ich].einheiten[t]; zeigeFlottenInfo(); },
+    vorschau: () => {
+      const ziel = wert('flZiel');
+      const einh = {};
+      for (const t of C.SCHIFFE) einh[t] = zahlWert('fl_' + t);
+      if (!Object.values(einh).some((n) => n)) { melde('Wähle zuerst Schiffe aus.'); return; }
+      if (wert('flAuftrag') !== 'angriff') { melde('Die Vorschau gibt es für Angriffe.'); return; }
+      try { vorschauHtml = vorschauText(S.kampfVorschau(s, ich, ziel, einh), ziel, einh); }
+      catch (e) { melde(e.message); return; }
+      document.getElementById('flVorschau').innerHTML = vorschauHtml;
+    },
     senden: () => versuche(() => {
       const einh = {};
       for (const t of C.SCHIFFE) einh[t] = zahlWert('fl_' + t);
-      const f = S.sendeFlotte(s, ich, wert('flZiel'), wert('flAuftrag'), einh);
-      for (const t of C.SCHIFFE) document.getElementById('fl_' + t).value = 0;
-      melde('Flotte unterwegs, Ankunft Tick ' + f.ankunft + '.', true);
+      const auftrag = wert('flAuftrag');
+      const f = S.sendeFlotte(s, ich, wert('flZiel'), auftrag, einh, false, auftrag === 'verteidigung' ? dauerTicks() : undefined);
+      document.querySelectorAll('input[id^="fl_"]').forEach((el) => { el.value = 0; });
+      vorschauHtml = '';
+      melde('Flotte unterwegs, Ankunft in ' + tickText(f.ankunft - s.tick) + ' (Tick ' + f.ankunft + ').', true);
     }),
-    tech: (k) => versuche(() => S.starteTech(s, ich, k), 'Gestartet: ' + T[k].name + '.'),
+    daumen: (w) => { const [id, nr, d] = w.split('|'); versuche(() => S.forumBewerten(s, ich, 'galaxie:' + s.spieler[ich].galaxie, id, Number(nr), Number(d))); },
+    waehlen: (id) => versuche(() => S.waehle(s, ich, id || null), id ? 'Stimme abgegeben für ' + s.spieler[id].name + '.' : 'Stimme zurückgezogen.'),
+    steuer: () => versuche(() => S.setzeSteuer(s, ich, zahlWert('gSteuer')), 'Steuersatz gesetzt.'),
+    galtroja: () => versuche(() => S.galaxieBaut(s, ich, 'troja', zahlWert('gTroja')), 'Troja in Auftrag.'),
+    ausschluss: (w) => { const [id, ja] = w.split('|'); versuche(() => { const r = S.stimmeAusschluss(s, ich, id, ja === '1'); if (r.ausgeschlossen) melde('Ausgeschlossen.', true); }); },
+    inaktiv: (id) => versuche(() => S.setzeInaktiv(s, id, !s.spieler[id].inaktiv)),
+    briefliste: (w) => { briefAnsicht = w; zeichne(false); },
+    briefoeffnen: (id) => { briefAnsicht = id; S.briefLesen(s, ich, id); speichern(); zeichne(false); },
+    briefsenden: () => versuche(() => {
+      S.sendeBrief(s, ich, wert('brAn'), wert('brBetreff'), wert('brText'));
+      document.getElementById('brBetreff').value = ''; document.getElementById('brText').value = '';
+    }, 'Brief gesendet.'),
+    briefantwort: (id) => {
+      const b = S.briefLesen(s, ich, id);
+      document.getElementById('brAn').value = b.von;
+      document.getElementById('brBetreff').value = b.betreff.startsWith('Re: ') ? b.betreff : 'Re: ' + b.betreff;
+      const t = document.getElementById('brText'); t.focus();
+    },
+    briefloeschen: (id) => versuche(() => { S.briefLoeschen(s, ich, id); briefAnsicht = 'eingang'; }, 'Gelöscht.'),
+    schreiben: (id) => { reiter = 'briefe'; briefAnsicht = 'eingang'; zeichne(false); document.getElementById('brAn').value = id; document.getElementById('brBetreff').focus(); },
+    blockieren: () => versuche(() => S.blockieren(s, ich, wert('blWen'), true), 'Blockiert.'),
+    freigeben: (id) => versuche(() => S.blockieren(s, ich, id, false), 'Freigegeben.'),
+    chatauf: () => { chatOffen = !chatOffen; zeichne(); if (chatOffen) document.getElementById('chatText').focus(); },
+    chatkanal: (k) => { chatKanal = k; zeichne(); },
+    chatprivat: (id) => { chatOffen = true; chatKanal = S.privatKanal(ich, id); zeichne(); document.getElementById('chatText').focus(); },
+    chatneu: () => { chatKanal = S.privatKanal(ich, wert('chatMit')); zeichne(); document.getElementById('chatText').focus(); },
+    chatsenden: () => versuche(() => { S.chatSchreiben(s, ich, chatKanal, wert('chatText')); document.getElementById('chatText').value = ''; }),
+    forumoeffnen: (id) => { forumThema = id; zeichne(false); window.scrollTo(0, 0); },
+    forumliste: () => { forumThema = null; zeichne(false); },
+    forumneu: () => versuche(() => {
+      const t = S.forumThema(s, ich, 'galaxie:' + s.spieler[ich].galaxie, wert('foTitel'), wert('foText'));
+      document.getElementById('foTitel').value = ''; document.getElementById('foText').value = '';
+      forumThema = t.id;
+    }, 'Thema eröffnet.'),
+    forumantwort: (id) => versuche(() => {
+      S.forumAntwort(s, ich, 'galaxie:' + s.spieler[ich].galaxie, id, wert('foAntwort'));
+      document.getElementById('foAntwort').value = '';
+    }, 'Antwort gesendet.'),
+    vormerken: (k) => versuche(() => S.vormerken(s, ich, k), 'Vorgemerkt: ' + T[k].name + '.'),
+    ausschlange: (k) => versuche(() => S.ausSchlange(s, ich, k), 'Aus der Warteschlange entfernt.'),
+    tech: (k) => versuche(() => S.starteTech(s, ich, k), 'Gestartet: ' + T[k].name + ', fertig in ' + tickText(T[k].dauer) + '.'),
     abbruch: (slot) => versuche(() => { const q = S.brichAb(s, ich, slot); melde('Abgebrochen, ' + Math.round(q * 100) + ' % der Kosten zurück.', true); }),
-    verteidigen: (id) => { reiter = 'flotte'; zeichne(false); document.getElementById('flZiel').value = id; document.getElementById('flAuftrag').value = 'verteidigung'; },
+    verteidigen: (id) => { reiter = 'flotte'; zeichne(false); const z = document.getElementById('flZiel'); if (z) { z.value = id; document.getElementById('flAuftrag').value = 'verteidigung'; zeigeFlottenInfo(); } },
     freischalten: () => versuche(() => S.allesFreischalten(s, ich), 'Alles freigeschaltet.'),
     rueckruf: (id) => versuche(() => S.rueckruf(s, ich, id), 'Flotte kehrt um.'),
-    zielwahl: (id) => { reiter = 'flotte'; zeichne(false); document.getElementById('flZiel').value = id; },
-    werden: (id) => { ich = id; zeichne(false); },
+    zielwahl: (id) => { reiter = 'flotte'; zeichne(false); const z = document.getElementById('flZiel'); if (z) { z.value = id; zeigeFlottenInfo(); } },
+    werden: (id) => { ich = id; forumThema = null; zeichne(false); },
     gnbeispiel: () => { rechner = { a: { odysseus: 200, autolykos: 1500 }, v: { achilles: 2500 }, phase: 'voll', roboter: 0, ergebnis: null }; zeichneRechner(); },
     rechnerleer: () => { rechner = { a: {}, v: {}, phase: 'voll', roboter: 1000, ergebnis: null }; zeichneRechner(); },
     rechnen: () => {
@@ -435,7 +1008,7 @@
     neustart: () => {
       s = S.neuesSpiel({ testspieler: Math.max(1, zahlWert('nTest')), npcs: zahlWert('nNpc'), galaxien: Math.max(1, zahlWert('nGal')), seed: Date.now() });
       ich = Object.values(s.spieler).find((p) => !p.npc).id;
-      reiter = 'planet';
+      reiter = 'meinegalaxie';
       speichern();
       zeichne(false);
       melde('Neues Spiel gestartet.', true);
@@ -449,12 +1022,32 @@
 
   document.addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-a]');
-    if (b && AKTIONEN[b.dataset.a]) AKTIONEN[b.dataset.a](b.dataset.w);
+    if (b && AKTIONEN[b.dataset.a]) { ev.preventDefault(); AKTIONEN[b.dataset.a](b.dataset.w); }
   });
+  document.addEventListener('toggle', (ev) => {
+    const g = ev.target.dataset && ev.target.dataset.gruppe;
+    if (!g) return;
+    if (ev.target.open) zu.delete(g); else zu.add(g);
+    try { localStorage.setItem(MENUE, JSON.stringify([...zu])); } catch (e) { /* egal */ }
+  }, true);
   document.addEventListener('change', (ev) => {
-    if (ev.target.id === 'ichwahl') { ich = ev.target.value; zeichne(false); }
+    if (ev.target.id === 'ichwahl') { ich = ev.target.value; forumThema = null; zeichne(false); }
+    if (ev.target.dataset.flotte) { zeigeFlottenInfo(); vorschauLeeren(); }
   });
-  document.addEventListener('input', (ev) => { if (ev.target.id === 'robAnz') zeigeRoboterPreis(); });
+  document.addEventListener('input', (ev) => {
+    if (ev.target.id === 'robAnz') zeigeRoboterPreis();
+    if (ev.target.id === 'galSuche') { suchText = ev.target.value; zeichne(false); const el = document.getElementById('galSuche'); el.focus(); el.setSelectionRange(suchText.length, suchText.length); }
+    if (ev.target.dataset.kosten) zeigeBauKosten(ev.target);
+    if (ev.target.id === 'flDauer') ev.target.dataset.selbst = '1';
+    if (ev.target.dataset.flotte) { zeigeFlottenInfo(); vorschauLeeren(); }
+  });
+  // Enter im Zahlenfeld löst den Knopf daneben aus
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Enter' || ev.target.tagName !== 'INPUT') return;
+    if (ev.target.id === 'chatText') { AKTIONEN.chatsenden(); document.getElementById('chatText').focus(); return; }
+    const knopf = ev.target.closest('.zeile, td')?.querySelector('button[data-a="bau"], button[data-a="roboter"], button[data-a="galspringen"]');
+    if (knopf) knopf.click();
+  });
 
   speichern();
   zeichne();

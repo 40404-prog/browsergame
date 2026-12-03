@@ -25,6 +25,7 @@
     START_ROBOTER_METALL: 30, // [PLATZHALTER]
     START_ROBOTER_KRISTALL: 30, // [PLATZHALTER]
     GALAXIE_MAX_SPIELER: 12, // [N] bis zu 12 Spieler je Galaxie
+    STEUER_MAX_PROZENT: 40, // [N] Steuersatz 0 bis 40 %, legt der Kommandant fest
 
     // ---------------------------------------------------------------
     // Wirtschaft
@@ -70,6 +71,9 @@
     OP_VERT_GALAXIE: 20, // [GN] 300 min
     FLUG_VERT_SONST: 27, // [GN] 405 min
     OP_VERT_SONST: 11, // [GN] 165 min
+    // [N] Bei Verteidigung wählt der Spieler, wie lange verteidigt wird: bis zu 24 Stunden.
+    //     Die beiden OP_VERT-Werte oben sind nur noch die Vorauswahl.
+    VERT_DAUER_MAX: 96, // [N] 24 Std = 96 Ticks
     // [N] Die verteidigende Flotte feuert 1 Tick vor Ankunft (erste Salve).
     VORFEUER_FLOTTE: 0.1, // [N] 10 % der Schusskraft der Flotte
     ORBITKAMPF_ANTEIL: 0.9, // [N] ab mehr als 90 % der Angreiferflotte im Orbitkampf kein Vorfeuer gegen weitere Wellen

@@ -96,10 +96,39 @@ Noch meine Deutung [Lesart]:
 - Die Platzhalter-Kosten machen die Automatischen Minen sehr billig im Verhältnis
   zu ihrem Ertrag. Das ist beim Balancing zu ändern.
 
+## F. Deutungen zur Bedienung und zur Galaxie (neu)
+
+- Bauwarteschlange: [Lesart] Bezahlt wird erst, wenn ein Auftrag startet. Fehlen dann
+  Rohstoffe, wartet er. Keine Höchstzahl an Aufträgen (noch offen). Wird etwas abgebrochen
+  oder entfernt, fliegt alles raus, was darauf aufbaut. Einheiten brauchen keine Schleife,
+  weil Bauaufträge in GN ohnehin gleichzeitig laufen.
+- Kampfvorschau: [Lesart] Rechnet mit den echten heutigen Zahlen des Ziels, weil es noch
+  keine Scans gibt. Später soll sie nur die Scan-Daten nutzen.
+- Kommandantenwahl: [Lesart] Mehrheit = mehr als die Hälfte der aktiven menschlichen
+  Mitglieder. Gleichstand = der bisherige Kommandant hat genau die Hälfte, dann bleibt er.
+  Unter der Hälfte ist er abgewählt, das Amt bleibt frei bis zu einer neuen Mehrheit.
+  NPCs wählen nicht und sind nicht wählbar.
+- Ausschluss: [Lesart] Ausgeschlossen, sobald mehr als die Hälfte der aktiven menschlichen
+  Mitglieder (ohne den Betroffenen) Ja sagt. Er kommt in eine zufällige andere Galaxie mit Platz.
+- Steuer: [Lesart] Der Satz gilt je Tick auf den Ertrag aus Minen und Robotern, abgerundet.
+  NPCs zahlen auch. Die Kasse baut im Prototyp nur Troja.
+- Rückruf [N: jederzeit]: Im Hinflug dauert der Rückflug so lange wie schon geflogen (GN).
+  [Lesart] Aus dem Orbit des Ziels: sofortiger Abzug, kein weiterer Kampftick, Rückflug mit
+  voller Flugzeit; die Träger-Regel beim Rückzug gilt.
+- Verteidigungsdauer [N: bis 24 Std wählbar]: [Lesart] In 15-Minuten-Schritten, mindestens
+  1 Tick. Vorauswahl sind die GN-Zeiten (eigene Galaxie 5 Std, sonst 2 Std 45 Min).
+- Blockieren: [Lesart] Blockierte können dir keine Briefe und keine Privatchats schicken,
+  ihre Chatnachrichten siehst du nicht. Forum und Spielhandlungen bleiben unberührt.
+- Chat: Kanäle Alle, Galaxie und privat zu zweit; Allianz und Meta später. [Lesart] Je Kanal
+  bleiben die letzten 200 Nachrichten, je Nachricht höchstens 500 Zeichen.
+- Inaktiv: Im Prototyp gibt es keine Anmeldung. „inaktiv setzen“ in der Verwaltung ist
+  nur zum Testen.
+
 ## E. Bewusst noch nicht im Prototyp
 
-Steuern und Kassen, Allianzen, Meta, Wahlen, Ämter, Verträge und Krieg,
-Scanwirkung/Scanner/Blocker, Recyclen, Handel, Kommandozentrale (1 % Schutz je Stufe), Bergung,
-Aufbauhilfe, Urlaubsmodus, Inaktivität, Ionensturm, Ranglisten, Rundenende,
-1/6-Grenze für mehrere Angreifer und Kriegsgrenze, Flotte 1/2/Orbit-Aufteilung, „Erneuern“ der NPCs.
-Troja wird im Prototyp über „Testwerkzeuge“ gesetzt, weil es noch keine Kassen gibt.
+Allianzen, Meta (Menüpunkte und Foren sind vorbereitet), Allianz- und Metasteuer, Ämter außer
+dem Kommandanten, Kassenchef, Einladungen, Verträge und Krieg,
+Scanwirkung/Scanner/Blocker, Recyclen, Handel, Kommandozentrale (1 % Schutz je Stufe),
+Aufbauhilfe, Urlaubsmodus, echte Inaktivität, Ionensturm, Ranglisten, Rundenende,
+1/6-Grenze für mehrere Angreifer und Kriegsgrenze, Flotte 1/2/Orbit-Aufteilung, „Erneuern“ der NPCs,
+Handyansicht.

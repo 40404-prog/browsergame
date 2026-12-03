@@ -572,5 +572,242 @@ pruefe('[N] Kampf im Orbit: kein Vorfeuer gegen weitere Wellen, wenn mehr als 90
   assert.ok(lauf(1, 100) > 0);
 });
 
+
+pruefe('[Nuter-Wunsch] Bauschleife: Raumfahrt und Marineakademie nacheinander, bezahlt beim Start', () => {
+  const s = neu(false);
+  const p = Object.values(s.spieler).find((x) => !x.npc);
+  p.metall = 1e9; p.kristall = 1e9;
+  S.vormerken(s, p.id, 'raumfahrt');      // startet sofort (Forschung frei)
+  assert.strictEqual(p.forschung.key, 'raumfahrt');
+  S.vormerken(s, p.id, 'marineakademie'); // wartet, bis Raumfahrt fertig ist
+  assert.strictEqual(p.konstruktion, null);
+  assert.strictEqual(S.techStatus(p, 'marineakademie'), 'geplant');
+  const ende = p.forschung.fertig;
+  while (s.tick < ende - 1) S.tick(s);
+  const vorher = p.metall, ek = S.einkommen(p).metall.summe;
+  S.tick(s);
+  assert.ok(p.tech.raumfahrt);
+  assert.strictEqual(p.konstruktion.key, 'marineakademie');
+  assert.strictEqual(p.konstruktion.start, s.tick);
+  // Erst jetzt bezahlt: alter Stand + Einkommen − Kosten
+  assert.strictEqual(p.metall, vorher + ek - T.BAUM.marineakademie.kosten.metall);
+});
+
+pruefe('[Nuter-Wunsch] Bauschleife: ohne Voraussetzung nicht vormerkbar, Abbruch entfernt Abhängiges', () => {
+  const s = neu(false);
+  const p = Object.values(s.spieler).find((x) => !x.npc);
+  p.metall = 1e9; p.kristall = 1e9;
+  assert.throws(() => S.vormerken(s, p.id, 'marineakademie'), /Raumfahrt/);
+  S.vormerken(s, p.id, 'raumfahrt');
+  S.vormerken(s, p.id, 'marineakademie');
+  S.brichAb(s, p.id, 'forschung');
+  assert.deepStrictEqual(p.warteschlange.konstruktion, []);
+});
+
+pruefe('[Nuter-Wunsch] Bauschleife: fehlen Rohstoffe, wartet der Auftrag', () => {
+  const s = neu(false);
+  const p = Object.values(s.spieler).find((x) => !x.npc);
+  p.metall = 0; p.kristall = 0;
+  S.vormerken(s, p.id, 'raumfahrt');
+  assert.strictEqual(p.forschung, null);
+  assert.deepStrictEqual(p.warteschlange.forschung, ['raumfahrt']);
+  p.metall = 1e9; p.kristall = 1e9;
+  S.tick(s);
+  assert.strictEqual(p.forschung.key, 'raumfahrt');
+  assert.deepStrictEqual(p.warteschlange.forschung, []);
+});
+
+pruefe('[Nuter-Wunsch] Kampfvorschau rechnet genau wie der echte Angriff', () => {
+  const { s, a, b } = zweiGalaxien();
+  b.einheiten.herakles = 300; b.einheiten.achilles = 2000; b.einheiten.patroklos = 50;
+  a.einheiten.odysseus = 400; a.einheiten.autolykos = 1500;
+  const vs = S.kampfVorschau(s, a.id, b.id, { odysseus: 400, autolykos: 1500 });
+  const robVorher = b.roboter.metall + b.roboter.kristall;
+  S.sendeFlotte(s, a.id, b.id, 'angriff', { odysseus: 400, autolykos: 1500 });
+  for (let i = 0; i < C.FLUG_ANGRIFF + C.OP_ANGRIFF; i++) S.tick(s);
+  const ber = s.berichte.filter((x) => x.ziel === b.id).reverse();
+  assert.strictEqual(ber.length, vs.schritte.length);
+  ber.forEach((x, i) => {
+    assert.strictEqual(x.phase, vs.schritte[i].phase);
+    assert.deepStrictEqual(x.angreifer[0].verluste, vs.schritte[i].verlusteAngreifer);
+  });
+  assert.strictEqual(vs.gekapert.metall + vs.gekapert.kristall, robVorher - b.roboter.metall - b.roboter.kristall);
+});
+
+
+pruefe('[Nuter-Wunsch] Galaxie-Forum: nur Mitglieder lesen und schreiben', () => {
+  const { s, a, b } = zweiGalaxien();
+  const bereich = 'galaxie:' + a.galaxie;
+  const th = S.forumThema(s, a.id, bereich, 'Verteidigung', 'Wer hat Patroklos?');
+  S.forumAntwort(s, a.id, bereich, th.id, 'Ich baue welche.');
+  assert.strictEqual(S.forum(s, a.id, bereich)[0].beitraege.length, 2);
+  assert.throws(() => S.forum(s, b.id, bereich), /nur für Mitglieder/);
+  assert.throws(() => S.forumThema(s, b.id, bereich, 'x', 'y'), /nur für Mitglieder/);
+  assert.throws(() => S.forumThema(s, a.id, bereich, '', 'y'), /Titel/);
+});
+
+
+// Eine Galaxie mit n menschlichen Mitgliedern, ohne NPCs
+function galaxieMit(n) {
+  const s = S.neuesSpiel({ testspieler: n, npcs: 0, galaxien: 1, seed: 7 });
+  return { s, ps: Object.values(s.spieler), g: s.galaxien[0] };
+}
+
+pruefe('[N] Kommandant: braucht eine Mehrheit, Selbstwahl erlaubt, jeder sieht die Stimmen', () => {
+  const { s, ps, g } = galaxieMit(5);
+  S.waehle(s, ps[0].id, ps[0].id);
+  S.waehle(s, ps[1].id, ps[0].id);
+  assert.strictEqual(g.kommandant, null); // 2 von 5: keine Mehrheit
+  S.waehle(s, ps[2].id, ps[0].id);
+  assert.strictEqual(g.kommandant, ps[0].id); // 3 von 5
+  assert.strictEqual(g.stimmen[ps[1].id], ps[0].id);
+  // Abwahl: zwei wechseln, ohne Mehrheit für jemand anderen → kein Kommandant
+  S.waehle(s, ps[1].id, ps[3].id);
+  assert.strictEqual(g.kommandant, null);
+});
+
+pruefe('[N] Kommandant: bei Gleichstand bleibt der bisherige, ohne bisherigen bleibt das Amt frei', () => {
+  const { s, ps, g } = galaxieMit(6);
+  for (const i of [0, 1, 2, 3]) S.waehle(s, ps[i].id, ps[0].id);
+  assert.strictEqual(g.kommandant, ps[0].id);
+  S.waehle(s, ps[3].id, ps[4].id); S.waehle(s, ps[4].id, ps[4].id); S.waehle(s, ps[5].id, ps[4].id);
+  assert.strictEqual(g.kommandant, ps[0].id); // 3:3, der bisherige bleibt
+  const { s: s2, ps: q, g: g2 } = galaxieMit(6);
+  for (const i of [0, 1, 2]) S.waehle(s2, q[i].id, q[0].id);
+  for (const i of [3, 4, 5]) S.waehle(s2, q[i].id, q[3].id);
+  assert.strictEqual(g2.kommandant, null); // 3:3 ohne bisherigen
+});
+
+pruefe('[N] Kommandant: Inaktive blockieren nicht', () => {
+  const { s, ps, g } = galaxieMit(5);
+  S.waehle(s, ps[0].id, ps[0].id); S.waehle(s, ps[1].id, ps[0].id);
+  assert.strictEqual(g.kommandant, null);
+  S.setzeInaktiv(s, ps[3].id, true); S.setzeInaktiv(s, ps[4].id, true);
+  assert.strictEqual(g.kommandant, ps[0].id); // 2 von 3 aktiven
+});
+
+pruefe('[N] Steuer 0–40 % nur durch den Kommandanten, fließt in die Galaxiekasse', () => {
+  const { s, ps, g } = galaxieMit(1);
+  const p = ps[0];
+  assert.throws(() => S.setzeSteuer(s, p.id, 10), /Nur der Kommandant/);
+  S.waehle(s, p.id, p.id);
+  assert.throws(() => S.setzeSteuer(s, p.id, 41), /0 bis 40/);
+  S.setzeSteuer(s, p.id, 10);
+  const brutto = S.einkommen(p).metall.summe;
+  const m0 = p.metall;
+  S.tick(s);
+  assert.strictEqual(g.kasse.metall, Math.floor(brutto * 0.1));
+  assert.strictEqual(p.metall - m0, brutto - Math.floor(brutto * 0.1));
+});
+
+pruefe('[N] Troja baut nur der Kommandant aus der Galaxiekasse', () => {
+  const { s, ps, g } = galaxieMit(2);
+  S.waehle(s, ps[0].id, ps[0].id); S.waehle(s, ps[1].id, ps[0].id);
+  g.kasse = { metall: C.EINHEITEN.troja.kosten.metall, kristall: C.EINHEITEN.troja.kosten.kristall };
+  assert.throws(() => S.galaxieBaut(s, ps[1].id, 'troja', 1), /Nur der Kommandant/);
+  assert.throws(() => S.galaxieBaut(s, ps[0].id, 'troja', 2), /Galaxiekasse/);
+  S.galaxieBaut(s, ps[0].id, 'troja', 1);
+  for (let i = 0; i < C.EINHEITEN.troja.bauzeit; i++) S.tick(s);
+  assert.strictEqual(g.troja, 1);
+});
+
+pruefe('[N] Ausschluss: offene Abstimmung, nicht abstimmen = Nein, Mehrheit schließt aus', () => {
+  const s = S.neuesSpiel({ testspieler: 5, npcs: 0, galaxien: 2, seed: 3 });
+  // alle in Galaxie 1 legen
+  const ps = Object.values(s.spieler);
+  ps.forEach((p, i) => { p.galaxie = 1; p.platz = i + 1; });
+  const ziel = ps[4];
+  S.stimmeAusschluss(s, ps[0].id, ziel.id, true);
+  const r = S.stimmeAusschluss(s, ps[1].id, ziel.id, true);
+  assert.strictEqual(r.ausgeschlossen, false); // 2 von 4
+  const r2 = S.stimmeAusschluss(s, ps[2].id, ziel.id, true);
+  assert.strictEqual(r2.ausgeschlossen, true); // 3 von 4
+  assert.strictEqual(ziel.galaxie, 2);
+});
+
+pruefe('[N] Forum: Daumen hoch/runter, nochmal klicken nimmt zurück', () => {
+  const { s, ps } = galaxieMit(2);
+  const bereich = 'galaxie:1';
+  const th = S.forumThema(s, ps[0].id, bereich, 'Hallo', 'Text');
+  S.forumBewerten(s, ps[1].id, bereich, th.id, 0, 1);
+  S.forumBewerten(s, ps[0].id, bereich, th.id, 0, -1);
+  assert.deepStrictEqual(Object.values(th.beitraege[0].daumen).sort(), [-1, 1]);
+  S.forumBewerten(s, ps[1].id, bereich, th.id, 0, 1);
+  assert.deepStrictEqual(Object.values(th.beitraege[0].daumen), [-1]);
+});
+
+
+pruefe('[N] Rückruf jederzeit, auch aus dem Orbit: kein weiterer Kampftick, volle Flugzeit zurück', () => {
+  const { s, a, b } = zweiGalaxien();
+  a.einheiten.autolykos = 100;
+  const f = S.sendeFlotte(s, a.id, b.id, 'angriff', { autolykos: 100 });
+  for (let i = 0; i < C.FLUG_ANGRIFF; i++) S.tick(s);
+  assert.strictEqual(f.status, 'im_ziel');
+  const n = s.berichte.length;
+  S.rueckruf(s, a.id, f.id);
+  assert.strictEqual(f.status, 'rueckflug');
+  assert.strictEqual(f.rueckkehr, s.tick + C.FLUG_ANGRIFF);
+  S.tick(s);
+  assert.strictEqual(s.berichte.length, n);
+  assert.throws(() => S.rueckruf(s, a.id, f.id), /schon auf dem Rückflug/);
+});
+
+
+pruefe('[N] Verteidigung: Dauer frei wählbar bis 24 Stunden', () => {
+  const { s, a } = zweiGalaxien();
+  const c = S.mitglieder(s, a.galaxie).find((p) => p.id !== a.id);
+  a.einheiten.jason = 10;
+  assert.throws(() => S.sendeFlotte(s, a.id, c.id, 'verteidigung', { jason: 5 }, false, 97), /24 Stunden/);
+  const f = S.sendeFlotte(s, a.id, c.id, 'verteidigung', { jason: 5 }, false, 96);
+  assert.strictEqual(f.opEnde - f.ankunft + 1, 96);
+  for (let i = 0; i < C.FLUG_VERT_GALAXIE + 95; i++) S.tick(s); // letzter Tick im Ziel
+  assert.strictEqual(f.status, 'im_ziel');
+  S.tick(s);
+  assert.strictEqual(f.status, 'rueckflug');
+});
+
+
+pruefe('[N] Briefe: schreiben, lesen, nur Empfänger und Absender sehen sie', () => {
+  const { s, ps } = galaxieMit(3);
+  const b = S.sendeBrief(s, ps[0].id, ps[1].id, 'Hallo', 'Brauchst du Hilfe?');
+  assert.strictEqual(S.posteingang(s, ps[1].id).length, 1);
+  assert.strictEqual(S.postausgang(s, ps[0].id).length, 1);
+  assert.strictEqual(S.posteingang(s, ps[2].id).length, 0);
+  assert.throws(() => S.briefLesen(s, ps[2].id, b.id), /nicht gefunden/);
+  S.briefLesen(s, ps[1].id, b.id);
+  assert.strictEqual(b.gelesen, true);
+  assert.throws(() => S.sendeBrief(s, ps[0].id, ps[0].id, 'x', 'y'), /selbst/);
+});
+
+pruefe('[N] Chat: Alle, Galaxie und privat; fremde Kanäle gesperrt', () => {
+  const s = S.neuesSpiel({ testspieler: 3, npcs: 0, galaxien: 2, seed: 3 });
+  const [a, b, c] = Object.values(s.spieler);
+  b.galaxie = a.galaxie; c.galaxie = a.galaxie === 1 ? 2 : 1;
+  S.chatSchreiben(s, a.id, 'alle', 'Hallo alle');
+  S.chatSchreiben(s, a.id, 'galaxie:' + a.galaxie, 'Hallo Galaxie');
+  const pk = S.privatKanal(a.id, b.id);
+  S.chatSchreiben(s, b.id, pk, 'Nur für dich');
+  assert.strictEqual(S.chatLesen(s, c.id, 'alle').length, 1);
+  assert.throws(() => S.chatLesen(s, c.id, 'galaxie:' + a.galaxie), /Kein Zugang/);
+  assert.throws(() => S.chatLesen(s, c.id, pk), /Kein Zugang/);
+  assert.strictEqual(S.chatLesen(s, a.id, pk)[0].text, 'Nur für dich');
+  assert.deepStrictEqual(S.privatChats(s, a.id), [pk]);
+});
+
+
+pruefe('[N] Blockieren: keine Briefe, keine Privatchats, Chatnachrichten ausgeblendet', () => {
+  const { s, ps } = galaxieMit(2);
+  const [a, b] = ps;
+  S.blockieren(s, a.id, b.id, true);
+  assert.throws(() => S.sendeBrief(s, b.id, a.id, 'x', 'y'), /keine Nachrichten/);
+  assert.throws(() => S.chatSchreiben(s, b.id, S.privatKanal(a.id, b.id), 'hi'), /keine Nachrichten/);
+  S.chatSchreiben(s, b.id, 'alle', 'Hallo');
+  assert.strictEqual(S.chatLesen(s, a.id, 'alle').length, 0);
+  assert.strictEqual(S.chatLesen(s, b.id, 'alle').length, 1);
+  S.sendeBrief(s, a.id, b.id, 'x', 'a darf b schreiben');
+  S.blockieren(s, a.id, b.id, false);
+  S.sendeBrief(s, b.id, a.id, 'x', 'wieder erlaubt');
+});
+
 console.log('\n' + ok + ' bestanden, ' + fail + ' fehlgeschlagen.');
 process.exit(fail ? 1 : 0);

@@ -24,43 +24,46 @@ dort weiter, wo du aufgehört hast.
 
 ## 3. So probierst du es aus
 
-Oben siehst du die Zeit (Ticks) und die Knöpfe:
+Oben siehst du die Zeit, deine Rohstoffe und was gerade läuft:
 
-- **Pause / 1 Tick je 1 s / 3 s / 10 s**: Die Zeit läuft automatisch. Im
-  echten Spiel dauert ein Tick 15 Minuten, hier nur Sekunden.
-- **+1 Tick, +10, +1 Tag**: Zeit von Hand vorspulen.
-- **Du spielst als**: Hier wechselst du zwischen den Testspielern (und
-  kannst auch in einen NPC hineinschauen). So spielst du alle Seiten selbst.
+- **Pause / ▶ 1 s / 3 s / 10 s**: Die Zeit läuft automatisch. Im echten Spiel
+  dauert ein Tick 15 Minuten, hier nur Sekunden.
+- **+1 Tick, +1 Std, +1 Tag**: Zeit von Hand vorspulen.
+- **👤 Spielerwahl**: Hier wechselst du zwischen den Testspielern (und kannst
+  auch in einen NPC hineinschauen). So spielst du alle Seiten selbst.
+- Wirst du angegriffen, erscheint oben ein roter **Alarm** mit Countdown.
 
-Die Reiter:
+Links ist das **Menü**. Jede Gruppe lässt sich auf- und zuklappen:
 
-- **Planet**: Alles auf einen Blick: Rohstoffe, Produktion je Tick (Minen,
-  Roboter, Steuer), Bergbauroboter kaufen, Gebäude, laufende Konstruktion und
-  Forschung, Geschütze, Schiffe, Flotten, Anflüge, Nachrichten.
-- **Konstruktion**: Gebäude bauen (Minen, Werften, Marineakademie …).
-- **Forschung**: Forschungen starten. Jede Einheit braucht ihre Forschung.
-- **Einheiten**: Geschütze und Schiffe bauen.
-- **Flotte**: Schiffe zum Angriff oder zur Verteidigung losschicken (braucht
-  die Marineakademie), zurückrufen.
-- **Meine Galaxie**: Die Mitglieder deiner Galaxie mit Koordinate, Rang,
-  Punkten, Robotern und Macht.
-- **Alle Galaxien**: Alle Spieler. „Anfliegen“ füllt das Ziel im Flotten-Reiter aus.
-- **Kampfberichte**: Jeder Kampftick mit Verlusten und gekaperten Robotern.
-- **Kampfrechner**: Einen Kampftick ohne Spiel nachrechnen. Der Knopf
-  „GN-Beispiel laden“ rechnet das Beispiel aus den GN-Texten nach
-  (11 Zerstörer und 491 Kaperschiffe).
-- **Testwerkzeuge**: Alles sofort freischalten, Rohstoffe, Einheiten oder
-  Roboter schenken, Troja für eine Galaxie setzen, weitere Spieler anlegen.
-- **Werte**: Welche Zahlen aus GN stammen und welche Platzhalter sind.
-- **Neues Spiel**: Neu anfangen (Anzahl Testspieler, NPCs, Galaxien).
+- **🏠 Start**: Deine Galaxie auf einen Blick. Bei jedem Mitglied siehst du
+  anfliegende Angriffe (⚔), Verteidiger (🛡) und eigene Flotten mit Ankunftszeit.
+  „Verteidigen“ schickt dich mit einem Klick zur Flotte, das Ziel ist schon eingetragen.
+- **Mein Planet**: Übersicht (Rohstoffe, Produktion, Roboter kaufen),
+  Konstruktion und Forschung (mit **Warteschlange**: „Vormerken“ legt fest, was
+  danach automatisch startet), Einheiten, Flotte (mit **Kampfvorschau**; bei
+  Verteidigung wählst du die Dauer bis 24 Stunden). Flotten lassen sich jederzeit
+  zurückrufen, unter Flotte oder direkt in der Galaxieansicht.
+- **Galaxie**: Mitglieder und Flotten, **Kommandant und Verwaltung** (Wahl des
+  Kommandanten, Steuer, Kasse, Troja bauen, Ausschluss) und das **Forum**
+  (Themen schreiben, antworten, lesen, Daumen hoch/runter).
+- **Kontakt**: **Briefe** an andere Spieler (Posteingang, Gesendet, Antworten,
+  Spieler blockieren) und der **Chat**. Der Chat ist ein Fenster unten rechts,
+  umschaltbar zwischen Alle, Galaxie und Privatchats zu zweit. In der
+  Galaxieansicht öffnen ✉ und 💬 direkt einen Brief oder Privatchat.
+- **Allianz** und **Meta**: kommen später.
+- **Universum**: Alle Galaxien (mit ◀ ▶ blättern, Nummer eingeben oder Spieler
+  suchen) und Kampfberichte (oben die Bilanz, darunter die einzelnen Ticks zum Aufklappen).
+- **Werkzeuge**: Hilfe, Kampfrechner, Testwerkzeuge (alles freischalten,
+  Rohstoffe und Einheiten schenken), Werte (welche Zahl woher kommt), Neues Spiel.
 
 ### Ein erster Test-Angriff
 
 1. **Testwerkzeuge** → „Alle Gebäude und Forschungen sofort fertig“.
    Dann Einheit „Autolykos“, Anzahl 500 → Hinzufügen.
-2. **Alle Galaxien** → bei einem Spieler in einer anderen Galaxie auf „Anfliegen“.
-3. Bei Autolykos 500 eintragen → **Losschicken**. Der Flug dauert 30 Ticks.
-4. Oben **+10** dreimal drücken (oder „+1 Tag“).
+2. **Alle Galaxien** → bei einem Spieler in einer anderen Galaxie auf „Angreifen“.
+3. Bei Autolykos „alle“ drücken → **Kampfvorschau** zeigt, was passieren würde
+   → **Losschicken**. Der Flug dauert 30 Ticks.
+4. Oben **+1 Tag** drücken.
 5. **Kampfberichte** öffnen.
 
 Zum Gegentest: Wechsle oben zum angegriffenen Spieler und baue vorher
@@ -76,5 +79,5 @@ starten. Jede Zahl ist markiert: `[GN]`, `[N]` (von dir) oder `[PLATZHALTER]`.
 ## 5. Automatische Prüfungen (nur falls gewünscht)
 
 Wer Node.js installiert hat, kann im Ordner `node tests/tests.js` ausführen.
-Das prüft 59 Regeln, darunter das GN-Rechenbeispiel. Für das Spielen ist das
+Das prüft 76 Regeln, darunter das GN-Rechenbeispiel. Für das Spielen ist das
 nicht nötig.

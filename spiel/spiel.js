@@ -46,6 +46,9 @@
       galaxien: [],
       flotten: [],
       berichte: [],
+      foren: {},
+      briefe: [],
+      chat: {},
       bekannteTypen: [],
       naechsteId: 1,
     };
@@ -75,7 +78,7 @@
     if (npc) tech.defensive_flotte = true;
     s.spieler[id] = {
       id, name, npc, galaxie: gal.id, platz, startTick: s.tick,
-      tech, forschung: null, konstruktion: null,
+      tech, forschung: null, konstruktion: null, warteschlange: { konstruktion: [], forschung: [] },
       metall: C.START_METALL, kristall: C.START_KRISTALL, ehre: 0,
       roboter: { metall: C.START_ROBOTER_METALL, kristall: C.START_ROBOTER_KRISTALL },
       einheiten: leer(),
@@ -176,7 +179,8 @@
     return last <= (einh.atlas || 0) * C.TRAEGER_KAPAZITAET;
   }
 
-  function sendeFlotte(s, id, ziel, auftrag, einheiten, ohnePruefung) {
+  // dauer: nur bei Verteidigung, Ticks im Ziel (1 bis VERT_DAUER_MAX); ohne Angabe die GN-Zeit
+  function sendeFlotte(s, id, ziel, auftrag, einheiten, ohnePruefung, dauer) {
     const sp = s.spieler[id];
     const zp = s.spieler[ziel];
     if (!zp) fehler('Ziel unbekannt.');
@@ -216,6 +220,11 @@
     if (auftrag === 'angriff') { flug = C.FLUG_ANGRIFF; op = C.OP_ANGRIFF; }
     else if (gleicheGalaxie) { flug = C.FLUG_VERT_GALAXIE; op = C.OP_VERT_GALAXIE; }
     else { flug = C.FLUG_VERT_SONST; op = C.OP_VERT_SONST; }
+    if (auftrag === 'verteidigung' && dauer !== undefined && dauer !== null) {
+      dauer = Math.floor(Number(dauer));
+      if (!(dauer >= 1 && dauer <= C.VERT_DAUER_MAX)) fehler('Verteidigungsdauer: 15 Minuten bis 24 Stunden.');
+      op = dauer;
+    }
 
     for (const [t, n] of Object.entries(einh)) sp.einheiten[t] -= n;
     const f = {
@@ -234,9 +243,14 @@
   function rueckruf(s, id, fid) {
     const f = s.flotten.find((x) => x.id === fid && x.besitzer === id);
     if (!f) fehler('Flotte nicht gefunden.');
-    if (f.status !== 'hinflug') fehler('Nur Flotten im Hinflug können zurückgerufen werden.');
-    // [GN] Der Angreifer kann im Ankunftstick nicht mehr zurückrufen.
-    if (f.ankunft - s.tick <= 0) fehler('Zu spät für den Rückruf.');
+    // [N] Flotten können jederzeit zurückgerufen werden, auch aus dem Orbit des Ziels.
+    if (f.status === 'rueckflug') fehler('Die Flotte ist schon auf dem Rückflug.');
+    if (f.status === 'im_ziel') {
+      // [Lesart] Aus dem Orbit: sofort Abzug mit voller Flugzeit, wie beim normalen Ende
+      //          (Träger-Regel beim Rückzug gilt), kein weiterer Kampftick.
+      startRueckflug(s, f);
+      return;
+    }
     f.status = 'rueckflug';
     f.rueckkehr = s.tick + (s.tick - f.start); // [GN] Rückflug = bereits geflogene Zeit
     if (f.rueckkehr === s.tick) heimkehr(s, f);
@@ -410,9 +424,13 @@
 
     // 1. Einkommen
     for (const sp of alle) {
-      const e = einkommen(sp);
+      const e = einkommen(sp, s);
       sp.metall += e.metall.summe;
       sp.kristall += e.kristall.summe;
+      const g = galaxieVon(s, sp);
+      g.kasse = g.kasse || { metall: 0, kristall: 0 };
+      g.kasse.metall += e.metall.steuer;
+      g.kasse.kristall += e.kristall.steuer;
     }
     // 1b. Konstruktion und Forschung fertig
     for (const sp of alle) {
@@ -424,6 +442,13 @@
           nachricht(s, sp, (slot === 'forschung' ? 'Forschung' : 'Konstruktion') + ' fertig: ' + B[a.key].name + '.');
         }
       }
+      // Danach die Warteschlangen (so kann eine fertige Forschung gleich eine Konstruktion freigeben)
+      for (const slot of ['konstruktion', 'forschung']) if (!sp[slot]) naechsteAusSchlange(s, sp, slot);
+    }
+    // 1c. Galaxiegebäude (Troja) fertig
+    for (const g of s.galaxien) {
+      if (!g.bau) continue;
+      g.bau = g.bau.filter((b) => { if (b.fertig > t) return true; g.troja += b.anzahl; return false; });
     }
     // 2. Bau fertig
     for (const sp of alle) {
@@ -494,13 +519,16 @@
     return Object.keys(B).find((k) => B[k].einheit === typ) || null;
   }
 
-  function einkommen(sp) {
+  // [N] Steuern nur an die eigene Galaxie, Satz 0–40 % legt der Kommandant fest.
+  // [Lesart] Der Satz gilt auf Minen- und Roboterertrag je Tick, abgerundet; NPCs zahlen auch.
+  function einkommen(sp, s) {
     const out = {};
+    const satz = s ? (galaxieVon(s, sp).steuer || 0) : 0;
     for (const sorte of ['metall', 'kristall']) {
       let mine = null;
       for (const [k, w] of TECH.FOERDERUNG[sorte]) if (sp.tech[k]) mine = { key: k, wert: w };
       const rob = sp.roboter[sorte] * C.ERTRAG_JE_ROBOTER;
-      const steuer = 0; // Galaxiesteuer: noch nicht im Prototyp
+      const steuer = Math.floor(((mine ? mine.wert : 0) + rob) * satz / 100);
       out[sorte] = { mine: mine ? mine.wert : 0, mineName: mine ? B[mine.key].name : '–', roboter: rob, steuer, summe: (mine ? mine.wert : 0) + rob - steuer };
     }
     return out;
@@ -520,9 +548,92 @@
     if (b.art === 'einheit') return erfuellt(sp, k) ? 'frei' : 'gesperrt';
     if (sp.tech[k]) return 'fertig';
     if ((sp.forschung && sp.forschung.key === k) || (sp.konstruktion && sp.konstruktion.key === k)) return 'laeuft';
+    if (inSchlange(sp, k)) return 'geplant';
     if (b.aus) return 'aus';
-    if (b.oder && Object.keys(B).some((o) => o !== k && B[o].oder === b.oder && (sp.tech[o] || (sp.konstruktion && sp.konstruktion.key === o) || (sp.forschung && sp.forschung.key === o)))) return 'ausgeschlossen';
+    if (b.oder && Object.keys(B).some((o) => o !== k && B[o].oder === b.oder && (sp.tech[o] || vorgemerkt(sp, o)))) return 'ausgeschlossen';
     return b.braucht.every((x) => erfuellt(sp, x)) ? 'moeglich' : 'gesperrt';
+  }
+
+  // ---------------- Bauschleife ----------------
+  // [Nuter-Wunsch] Mehrere Aufträge nacheinander.
+  // [Lesart] Bezahlt wird erst, wenn ein Auftrag wirklich startet. Fehlen dann Rohstoffe,
+  //          wartet er, bis genug da ist. Keine Höchstzahl in der Schleife (noch offen).
+  const schlange = (sp, slot) => {
+    if (!sp.warteschlange) sp.warteschlange = { konstruktion: [], forschung: [] };
+    return sp.warteschlange[slot];
+  };
+  const slotVon = (k) => (B[k].art === 'forschung' ? 'forschung' : 'konstruktion');
+  const inSchlange = (sp, k) => schlange(sp, slotVon(k)).includes(k);
+  const laeuft = (sp, k) => (sp.forschung && sp.forschung.key === k) || (sp.konstruktion && sp.konstruktion.key === k);
+  const vorgemerkt = (sp, k) => laeuft(sp, k) || inSchlange(sp, k);
+  // Erfüllt oder kommt sicher, weil es läuft oder vorgemerkt ist
+  function kommt(sp, k) {
+    const b = B[k];
+    if (b.art === 'einheit') return b.braucht.every((x) => kommt(sp, x));
+    return !!sp.tech[k] || vorgemerkt(sp, k);
+  }
+
+  // Kann k jetzt in die Schleife? Voraussetzungen müssen fertig sein, laufen oder schon vorgemerkt sein.
+  function vormerken(s, id, k) {
+    const sp = s.spieler[id];
+    const b = B[k];
+    if (!b) fehler('Unbekannt.');
+    if (b.art === 'einheit') fehler(b.name + ' wird nicht erforscht, sondern automatisch frei.');
+    const st = techStatus(sp, k);
+    if (st === 'fertig') fehler(b.name + ' ist schon fertig.');
+    if (st === 'laeuft') fehler(b.name + ' läuft schon.');
+    if (st === 'geplant') fehler(b.name + ' ist schon vorgemerkt.');
+    if (st === 'aus') fehler(b.name + ' ist nicht im Spiel.');
+    if (st === 'ausgeschlossen') fehler(b.name + ' ist durch deine Entscheidung ausgeschlossen.');
+    const fehlt = b.braucht.filter((x) => !kommt(sp, x));
+    if (fehlt.length) fehler('Erst vormerken: ' + fehlt.map((x) => B[x].name).join(', ') + '.');
+    const slot = slotVon(k);
+    // Andere Slot-Art: die Voraussetzung muss dort laufen oder vorgemerkt sein, das ist erlaubt.
+    schlange(sp, slot).push(k);
+    if (!sp[slot]) naechsteAusSchlange(s, sp, slot);
+  }
+
+  function ausSchlange(s, id, k) {
+    const sp = s.spieler[id];
+    const q = schlange(sp, slotVon(k));
+    const i = q.indexOf(k);
+    if (i < 0) fehler('Nicht in der Warteschlange.');
+    q.splice(i, 1);
+    schlangeBereinigen(sp);
+  }
+
+  // Was in der Schleife auf etwas Entferntes aufbaute, fliegt mit raus
+  function schlangeBereinigen(sp) {
+    let geaendert = true;
+    while (geaendert) {
+      geaendert = false;
+      for (const slot of ['konstruktion', 'forschung']) {
+        const q = schlange(sp, slot);
+        const i = q.findIndex((x) => !B[x].braucht.every((v) => kommt(sp, v)));
+        if (i >= 0) { q.splice(i, 1); geaendert = true; }
+      }
+    }
+  }
+
+  // Startet den ersten Auftrag der Schleife, wenn möglich. Fehlende Rohstoffe: warten.
+  function naechsteAusSchlange(s, sp, slot) {
+    const q = schlange(sp, slot);
+    while (q.length && !sp[slot]) {
+      const k = q[0];
+      const b = B[k];
+      if (!b.braucht.every((x) => erfuellt(sp, x))) {
+        // Voraussetzung läuft noch (z. B. in der anderen Schleife) → warten; fehlt sie ganz → entfernen
+        if (b.braucht.every((x) => kommt(sp, x))) return;
+        q.shift();
+        nachricht(s, sp, 'Aus der Warteschlange entfernt: ' + b.name + ' (Voraussetzung fehlt).');
+        continue;
+      }
+      if (b.kosten.metall > sp.metall || b.kosten.kristall > sp.kristall) return;
+      q.shift();
+      sp.metall -= b.kosten.metall;
+      sp.kristall -= b.kosten.kristall;
+      sp[slot] = { key: k, start: s.tick, fertig: s.tick + b.dauer };
+    }
   }
 
   function starteTech(s, id, k) {
@@ -556,6 +667,7 @@
     sp.metall += Math.floor(b.kosten.metall * quote + 1e-6);
     sp.kristall += Math.floor(b.kosten.kristall * quote + 1e-6);
     sp[slot] = null;
+    schlangeBereinigen(sp);
     return quote;
   }
 
@@ -565,6 +677,7 @@
     if (!sp.tech.offensive_flotte && !sp.tech.defensive_flotte) sp.tech.offensive_flotte = true;
     sp.forschung = null;
     sp.konstruktion = null;
+    sp.warteschlange = { konstruktion: [], forschung: [] };
   }
 
   function macht(s, id) {
@@ -573,6 +686,284 @@
     for (const [t, n] of Object.entries(sp.einheiten)) if (!E[t].geschuetz) p += n * kosten(t);
     for (const f of s.flotten) if (f.besitzer === id) for (const [t, n] of Object.entries(f.einheiten)) p += n * kosten(t);
     return p;
+  }
+
+  // ---------------- Galaxie: Kommandant, Steuer, Kasse, Ausschluss ----------------
+  // [N] Wahlen sind jederzeit offen, jeder sieht, wer wen wählt, man darf sich selbst wählen.
+  //     Es braucht eine Mehrheit. Bei Gleichstand bleibt der bisherige Kommandant.
+  //     Gibt es keinen (oder ist er weg), bleibt das Amt frei bis zu einer Mehrheit.
+  //     Inaktive dürfen nicht blockieren.
+  // [Lesart] Mehrheit = mehr als die Hälfte der aktiven menschlichen Mitglieder.
+  //          Gleichstand = der bisherige hat genau die Hälfte: er bleibt. Unter der Hälfte ist er
+  //          abgewählt; dann bleibt das Amt frei, bis jemand mehr als die Hälfte hat.
+  //          NPCs wählen nicht und zählen nicht mit; Stimmen Inaktiver zählen nicht.
+  const waehler = (s, gid) => mitglieder(s, gid).filter((p) => !p.npc && !p.inaktiv);
+  function kommandantErmitteln(s, gid) {
+    const g = s.galaxien.find((x) => x.id === gid);
+    g.stimmen = g.stimmen || {};
+    const aktiv = waehler(s, gid);
+    const zaehl = {};
+    for (const p of aktiv) {
+      const k = g.stimmen[p.id];
+      if (k && s.spieler[k] && s.spieler[k].galaxie === gid) zaehl[k] = (zaehl[k] || 0) + 1;
+    }
+    const noetig = Math.floor(aktiv.length / 2) + 1;
+    const mitMehrheit = Object.keys(zaehl).find((k) => zaehl[k] >= noetig);
+    const alt = g.kommandant && s.spieler[g.kommandant] && s.spieler[g.kommandant].galaxie === gid ? g.kommandant : null;
+    let neu = null;
+    if (mitMehrheit) neu = mitMehrheit;
+    else if (alt && (zaehl[alt] || 0) * 2 >= aktiv.length && zaehl[alt] > 0) neu = alt;
+    if (neu !== (g.kommandant || null)) {
+      for (const p of mitglieder(s, gid)) nachricht(s, p, neu ? 'Neuer Kommandant der Galaxie: ' + s.spieler[neu].name + '.' : 'Die Galaxie hat keinen Kommandanten mehr (keine Mehrheit).');
+    }
+    g.kommandant = neu;
+    return { zaehl, noetig, aktiv: aktiv.length, kommandant: neu };
+  }
+  function waehle(s, id, kandidat) {
+    const sp = s.spieler[id];
+    if (sp.npc) fehler('NPCs wählen nicht.');
+    const g = galaxieVon(s, sp);
+    if (kandidat) {
+      const k = s.spieler[kandidat];
+      if (!k || k.galaxie !== g.id) fehler('Nur Mitglieder der eigenen Galaxie sind wählbar.');
+      if (k.npc) fehler('NPCs sind nicht wählbar.');
+    }
+    g.stimmen = g.stimmen || {};
+    if (kandidat) g.stimmen[id] = kandidat; else delete g.stimmen[id];
+    return kommandantErmitteln(s, g.id);
+  }
+  function istKommandant(s, id) {
+    const g = galaxieVon(s, s.spieler[id]);
+    return g.kommandant === id;
+  }
+  function setzeSteuer(s, id, satz) {
+    if (!istKommandant(s, id)) fehler('Nur der Kommandant legt die Steuer fest.');
+    satz = Math.floor(Number(satz));
+    if (!(satz >= 0 && satz <= C.STEUER_MAX_PROZENT)) fehler('Steuersatz 0 bis ' + C.STEUER_MAX_PROZENT + ' %.');
+    galaxieVon(s, s.spieler[id]).steuer = satz;
+  }
+  // [N] Galaxiegebäude werden aus der Kasse gebaut, Troja nur von Galaxie, Allianz oder Meta.
+  function galaxieBaut(s, id, typ, anzahl) {
+    if (!istKommandant(s, id)) fehler('Nur der Kommandant baut für die Galaxie.');
+    if (typ !== 'troja') fehler('Die Galaxie kann im Prototyp nur Troja bauen.');
+    anzahl = Math.floor(anzahl);
+    if (!(anzahl > 0)) fehler('Anzahl muss mindestens 1 sein.');
+    const g = galaxieVon(s, s.spieler[id]);
+    g.kasse = g.kasse || { metall: 0, kristall: 0 };
+    const m = E[typ].kosten.metall * anzahl, k = E[typ].kosten.kristall * anzahl;
+    if (m > g.kasse.metall || k > g.kasse.kristall) fehler('Nicht genug in der Galaxiekasse (' + m + ' Metall, ' + k + ' Kristall nötig).');
+    g.kasse.metall -= m;
+    g.kasse.kristall -= k;
+    g.bau = g.bau || [];
+    g.bau.push({ typ, anzahl, fertig: s.tick + E[typ].bauzeit });
+  }
+  // [N] Ausschluss per offener Abstimmung, jeder sieht sie, kein Zeitlimit, nicht abstimmen = Nein.
+  // [Lesart] Ausgeschlossen, sobald mehr als die Hälfte der aktiven menschlichen Mitglieder
+  //          (ohne den Betroffenen) Ja sagt. Er kommt in eine andere Galaxie mit Platz.
+  function stimmeAusschluss(s, id, ziel, ja) {
+    const sp = s.spieler[id], zp = s.spieler[ziel];
+    if (sp.npc) fehler('NPCs stimmen nicht ab.');
+    if (!zp || zp.galaxie !== sp.galaxie) fehler('Nur Mitglieder der eigenen Galaxie.');
+    if (ziel === id) fehler('Über dich selbst stimmst du nicht ab.');
+    const g = galaxieVon(s, sp);
+    g.ausschluss = g.ausschluss || {};
+    const liste = new Set(g.ausschluss[ziel] || []);
+    if (ja) liste.add(id); else liste.delete(id);
+    g.ausschluss[ziel] = [...liste];
+    return ausschlussPruefen(s, g.id, ziel);
+  }
+  function ausschlussPruefen(s, gid, ziel) {
+    const g = s.galaxien.find((x) => x.id === gid);
+    const basis = waehler(s, gid).filter((p) => p.id !== ziel);
+    const ja = (g.ausschluss && g.ausschluss[ziel] || []).filter((w) => basis.some((p) => p.id === w)).length;
+    const noetig = Math.floor(basis.length / 2) + 1;
+    if (basis.length && ja >= noetig) {
+      const zp = s.spieler[ziel];
+      const ziele = s.galaxien.filter((x) => x.id !== gid && mitglieder(s, x.id).length < C.GALAXIE_MAX_SPIELER);
+      let neu = ziele.length ? ziele[Math.floor(zufall(s) * ziele.length)] : null;
+      if (!neu) { neu = { id: s.galaxien.length + 1, name: 'Galaxie ' + (s.galaxien.length + 1), troja: 0 }; s.galaxien.push(neu); }
+      zp.galaxie = neu.id;
+      zp.platz = Math.max(0, ...mitglieder(s, neu.id).filter((p) => p !== zp).map((p) => p.platz || 0)) + 1;
+      delete g.ausschluss[ziel];
+      g.stimmen = g.stimmen || {};
+      delete g.stimmen[ziel];
+      for (const w of Object.keys(g.stimmen)) if (g.stimmen[w] === ziel) delete g.stimmen[w];
+      nachricht(s, zp, 'Du wurdest aus ' + g.name + ' ausgeschlossen und bist jetzt in ' + neu.name + '.');
+      for (const p of mitglieder(s, gid)) nachricht(s, p, zp.name + ' wurde aus der Galaxie ausgeschlossen.');
+      kommandantErmitteln(s, gid);
+      return { ausgeschlossen: true, ja, noetig };
+    }
+    return { ausgeschlossen: false, ja, noetig };
+  }
+  function setzeInaktiv(s, id, inaktiv) {
+    const sp = s.spieler[id];
+    sp.inaktiv = !!inaktiv;
+    kommandantErmitteln(s, sp.galaxie);
+    const g = galaxieVon(s, sp);
+    for (const z of Object.keys(g.ausschluss || {})) if (s.spieler[z] && s.spieler[z].galaxie === g.id) ausschlussPruefen(s, g.id, z);
+  }
+
+  // ---------------- Briefe ----------------
+  // [N] Briefe zwischen Spielern.
+  function sendeBrief(s, von, an, betreff, text) {
+    if (!s.spieler[an]) fehler('Empfänger unbekannt.');
+    if (an === von) fehler('Du kannst dir nicht selbst schreiben.');
+    betreff = String(betreff || '').trim();
+    text = String(text || '').trim();
+    if (!text) fehler('Bitte einen Text eingeben.');
+    if (blockiert(s, an, von)) fehler(s.spieler[an].name + ' nimmt keine Nachrichten von dir an.');
+    if (!s.briefe) s.briefe = [];
+    const b = { id: 'm' + s.naechsteId++, von, an, tick: s.tick, betreff: (betreff || '(ohne Betreff)').slice(0, 120), text: text.slice(0, 4000), gelesen: false };
+    s.briefe.unshift(b);
+    return b;
+  }
+  const posteingang = (s, id) => (s.briefe || []).filter((b) => b.an === id);
+  const postausgang = (s, id) => (s.briefe || []).filter((b) => b.von === id);
+  function briefLesen(s, id, bid) {
+    const b = (s.briefe || []).find((x) => x.id === bid && (x.an === id || x.von === id));
+    if (!b) fehler('Brief nicht gefunden.');
+    if (b.an === id) b.gelesen = true;
+    return b;
+  }
+  function briefLoeschen(s, id, bid) {
+    const b = (s.briefe || []).find((x) => x.id === bid && x.an === id);
+    if (!b) fehler('Brief nicht gefunden.');
+    s.briefe = s.briefe.filter((x) => x !== b);
+  }
+
+  // ---------------- Blockieren ----------------
+  // [N] Spieler können andere Nutzer blockieren.
+  // [Lesart] Blockierte können dir keine Briefe und keine Privatchats schicken; ihre
+  //          Chatnachrichten siehst du nicht. Spielhandlungen (Angriffe usw.) bleiben unberührt.
+  const blockiert = (s, wer, von) => ((s.spieler[wer] && s.spieler[wer].blockiert) || []).includes(von);
+  function blockieren(s, id, wen, an) {
+    const sp = s.spieler[id];
+    if (!s.spieler[wen]) fehler('Spieler unbekannt.');
+    if (wen === id) fehler('Du kannst dich nicht selbst blockieren.');
+    const liste = new Set(sp.blockiert || []);
+    if (an) liste.add(wen); else liste.delete(wen);
+    sp.blockiert = [...liste];
+  }
+
+  // ---------------- Chat ----------------
+  // [N] Ein Chat für alles, umschaltbar: Alle, Galaxie, privat zu zweit (Allianz und Meta später).
+  // Kanäle: 'alle', 'galaxie:<id>', 'privat:<idA>|<idB>' (Ids sortiert).
+  const privatKanal = (a, b) => 'privat:' + [a, b].sort().join('|');
+  function chatDarf(s, id, kanal) {
+    const sp = s.spieler[id];
+    if (!sp) return false;
+    if (kanal === 'alle') return true;
+    if (kanal.startsWith('galaxie:')) return sp.galaxie === Number(kanal.slice(8));
+    if (kanal.startsWith('privat:')) return kanal.slice(7).split('|').includes(id);
+    return false;
+  }
+  function chatLesen(s, id, kanal) {
+    if (!chatDarf(s, id, kanal)) fehler('Kein Zugang zu diesem Chat.');
+    if (!s.chat) s.chat = {};
+    return (s.chat[kanal] || []).filter((m) => !blockiert(s, id, m.von));
+  }
+  function chatSchreiben(s, id, kanal, text) {
+    if (!chatDarf(s, id, kanal)) fehler('Kein Zugang zu diesem Chat.');
+    text = String(text || '').trim();
+    if (!text) fehler('Bitte etwas eingeben.');
+    if (kanal.startsWith('privat:')) {
+      const anderer = kanal.slice(7).split('|').find((x) => x !== id);
+      if (blockiert(s, anderer, id)) fehler(s.spieler[anderer].name + ' nimmt keine Nachrichten von dir an.');
+    }
+    if (!s.chat) s.chat = {};
+    const liste = s.chat[kanal] || (s.chat[kanal] = []);
+    liste.push({ von: id, tick: s.tick, text: text.slice(0, 500) });
+    if (liste.length > 200) liste.splice(0, liste.length - 200);
+  }
+  // Private Chats, an denen id beteiligt ist
+  const privatChats = (s, id) => Object.keys(s.chat || {}).filter((k) => k.startsWith('privat:') && k.slice(7).split('|').includes(id));
+
+  // ---------------- Forum ----------------
+  // [Nuter-Wunsch] Kleines internes Forum je Bereich (Galaxie, später Allianz und Meta).
+  // Bereich-Schlüssel: 'galaxie:<id>'. Lesen und schreiben dürfen nur Mitglieder.
+  function forumDarf(s, id, bereich) {
+    const sp = s.spieler[id];
+    if (!sp) return false;
+    const [art, wert] = bereich.split(':');
+    if (art === 'galaxie') return sp.galaxie === Number(wert);
+    return false; // Allianz und Meta gibt es im Prototyp noch nicht
+  }
+  function forum(s, id, bereich) {
+    if (!forumDarf(s, id, bereich)) fehler('Dieses Forum ist nur für Mitglieder.');
+    if (!s.foren) s.foren = {};
+    if (!s.foren[bereich]) s.foren[bereich] = [];
+    return s.foren[bereich];
+  }
+  function forumThema(s, id, bereich, titel, text) {
+    titel = String(titel || '').trim();
+    text = String(text || '').trim();
+    if (!titel) fehler('Bitte einen Titel eingeben.');
+    if (!text) fehler('Bitte einen Text eingeben.');
+    const liste = forum(s, id, bereich);
+    const thema = { id: 't' + s.naechsteId++, titel: titel.slice(0, 120), beitraege: [{ autor: id, tick: s.tick, text: text.slice(0, 4000) }] };
+    liste.unshift(thema);
+    return thema;
+  }
+  // [N] Daumen hoch/runter je Beitrag. Nochmal klicken nimmt die Stimme zurück.
+  function forumBewerten(s, id, bereich, themaId, nr, wert) {
+    const thema = forum(s, id, bereich).find((t) => t.id === themaId);
+    if (!thema || !thema.beitraege[nr]) fehler('Beitrag nicht gefunden.');
+    const b = thema.beitraege[nr];
+    b.daumen = b.daumen || {};
+    if (b.daumen[id] === wert) delete b.daumen[id]; else b.daumen[id] = wert;
+  }
+  function forumAntwort(s, id, bereich, themaId, text) {
+    text = String(text || '').trim();
+    if (!text) fehler('Bitte einen Text eingeben.');
+    const thema = forum(s, id, bereich).find((t) => t.id === themaId);
+    if (!thema) fehler('Thema nicht gefunden.');
+    thema.beitraege.push({ autor: id, tick: s.tick, text: text.slice(0, 4000) });
+    // Thema mit neuer Antwort nach oben
+    const liste = s.foren[bereich];
+    liste.splice(liste.indexOf(thema), 1);
+    liste.unshift(thema);
+  }
+
+  // ---------------- Kampfvorschau ----------------
+  // Rechnet einen Angriff mit dem heutigen Stand des Ziels durch: Vorfeuer 3, 2, 1 Tick
+  // vorher, dann alle Kampfticks. [Lesart] Scans gibt es im Prototyp noch nicht, darum
+  // nimmt die Vorschau die echten Zahlen. Nicht berücksichtigt: andere Angreifer,
+  // Einheiten, die das Ziel bis dahin noch baut, Reparatur.
+  function kampfVorschau(s, id, ziel, einheiten) {
+    const zp = s.spieler[ziel];
+    if (!zp) fehler('Ziel unbekannt.');
+    const gal = galaxieVon(s, zp);
+    const ankunft = s.tick + C.FLUG_ANGRIFF;
+    const helfer = s.flotten.filter((f) => f.ziel === ziel && f.auftrag === 'verteidigung' && f.status !== 'rueckflug')
+      .map((f) => ({ id: f.id, ankunft: f.status === 'im_ziel' ? s.tick : f.ankunft, opEnde: f.opEnde, einheiten: { ...f.einheiten } }));
+    const ziel1 = { id: ziel, einheiten: { ...zp.einheiten } };
+    const troja = gal.troja > 0 ? { id: 'gal', einheiten: { troja: gal.troja } } : null;
+    const a = { id: 'a', einheiten: {} };
+    for (const [t, n] of Object.entries(einheiten)) if (n > 0) a.einheiten[t] = Math.floor(n);
+    const roboter = { ...zp.roboter };
+    const schritte = [];
+    const phasen = ['vor3', 'vor2', 'vor1'];
+    for (let i = 0; i < C.OP_ANGRIFF; i++) phasen.push('voll');
+    phasen.forEach((phase, i) => {
+      const t = ankunft - 3 + i; // vor3 = Ankunft - 3, voll ab Ankunft
+      const verteidiger = [ziel1];
+      if (troja) verteidiger.push(troja);
+      if (phase === 'vor1' || phase === 'voll') for (const h of helfer) if (h.ankunft <= t && h.opEnde >= t) verteidiger.push(h);
+      const erg = K.kampftick(C, { phase, angreifer: [a], verteidiger, roboter: { ...roboter } });
+      verlustAbziehen(a.einheiten, erg.verlusteAngreifer[0]);
+      verteidiger.forEach((g, j) => verlustAbziehen(g.einheiten, erg.verlusteVerteidiger[j]));
+      roboter.metall -= erg.gekapert.metall;
+      roboter.kristall -= erg.gekapert.kristall;
+      schritte.push({ phase, tick: t, verlusteAngreifer: erg.verlusteAngreifer[0], verlusteVerteidiger: erg.verlusteVerteidiger, gekapert: erg.gekapert });
+    });
+    const summe = (liste) => { const o = {}; for (const v of liste) for (const [t, n] of Object.entries(v)) o[t] = (o[t] || 0) + n; return o; };
+    return {
+      ankunft, schritte, rest: a.einheiten,
+      verlusteAngreifer: summe(schritte.map((x) => x.verlusteAngreifer)),
+      verlusteVerteidiger: summe(schritte.flatMap((x) => x.verlusteVerteidiger)),
+      gekapert: { metall: zp.roboter.metall - roboter.metall, kristall: zp.roboter.kristall - roboter.kristall },
+      helfer: helfer.length,
+    };
   }
 
   // [N] Ehre für erfolgreiche Verteidigung.
@@ -594,6 +985,10 @@
     neuesSpiel, neuerSpieler, tick, punkte, roboterPreis, roboterGesamtpreis, roboterEhre, kaufeRoboter,
     baue, sendeFlotte, rueckruf, mitglieder, galaxieVon, globalerDurchschnitt, istNeuling, kosten,
     einkommen, techStatus, erfuellt, starteTech, brichAb, allesFreischalten, einheitForschung, macht,
+    vormerken, ausSchlange, kampfVorschau, forum, forumDarf, forumThema, forumAntwort, forumBewerten,
+    sendeBrief, posteingang, postausgang, briefLesen, briefLoeschen,
+    blockieren, blockiert, privatKanal, chatDarf, chatLesen, chatSchreiben, privatChats,
+    waehle, kommandantErmitteln, istKommandant, setzeSteuer, galaxieBaut, stimmeAusschluss, setzeInaktiv,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = SPIEL;
   else root.SPIEL = SPIEL;
