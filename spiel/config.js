@@ -106,6 +106,9 @@
     // ---------------------------------------------------------------
     NPC_BAU_INTERVALL: 8, // [PLATZHALTER] GN: "mindestens einmal täglich, meist öfter"
     NPC_VERTEIDIGUNG_ANTEIL: [0.2, 0.6], // [PLATZHALTER] zufälliger Teil der Flotte
+    // Nur zum Testen [PLATZHALTER]: NPCs starten mit einem zufälligen Vorsprung von
+    // 0 bis 5 Tagen Einkommen, damit die Galaxien unterschiedlich große Ziele haben.
+    NPC_VORSPRUNG_TAGE: [0, 5],
     NPC_VORLAGEN: [
       // [PLATZHALTER] GN hat "mehrere Dutzend Vorlagen", Inhalt unbekannt.
       // Anteil der Ausgaben je Einheit, Rest geht in Bergbauroboter.

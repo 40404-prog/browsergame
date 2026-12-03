@@ -56,6 +56,14 @@ Links ist das **Menü**. Jede Gruppe lässt sich auf- und zuklappen:
 - **Werkzeuge**: Hilfe, Kampfrechner, Testwerkzeuge (alles freischalten,
   Rohstoffe und Einheiten schenken), Werte (welche Zahl woher kommt), Neues Spiel.
 
+### Volle Galaxien zum Testen
+
+Ein neues Spiel hat 5 Galaxien, jede mit NPCs auf 12 Mitglieder aufgefüllt.
+Die NPCs sind unterschiedlich groß. Testspieler 1 ist automatisch Kommandant
+seiner Galaxie. Alles das kannst du unter **Neues Spiel** einstellen. Unter
+**Testwerkzeuge** füllst du Galaxien nachträglich auf oder legst eine weitere
+volle Galaxie an. Ein alter Spielstand bleibt, bis du ein neues Spiel startest.
+
 ### Ein erster Test-Angriff
 
 1. **Testwerkzeuge** → „Alle Gebäude und Forschungen sofort fertig“.
@@ -79,5 +87,5 @@ starten. Jede Zahl ist markiert: `[GN]`, `[N]` (von dir) oder `[PLATZHALTER]`.
 ## 5. Automatische Prüfungen (nur falls gewünscht)
 
 Wer Node.js installiert hat, kann im Ordner `node tests/tests.js` ausführen.
-Das prüft 76 Regeln, darunter das GN-Rechenbeispiel. Für das Spielen ist das
+Das prüft 78 Regeln, darunter das GN-Rechenbeispiel. Für das Spielen ist das
 nicht nötig.

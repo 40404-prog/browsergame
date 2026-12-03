@@ -54,18 +54,45 @@
     };
     for (let g = 1; g <= galaxien; g++) s.galaxien.push({ id: g, name: 'Galaxie ' + g, troja: 0 });
 
+    // Nur zum Testen: NPCs bauen sofort alle Einheiten (GN: erst wenn Spieler sie gebaut haben).
+    s.npcAlleEinheiten = !!opt.npcAlleEinheiten;
     const namen = [];
     for (let i = 1; i <= testspieler; i++) namen.push({ name: 'Testspieler ' + i, npc: false });
     for (let i = 1; i <= npcs; i++) namen.push({ name: 'NPC ' + i, npc: true });
     for (const n of namen) neuerSpieler(s, n.name, n.npc);
+    // Nur zum Testen: jede Galaxie mit NPCs auf diese Mitgliederzahl auffüllen
+    if (opt.auffuellen) auffuellen(s, opt.auffuellen);
+    // Nur zum Testen [N]: der Haupttestspieler (Testspieler 1) ist immer Kommandant seiner Galaxie.
+    s.testKommandant = opt.testKommandant ? (Object.values(s.spieler).find((p) => !p.npc) || {}).id || null : null;
+    if (s.testKommandant) kommandantErmitteln(s, s.spieler[s.testKommandant].galaxie);
     return s;
+  }
+
+  // Füllt jede Galaxie mit NPCs auf "ziel" Mitglieder auf (höchstens GALAXIE_MAX_SPIELER).
+  // Die NPCs bekommen einen zufälligen Vorsprung und bauen gleich einmal.
+  function auffuellen(s, ziel) {
+    ziel = Math.min(C.GALAXIE_MAX_SPIELER, Math.floor(ziel));
+    let nr = Object.values(s.spieler).filter((p) => p.npc).length;
+    const neu = [];
+    for (const g of s.galaxien) {
+      while (mitglieder(s, g.id).length < ziel) neu.push(neuerSpieler(s, 'NPC ' + ++nr, true, g.id));
+    }
+    for (const sp of neu) {
+      const [a, b] = C.NPC_VORSPRUNG_TAGE;
+      const tage = a + zufall(s) * (b - a);
+      const e = einkommen(sp);
+      sp.metall += Math.floor(e.metall.summe * 96 * tage);
+      sp.kristall += Math.floor(e.kristall.summe * 96 * tage);
+      npcBaut(s, sp);
+    }
+    return neu.length;
   }
 
   // [N] Neue Spieler werden zufällig einer offenen Galaxie zugewiesen.
   // Prototyp: alle Galaxien gelten als offen (Allianzen gibt es noch nicht).
-  function neuerSpieler(s, name, npc) {
+  function neuerSpieler(s, name, npc, galaxieId) {
     const frei = s.galaxien.filter((g) => mitglieder(s, g.id).length < C.GALAXIE_MAX_SPIELER);
-    let gal = frei.length ? frei[Math.floor(zufall(s) * frei.length)] : null;
+    let gal = galaxieId ? frei.find((g) => g.id === galaxieId) || null : frei.length ? frei[Math.floor(zufall(s) * frei.length)] : null;
     if (!gal) {
       gal = { id: s.galaxien.length + 1, name: 'Galaxie ' + (s.galaxien.length + 1), troja: 0 };
       s.galaxien.push(gal);
@@ -294,7 +321,7 @@
     const budget = sp.metall + sp.kristall;
     // [GN] NPCs bauen nur Einheiten, die Spieler schon gebaut haben; sofort fertig.
     for (const [t, anteil] of Object.entries(v.einheiten)) {
-      if (!s.bekannteTypen.includes(t)) continue;
+      if (!s.npcAlleEinheiten && !s.bekannteTypen.includes(t)) continue;
       const n = Math.floor((budget * anteil) / kosten(t));
       const m = Math.min(n, Math.floor(sp.metall / E[t].kosten.metall), Math.floor(sp.kristall / E[t].kosten.kristall));
       if (m > 0) {
@@ -711,7 +738,9 @@
     const mitMehrheit = Object.keys(zaehl).find((k) => zaehl[k] >= noetig);
     const alt = g.kommandant && s.spieler[g.kommandant] && s.spieler[g.kommandant].galaxie === gid ? g.kommandant : null;
     let neu = null;
-    if (mitMehrheit) neu = mitMehrheit;
+    const test = s.testKommandant && s.spieler[s.testKommandant] && s.spieler[s.testKommandant].galaxie === gid ? s.testKommandant : null;
+    if (test) neu = test; // Testschalter schlägt die Wahl
+    else if (mitMehrheit) neu = mitMehrheit;
     else if (alt && (zaehl[alt] || 0) * 2 >= aktiv.length && zaehl[alt] > 0) neu = alt;
     if (neu !== (g.kommandant || null)) {
       for (const p of mitglieder(s, gid)) nachricht(s, p, neu ? 'Neuer Kommandant der Galaxie: ' + s.spieler[neu].name + '.' : 'Die Galaxie hat keinen Kommandanten mehr (keine Mehrheit).');
@@ -731,6 +760,12 @@
     g.stimmen = g.stimmen || {};
     if (kandidat) g.stimmen[id] = kandidat; else delete g.stimmen[id];
     return kommandantErmitteln(s, g.id);
+  }
+  function setzeTestKommandant(s, id) {
+    const alt = s.testKommandant && s.spieler[s.testKommandant];
+    s.testKommandant = id || null;
+    if (alt) kommandantErmitteln(s, alt.galaxie);
+    if (id) kommandantErmitteln(s, s.spieler[id].galaxie);
   }
   function istKommandant(s, id) {
     const g = galaxieVon(s, s.spieler[id]);
@@ -791,6 +826,7 @@
       nachricht(s, zp, 'Du wurdest aus ' + g.name + ' ausgeschlossen und bist jetzt in ' + neu.name + '.');
       for (const p of mitglieder(s, gid)) nachricht(s, p, zp.name + ' wurde aus der Galaxie ausgeschlossen.');
       kommandantErmitteln(s, gid);
+      kommandantErmitteln(s, neu.id);
       return { ausgeschlossen: true, ja, noetig };
     }
     return { ausgeschlossen: false, ja, noetig };
@@ -982,13 +1018,13 @@
   }
 
   const SPIEL = {
-    neuesSpiel, neuerSpieler, tick, punkte, roboterPreis, roboterGesamtpreis, roboterEhre, kaufeRoboter,
+    neuesSpiel, neuerSpieler, auffuellen, tick, punkte, roboterPreis, roboterGesamtpreis, roboterEhre, kaufeRoboter,
     baue, sendeFlotte, rueckruf, mitglieder, galaxieVon, globalerDurchschnitt, istNeuling, kosten,
     einkommen, techStatus, erfuellt, starteTech, brichAb, allesFreischalten, einheitForschung, macht,
     vormerken, ausSchlange, kampfVorschau, forum, forumDarf, forumThema, forumAntwort, forumBewerten,
     sendeBrief, posteingang, postausgang, briefLesen, briefLoeschen,
     blockieren, blockiert, privatKanal, chatDarf, chatLesen, chatSchreiben, privatChats,
-    waehle, kommandantErmitteln, istKommandant, setzeSteuer, galaxieBaut, stimmeAusschluss, setzeInaktiv,
+    waehle, kommandantErmitteln, istKommandant, setzeTestKommandant, setzeSteuer, galaxieBaut, stimmeAusschluss, setzeInaktiv,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = SPIEL;
   else root.SPIEL = SPIEL;

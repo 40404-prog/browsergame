@@ -809,5 +809,27 @@ pruefe('[N] Blockieren: keine Briefe, keine Privatchats, Chatnachrichten ausgebl
   S.sendeBrief(s, b.id, a.id, 'x', 'wieder erlaubt');
 });
 
+
+pruefe('[Test] Galaxien mit NPCs auffüllen: jede Galaxie hat danach 12 Mitglieder', () => {
+  const s = S.neuesSpiel({ testspieler: 4, npcs: 0, galaxien: 5, seed: 11, auffuellen: 12, npcAlleEinheiten: true });
+  for (const g of s.galaxien) assert.strictEqual(S.mitglieder(s, g.id).length, 12);
+  assert.strictEqual(Object.values(s.spieler).filter((p) => !p.npc).length, 4);
+  // Mit "alle Einheiten" haben NPCs gleich Verteidigung gebaut
+  assert.ok(Object.values(s.spieler).some((p) => p.npc && Object.values(p.einheiten).some((n) => n > 0)));
+  // Nochmal auffüllen ändert nichts
+  assert.strictEqual(S.auffuellen(s, 12), 0);
+});
+
+
+pruefe('[N-Test] Haupttestspieler ist per Testschalter immer Kommandant', () => {
+  const s = S.neuesSpiel({ testspieler: 3, npcs: 0, galaxien: 1, seed: 5, testKommandant: true });
+  const [a, b, c] = Object.values(s.spieler);
+  assert.strictEqual(s.galaxien[0].kommandant, a.id);
+  S.waehle(s, b.id, b.id); S.waehle(s, c.id, b.id); // Mehrheit für b
+  assert.strictEqual(s.galaxien[0].kommandant, a.id);
+  S.setzeTestKommandant(s, null); // Schalter aus: die Wahl zählt wieder
+  assert.strictEqual(s.galaxien[0].kommandant, b.id);
+});
+
 console.log('\n' + ok + ' bestanden, ' + fail + ' fehlgeschlagen.');
 process.exit(fail ? 1 : 0);

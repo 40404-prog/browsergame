@@ -5,7 +5,7 @@
 
   let s = laden();
   const ersterBesuch = !s || s.version !== 2;
-  if (ersterBesuch) s = S.neuesSpiel({ seed: Date.now() });
+  if (ersterBesuch) s = S.neuesSpiel({ seed: Date.now(), galaxien: 5, npcs: 0, auffuellen: C.GALAXIE_MAX_SPIELER, npcAlleEinheiten: true, testKommandant: true });
   let ich = Object.values(s.spieler).find((p) => !p.npc).id;
   let reiter = ersterBesuch ? 'hilfe' : 'meinegalaxie';
   let tempo = 0;
@@ -403,7 +403,7 @@
     const imBau = (g.bau || []).map((b) => `${b.anzahl} Troja, fertig in ${tickText(b.fertig - s.tick)}`).join(', ');
     return `<div class="panel abschnitt"><h2>Kommandant von ${esc(g.name)}</h2>
         <div class="bilanz">
-          <div><span class="etikett">Kommandant</span><b class="gross-wert">${g.kommandant ? name(g.kommandant) : '<span class="warn">unbesetzt</span>'}</b></div>
+          <div><span class="etikett">Kommandant</span><b class="gross-wert">${g.kommandant ? name(g.kommandant) : '<span class="warn">unbesetzt</span>'}</b>${s.testKommandant === g.kommandant && g.kommandant ? '<span class="warn klein">per Testschalter</span>' : ''}</div>
           <div><span class="etikett">Mehrheit</span><b class="gross-wert">${w.noetig} Stimmen</b><span class="leise klein">von ${w.aktiv} aktiven Mitgliedern</span></div>
           <div><span class="etikett">Deine Stimme</span><b class="gross-wert">${stimmen[ich] ? name(stimmen[ich]) : '–'}</b>${stimmen[ich] ? '<button data-a="waehlen" data-w="" class="klein">zurückziehen</button>' : ''}</div>
         </div>
@@ -809,7 +809,10 @@
       <p class="leise">Troja wird von Galaxie, Allianz oder Meta aus der Kasse gebaut. Kassen und Steuern sind noch nicht im Prototyp, darum hier von Hand.</p>
       <div class="zeile"><select id="tGal">${galOpt}</select> Anzahl <input type="number" id="tTroja" value="1"><button data-a="troja">Setzen</button></div>
       <h3>Weitere Testspieler</h3>
-      <div class="zeile"><button data-a="neuerspieler" data-w="0">+1 Testspieler</button><button data-a="neuerspieler" data-w="1">+1 NPC</button></div>
+      <div class="zeile"><button data-a="neuerspieler" data-w="0">+1 Testspieler</button><button data-a="neuerspieler" data-w="1">+1 NPC</button>
+        <button data-a="testkom" title="Nur zum Testen: dieser Spieler ist immer Kommandant seiner Galaxie">${s.testKommandant === ich ? 'Testschalter Kommandant: AN (aus)' : 'Diesen Spieler immer zum Kommandanten machen'}</button>
+        <button data-a="auffuellen" title="Jede Galaxie bekommt NPCs, bis sie ${C.GALAXIE_MAX_SPIELER} Mitglieder hat">Alle Galaxien mit NPCs auffüllen</button>
+        <button data-a="neuegalaxie" title="Eine neue Galaxie voller NPCs anlegen">+1 Galaxie voller NPCs</button></div>
     </div>`;
   }
 
@@ -848,8 +851,12 @@
   function neuSeite() {
     return `<div class="panel"><h2>Neues Spiel</h2><p class="warn">Der aktuelle Spielstand wird gelöscht.</p>
       <table><tr><td>Testspieler (von dir steuerbar)</td><td><input type="number" id="nTest" value="4" min="1"></td></tr>
-      <tr><td>NPCs</td><td><input type="number" id="nNpc" value="6" min="0"></td></tr>
-      <tr><td>Galaxien</td><td><input type="number" id="nGal" value="3" min="1"></td></tr></table>
+      <tr><td>Galaxien</td><td><input type="number" id="nGal" value="5" min="1"></td></tr>
+      <tr><td>Jede Galaxie mit NPCs auffüllen auf <span class="leise">(0 = aus, höchstens ${C.GALAXIE_MAX_SPIELER})</span></td><td><input type="number" id="nFuell" value="${C.GALAXIE_MAX_SPIELER}" min="0" max="${C.GALAXIE_MAX_SPIELER}"> Mitglieder</td></tr>
+      <tr><td>Zusätzliche NPCs, zufällig verteilt</td><td><input type="number" id="nNpc" value="0" min="0"></td></tr>
+      <tr><td>Testspieler 1 ist immer Kommandant seiner Galaxie <span class="leise">(nur zum Testen, die Wahl läuft trotzdem mit)</span></td><td><input type="checkbox" id="nKom" checked></td></tr>
+      <tr><td>NPCs dürfen sofort alle Einheiten bauen <span class="leise">(nur zum Testen; GN: erst, wenn ein Spieler sie gebaut hat)</span></td><td><input type="checkbox" id="nAlle" checked></td></tr></table>
+      <p class="leise klein">Aufgefüllte NPCs starten mit einem zufälligen Vorsprung von ${C.NPC_VORSPRUNG_TAGE[0]} bis ${C.NPC_VORSPRUNG_TAGE[1]} Tagen Einkommen, damit es große und kleine Ziele gibt. <span class="platz">Platzhalter</span></p>
       <p><button data-a="neustart">Neues Spiel starten</button></p></div>`;
   }
 
@@ -1001,12 +1008,20 @@
     geschenk: () => versuche(() => { s.spieler[ich].einheiten[wert('tEinheit')] += zahlWert('tAnz'); }, 'Hinzugefügt.'),
     robsetzen: () => versuche(() => { s.spieler[ich].roboter = { metall: zahlWert('tRobM'), kristall: zahlWert('tRobK') }; }, 'Gesetzt.'),
     troja: () => versuche(() => { s.galaxien.find((g) => g.id === Number(wert('tGal'))).troja = zahlWert('tTroja'); }, 'Troja gesetzt.'),
+    testkom: () => versuche(() => S.setzeTestKommandant(s, s.testKommandant === ich ? null : ich), 'Testschalter geändert.'),
+    auffuellen: () => versuche(() => { const n = S.auffuellen(s, C.GALAXIE_MAX_SPIELER); melde(n ? n + ' NPCs angelegt.' : 'Alle Galaxien sind schon voll.', true); }),
+    neuegalaxie: () => versuche(() => {
+      s.galaxien.push({ id: s.galaxien.length + 1, name: 'Galaxie ' + (s.galaxien.length + 1), troja: 0 });
+      const n = S.auffuellen(s, C.GALAXIE_MAX_SPIELER);
+      melde('Galaxie ' + s.galaxien.length + ' mit ' + n + ' NPCs angelegt.', true);
+    }),
     neuerspieler: (w) => versuche(() => {
       const anzahl = Object.values(s.spieler).filter((p) => p.npc === (w === '1')).length + 1;
       S.neuerSpieler(s, (w === '1' ? 'NPC ' : 'Testspieler ') + anzahl, w === '1');
     }, 'Spieler angelegt.'),
     neustart: () => {
-      s = S.neuesSpiel({ testspieler: Math.max(1, zahlWert('nTest')), npcs: zahlWert('nNpc'), galaxien: Math.max(1, zahlWert('nGal')), seed: Date.now() });
+      s = S.neuesSpiel({ testspieler: Math.max(1, zahlWert('nTest')), npcs: zahlWert('nNpc'), galaxien: Math.max(1, zahlWert('nGal')), seed: Date.now(),
+        auffuellen: zahlWert('nFuell'), npcAlleEinheiten: document.getElementById('nAlle').checked, testKommandant: document.getElementById('nKom').checked });
       ich = Object.values(s.spieler).find((p) => !p.npc).id;
       reiter = 'meinegalaxie';
       speichern();

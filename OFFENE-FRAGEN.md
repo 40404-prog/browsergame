@@ -121,6 +121,9 @@ Noch meine Deutung [Lesart]:
   ihre Chatnachrichten siehst du nicht. Forum und Spielhandlungen bleiben unberührt.
 - Chat: Kanäle Alle, Galaxie und privat zu zweit; Allianz und Meta später. [Lesart] Je Kanal
   bleiben die letzten 200 Nachrichten, je Nachricht höchstens 500 Zeichen.
+- Testhilfen (nur Prototyp): Galaxien mit NPCs auf 12 auffüllen, NPC-Vorsprung 0 bis 5 Tage
+  Einkommen [PLATZHALTER], NPCs dürfen sofort alle Einheiten bauen (abschaltbar; GN: erst wenn
+  ein Spieler sie gebaut hat), Testspieler 1 ist per Schalter immer Kommandant [N].
 - Inaktiv: Im Prototyp gibt es keine Anmeldung. „inaktiv setzen“ in der Verwaltung ist
   nur zum Testen.
 
