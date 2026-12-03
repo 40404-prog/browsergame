@@ -171,8 +171,13 @@
       const wunsch = {};
       for (const s of ['metall', 'kristall']) {
         const bestand = r[s] || 0;
-        const prozent = Math.floor((bestand * C.KAPER_PROZENT_JE_TICK) / 100 + EPS);
-        wunsch[s] = Math.max(0, Math.min(prozent, bestand - C.MINDESTBESTAND_JE_SORTE));
+        wunsch[s] = Math.floor((bestand * C.KAPER_PROZENT_JE_TICK) / 100 + EPS);
+      }
+      // [N] Die ersten GESCHUETZTE_ROBOTER (insgesamt, beide Sorten zusammen) sind geschützt.
+      // [Lesart] Wird die Beute dadurch gekürzt, wird sie anteilig auf beide Sorten verteilt.
+      const kaperbar = Math.max(0, (r.metall || 0) + (r.kristall || 0) - C.GESCHUETZTE_ROBOTER);
+      if (wunsch.metall + wunsch.kristall > kaperbar) {
+        [wunsch.metall, wunsch.kristall] = verteile(kaperbar, [wunsch.metall, wunsch.kristall]);
       }
       const wunschSumme = wunsch.metall + wunsch.kristall;
       if (frei > 0 && wunschSumme > 0) {

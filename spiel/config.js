@@ -29,8 +29,7 @@
     // ---------------------------------------------------------------
     // Wirtschaft
     // ---------------------------------------------------------------
-    GRUNDEINKOMMEN_METALL: 1000, // [PLATZHALTER] festes Einkommen je Tick
-    GRUNDEINKOMMEN_KRISTALL: 1000, // [PLATZHALTER]
+    // Grundförderung und Minen: siehe spiel/techbaum.js (FOERDERUNG)
     ERTRAG_JE_ROBOTER: 50, // [GN] +50 Rohstoffe je Tick je Extraktor/Bergbauroboter
 
     // Kosten Bergbauroboter. [N] Grundpreis steigt mit dem globalen Durchschnitt,
@@ -51,8 +50,8 @@
     // [N] Pro Kampftick ein dynamischer Prozentsatz, etwa 2 bis 5 %.
     // Formel offen, deshalb fester Platzhalter.
     KAPER_PROZENT_JE_TICK: 3, // [PLATZHALTER]
-    // [GN] mindestens 9 je Sorte bleiben immer. Von Nuter NICHT bestätigt.
-    MINDESTBESTAND_JE_SORTE: 9, // [GN, nicht bestätigt]
+    // [N] Die ersten 200 Bergbauroboter insgesamt (Metall + Kristall) sind vor Kapern geschützt.
+    GESCHUETZTE_ROBOTER: 200, // [N] (ersetzt GN: 9 je Sorte)
 
     // ---------------------------------------------------------------
     // Flugzeiten in Ticks (GN-Minuten / 15)
@@ -83,6 +82,8 @@
     REPARATUR_AB_TICKS: [10, 20], // [GN] 10 bis 20 Ticks nach dem letzten Kampftick
     REPARATUR_GESCHUETZE: 0.3, // [GN] 30 % der Geschütze
     REPARATUR_SCHIFFE: 0.15, // [GN] 15 % der Schiffe und von Achilles/Hektor
+
+    BERGUNG_OPFER: 0.4, // [GN] 40 % des Werts der zerstörten Schiffe
 
     // ---------------------------------------------------------------
     // NPCs [N: leichte NPC-Bots von GN übernehmen]

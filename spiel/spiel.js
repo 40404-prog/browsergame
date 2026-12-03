@@ -5,6 +5,8 @@
 (function (root) {
   const C = typeof module !== 'undefined' && module.exports ? require('./config.js') : root.CONFIG;
   const K = typeof module !== 'undefined' && module.exports ? require('./kampf.js') : root.KAMPF;
+  const TECH = typeof module !== 'undefined' && module.exports ? require('./techbaum.js') : root.TECH;
+  const B = TECH.BAUM;
   const E = C.EINHEITEN;
 
   // ---------------- Hilfen ----------------
@@ -37,7 +39,7 @@
     const npcs = opt.npcs ?? 6;
     const galaxien = Math.max(1, opt.galaxien ?? 3);
     const s = {
-      version: 1,
+      version: 2,
       tick: 0,
       seed: (opt.seed ?? Date.now()) >>> 0,
       spieler: {},
@@ -66,8 +68,14 @@
       s.galaxien.push(gal);
     }
     const id = 'p' + s.naechsteId++;
+    const platz = Math.max(0, ...mitglieder(s, gal.id).map((p) => p.platz || 0)) + 1;
+    // [GN] NPCs haben alle Forschungen und Konstruktionen freigeschaltet.
+    const tech = {};
+    for (const k of Object.keys(B)) if (B[k].start || (npc && !B[k].aus && !B[k].oder)) tech[k] = true;
+    if (npc) tech.defensive_flotte = true;
     s.spieler[id] = {
-      id, name, npc, galaxie: gal.id, startTick: s.tick,
+      id, name, npc, galaxie: gal.id, platz, startTick: s.tick,
+      tech, forschung: null, konstruktion: null,
       metall: C.START_METALL, kristall: C.START_KRISTALL,
       roboter: { metall: C.START_ROBOTER_METALL, kristall: C.START_ROBOTER_KRISTALL },
       einheiten: leer(),
@@ -123,6 +131,7 @@
     anzahl = Math.floor(anzahl);
     if (!(anzahl > 0)) fehler('Anzahl muss mindestens 1 sein.');
     if (sorte !== 'metall' && sorte !== 'kristall') fehler('Unbekannte Sorte.');
+    if (!sp.tech.extraktoren) fehler('Erst die Forschung „Extraktoren“ abschließen.');
     const preis = roboterGesamtpreis(s, id, anzahl);
     if (preis > sp.metall) fehler('Nicht genug Metall (' + preis + ' nötig).');
     sp.metall -= preis;
@@ -138,6 +147,8 @@
     if (!e) fehler('Unbekannte Einheit.');
     if (e.nurGalaxie) fehler(e.name + ' kann nur von Galaxie, Allianz oder Meta gebaut werden.');
     if (!(anzahl > 0)) fehler('Anzahl muss mindestens 1 sein.');
+    const f = einheitForschung(typ);
+    if (f && !sp.tech[f]) fehler('Erst die Forschung „' + B[f].name + '“ abschließen.');
     const m = e.kosten.metall * anzahl, k = e.kosten.kristall * anzahl;
     if (m > sp.metall || k > sp.kristall) fehler('Nicht genug Rohstoffe (' + m + ' Metall, ' + k + ' Kristall nötig).');
     sp.metall -= m;
@@ -173,6 +184,14 @@
     if (!traegerOk(einh)) fehler('Zu wenig Träger (Atlas): je Träger ' + C.TRAEGER_KAPAZITAET + ' Jäger/Bomber.');
     const gleicheGalaxie = sp.galaxie === zp.galaxie;
     if (!ohnePruefung) {
+      // [GN] Ohne Marineakademie keine Flotte.
+      if (!sp.tech.marineakademie) fehler('Du brauchst die Marineakademie, um Schiffe loszuschicken.');
+      // [Lesart] Flotten unterwegs: 1 mit der Marineakademie, +1 mit dem Anbau.
+      //          Die zweite darf nur, was ihr Anbau erlaubt.
+      const unterwegs = s.flotten.filter((x) => x.besitzer === id).length;
+      const zweite = sp.tech.offensive_flotte ? 'angriff' : sp.tech.defensive_flotte ? 'verteidigung' : null;
+      if (unterwegs >= (zweite ? 2 : 1)) fehler('Alle Flotten sind unterwegs.');
+      if (unterwegs === 1 && zweite && auftrag !== zweite) fehler('Deine zweite Flotte ist ' + (zweite === 'angriff' ? 'offensiv (nur Angriff).' : 'defensiv (nur Verteidigung).'));
       if (auftrag === 'angriff') {
         // [Lesart] Angriffe nur auf andere Galaxien (GN: "Angriffsflug zwischen Galaxien").
         if (gleicheGalaxie) fehler('Angriffe auf die eigene Galaxie sind nicht möglich.');
@@ -304,6 +323,14 @@
       const angreifer = fl.map((f) => ({ id: f.id, einheiten: { ...f.einheiten } }));
       const erg = K.kampftick(C, { phase, angreifer, verteidiger, roboter: { ...zp.roboter } });
 
+      // [GN] Bergung: das Opfer erhält 40 % des Werts der zerstörten Angreiferschiffe,
+      //      wenn es die Bergungstechnologie hat. (Anteil weiterer Verteidiger fehlt noch.)
+      if (zp.tech.bergungstechnologie) {
+        for (const v of erg.verlusteAngreifer) for (const [ty, n] of Object.entries(v)) {
+          zp.metall += Math.floor(n * E[ty].kosten.metall * C.BERGUNG_OPFER);
+          zp.kristall += Math.floor(n * E[ty].kosten.kristall * C.BERGUNG_OPFER);
+        }
+      }
       fl.forEach((f, i) => {
         verlustAbziehen(f.einheiten, erg.verlusteAngreifer[i]);
         f.beute.metall += erg.beute[i].metall;
@@ -347,8 +374,20 @@
 
     // 1. Einkommen
     for (const sp of alle) {
-      sp.metall += C.GRUNDEINKOMMEN_METALL + sp.roboter.metall * C.ERTRAG_JE_ROBOTER;
-      sp.kristall += C.GRUNDEINKOMMEN_KRISTALL + sp.roboter.kristall * C.ERTRAG_JE_ROBOTER;
+      const e = einkommen(sp);
+      sp.metall += e.metall.summe;
+      sp.kristall += e.kristall.summe;
+    }
+    // 1b. Konstruktion und Forschung fertig
+    for (const sp of alle) {
+      for (const slot of ['konstruktion', 'forschung']) {
+        const a = sp[slot];
+        if (a && a.fertig <= t) {
+          sp.tech[a.key] = true;
+          sp[slot] = null;
+          nachricht(s, sp, (slot === 'forschung' ? 'Forschung' : 'Konstruktion') + ' fertig: ' + B[a.key].name + '.');
+        }
+      }
     }
     // 2. Bau fertig
     for (const sp of alle) {
@@ -401,9 +440,86 @@
     }
   }
 
+  // ---------------- Technologie ----------------
+  function einheitForschung(typ) {
+    return Object.keys(B).find((k) => B[k].einheit === typ) || null;
+  }
+
+  function einkommen(sp) {
+    const out = {};
+    for (const sorte of ['metall', 'kristall']) {
+      let mine = null;
+      for (const [k, w] of TECH.FOERDERUNG[sorte]) if (sp.tech[k]) mine = { key: k, wert: w };
+      const rob = sp.roboter[sorte] * C.ERTRAG_JE_ROBOTER;
+      const steuer = 0; // Galaxiesteuer: noch nicht im Prototyp
+      out[sorte] = { mine: mine ? mine.wert : 0, mineName: mine ? B[mine.key].name : '–', roboter: rob, steuer, summe: (mine ? mine.wert : 0) + rob - steuer };
+    }
+    return out;
+  }
+
+  // Zustand eines Eintrags: 'fertig' | 'laeuft' | 'moeglich' | 'gesperrt' | 'ausgeschlossen' | 'aus'
+  function techStatus(sp, k) {
+    const b = B[k];
+    if (sp.tech[k]) return 'fertig';
+    if ((sp.forschung && sp.forschung.key === k) || (sp.konstruktion && sp.konstruktion.key === k)) return 'laeuft';
+    if (b.aus) return 'aus';
+    if (b.oder && Object.keys(B).some((o) => o !== k && B[o].oder === b.oder && (sp.tech[o] || (sp.konstruktion && sp.konstruktion.key === o) || (sp.forschung && sp.forschung.key === o)))) return 'ausgeschlossen';
+    return b.braucht.every((x) => sp.tech[x]) ? 'moeglich' : 'gesperrt';
+  }
+
+  function starteTech(s, id, k) {
+    const sp = s.spieler[id];
+    const b = B[k];
+    if (!b) fehler('Unbekannt.');
+    const st = techStatus(sp, k);
+    if (st === 'fertig') fehler(b.name + ' ist schon fertig.');
+    if (st === 'laeuft') fehler(b.name + ' läuft schon.');
+    if (st === 'aus') fehler(b.name + ' ist nicht im Spiel.');
+    if (st === 'ausgeschlossen') fehler(b.name + ' ist durch deine Entscheidung ausgeschlossen.');
+    if (st === 'gesperrt') fehler('Voraussetzungen fehlen: ' + b.braucht.filter((x) => !sp.tech[x]).map((x) => B[x].name).join(', ') + '.');
+    // [Lesart] Gleichzeitig eine Konstruktion und eine Forschung.
+    const slot = b.art === 'forschung' ? 'forschung' : 'konstruktion';
+    if (sp[slot]) fehler('Es läuft schon ' + (slot === 'forschung' ? 'eine Forschung' : 'eine Konstruktion') + ': ' + B[sp[slot].key].name + '.');
+    if (b.kosten.metall > sp.metall || b.kosten.kristall > sp.kristall) fehler('Nicht genug Rohstoffe (' + b.kosten.metall + ' Metall, ' + b.kosten.kristall + ' Kristall nötig).');
+    sp.metall -= b.kosten.metall;
+    sp.kristall -= b.kosten.kristall;
+    sp[slot] = { key: k, start: s.tick, fertig: s.tick + b.dauer };
+  }
+
+  // [GN] Abbruch: nicht Verbautes zurück plus 20 % des bereits Verbauten.
+  function brichAb(s, id, slot) {
+    const sp = s.spieler[id];
+    const a = sp[slot];
+    if (!a) fehler('Nichts zum Abbrechen.');
+    const b = B[a.key];
+    const fortschritt = Math.min(1, (s.tick - a.start) / (a.fertig - a.start));
+    const quote = 1 - fortschritt + 0.2 * fortschritt;
+    sp.metall += Math.floor(b.kosten.metall * quote + 1e-6);
+    sp.kristall += Math.floor(b.kosten.kristall * quote + 1e-6);
+    sp[slot] = null;
+    return quote;
+  }
+
+  function allesFreischalten(s, id) {
+    const sp = s.spieler[id];
+    for (const k of Object.keys(B)) if (!B[k].aus && !B[k].oder) sp.tech[k] = true;
+    if (!sp.tech.offensive_flotte && !sp.tech.defensive_flotte) sp.tech.offensive_flotte = true;
+    sp.forschung = null;
+    sp.konstruktion = null;
+  }
+
+  function macht(s, id) {
+    let p = 0;
+    const sp = s.spieler[id];
+    for (const [t, n] of Object.entries(sp.einheiten)) if (!E[t].geschuetz) p += n * kosten(t);
+    for (const f of s.flotten) if (f.besitzer === id) for (const [t, n] of Object.entries(f.einheiten)) p += n * kosten(t);
+    return p;
+  }
+
   const SPIEL = {
     neuesSpiel, neuerSpieler, tick, punkte, roboterPreis, roboterGesamtpreis, kaufeRoboter,
     baue, sendeFlotte, rueckruf, mitglieder, galaxieVon, globalerDurchschnitt, istNeuling, kosten,
+    einkommen, techStatus, starteTech, brichAb, allesFreischalten, einheitForschung, macht,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = SPIEL;
   else root.SPIEL = SPIEL;

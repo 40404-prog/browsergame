@@ -1,6 +1,6 @@
 # Browsergame – Prototyp
 
-Erster spielbarer Prototyp: Kampfsystem mit Feuerverteilung (nach Galaxy-Network),
+Erster spielbarer Prototyp: Planetenübersicht, Gebäude und Forschung (GN-Techbaum), Kampfsystem mit Feuerverteilung (nach Galaxy-Network),
 Bergbauroboter mit Kapern (Autolykos gegen Patroklos), Galaxien, NPCs, Testspieler
 und eine vorspulbare Zeit.
 
@@ -14,6 +14,7 @@ und eine vorspulbare Zeit.
 | Datei | Inhalt |
 |---|---|
 | `spiel/config.js` | Alle Zahlen und Einheiten |
+| `spiel/techbaum.js` | Gebäude und Forschungen mit Voraussetzungen |
 | `spiel/kampf.js` | Kampftick mit Feuerverteilung und Kapern |
 | `spiel/spiel.js` | Spieler, Galaxien, Bau, Flotten, Tick, NPCs |
 | `spiel/oberflaeche.js`, `spiel/stil.css`, `index.html` | Oberfläche |

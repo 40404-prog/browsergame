@@ -1,11 +1,12 @@
 /* Spieloberfläche im Browser. Keine Spielregeln hier, nur Anzeige und Knöpfe. */
 (function () {
-  const C = window.CONFIG, S = window.SPIEL, K = window.KAMPF, E = C.EINHEITEN;
+  const C = window.CONFIG, S = window.SPIEL, K = window.KAMPF, E = C.EINHEITEN, T = window.TECH.BAUM;
   const SPEICHER = 'browsergame-prototyp-stand';
 
-  let s = laden() || S.neuesSpiel({ seed: Date.now() });
+  let s = laden();
+  if (!s || s.version !== 2) s = S.neuesSpiel({ seed: Date.now() });
   let ich = Object.values(s.spieler).find((p) => !p.npc).id;
-  let reiter = 'uebersicht';
+  let reiter = 'planet';
   let tempo = 0;
   let uhr = null;
   let rechner = { a: {}, v: {}, phase: 'voll', roboter: 1000, ergebnis: null };
@@ -71,46 +72,126 @@
       <span>Metall <b>${zahl(p.metall)}</b> · Kristall <b>${zahl(p.kristall)}</b> · Roboter <b>${p.roboter.metall}</b>/<b>${p.roboter.kristall}</b> · Punkte <b>${zahl(S.punkte(s, ich))}</b></span>`;
   }
   const REITER = [
-    ['uebersicht', 'Übersicht'], ['bauen', 'Bauen'], ['flotte', 'Flotte'], ['galaxien', 'Galaxien'],
+    ['planet', 'Planet'], ['konstruktion', 'Konstruktion'], ['forschung', 'Forschung'], ['bauen', 'Einheiten'], ['flotte', 'Flotte'],
+    ['meinegalaxie', 'Meine Galaxie'], ['galaxien', 'Alle Galaxien'],
     ['berichte', 'Kampfberichte'], ['rechner', 'Kampfrechner'], ['test', 'Testwerkzeuge'], ['werte', 'Werte'], ['neu', 'Neues Spiel'],
   ];
 
   // ---------------- Seiten ----------------
-  function uebersicht() {
+  function planet() {
     const p = s.spieler[ich];
+    const ek = S.einkommen(p);
     const preis1 = S.roboterPreis(s, ich);
-    const einkommenM = C.GRUNDEINKOMMEN_METALL + p.roboter.metall * C.ERTRAG_JE_ROBOTER;
-    const einkommenK = C.GRUNDEINKOMMEN_KRISTALL + p.roboter.kristall * C.ERTRAG_JE_ROBOTER;
-    const nachr = p.nachrichten.slice(0, 30).map((n) => `<tr><td class="leise">${n.tick}</td><td>${esc(n.text)}</td></tr>`).join('')
-      || '<tr><td class="leise">Noch keine Nachrichten.</td></tr>';
+    const gebaeude = Object.keys(T).filter((k) => T[k].art === 'gebaeude' && p.tech[k]).map((k) => T[k].name);
+    const forschungen = Object.keys(T).filter((k) => T[k].art === 'forschung' && p.tech[k]).length;
+    const forschungenAlle = Object.keys(T).filter((k) => T[k].art === 'forschung' && !T[k].aus).length;
+    const lauf = (slot, wort) => {
+      const a = p[slot];
+      return a ? `${wort}: <b>${T[a.key].name}</b>, fertig Tick ${a.fertig} (noch ${a.fertig - s.tick})` : `${wort}: <span class="leise">keine</span>`;
+    };
+    const einh = (liste) => liste.filter((t) => p.einheiten[t]).map((t) => `<tr><td>${E[t].name} <span class="leise">${E[t].art}</span></td><td class="z">${zahl(p.einheiten[t])}</td></tr>`).join('')
+      || '<tr><td class="leise">keine</td></tr>';
+    const imBau = p.bau.map((b) => `${b.anzahl} ${E[b.typ].name} (Tick ${b.fertig})`).join(', ') || 'nichts';
+    const fl = s.flotten.filter((f) => f.besitzer === ich).map((f) => {
+      const st = f.status === 'hinflug' ? 'Hinflug, Ankunft Tick ' + f.ankunft : f.status === 'im_ziel' ? 'im Ziel bis Tick ' + f.opEnde : 'Rückflug, zurück Tick ' + f.rueckkehr;
+      return `<tr><td class="${f.auftrag === 'angriff' ? 'schlecht' : 'gut'}">${f.auftrag === 'angriff' ? 'Angriff' : 'Verteidigung'}</td><td>${esc(s.spieler[f.ziel].name)}</td><td>${einheitenText(f.einheiten)}</td><td>${st}</td></tr>`;
+    }).join('');
     const eingehend = s.flotten.filter((f) => f.ziel === ich && f.status !== 'rueckflug').map((f) =>
       `<tr><td class="${f.auftrag === 'angriff' ? 'schlecht' : 'gut'}">${f.auftrag === 'angriff' ? 'Angriff' : 'Verteidigung'}</td><td>${esc(s.spieler[f.besitzer].name)}</td><td>${f.status === 'im_ziel' ? 'im Orbit bis Tick ' + f.opEnde : 'Ankunft Tick ' + f.ankunft + ' (noch ' + (f.ankunft - s.tick) + ')'}</td></tr>`).join('');
+    const nachr = p.nachrichten.slice(0, 15).map((n) => `<tr><td class="leise">${n.tick}</td><td>${esc(n.text)}</td></tr>`).join('')
+      || '<tr><td class="leise">Noch keine Nachrichten.</td></tr>';
+    const g = S.galaxieVon(s, p);
     return `<div class="raster">
+      <div class="panel"><h2>${esc(p.name)} <span class="leise">· Koordinate ${p.galaxie}:${p.platz} · ${esc(g.name)}</span></h2>
+        <table>
+          <tr><td>Metall</td><td class="z"><b>${zahl(p.metall)}</b></td></tr>
+          <tr><td>Kristall</td><td class="z"><b>${zahl(p.kristall)}</b></td></tr>
+          <tr><td>Punkte</td><td class="z">${zahl(S.punkte(s, ich))}</td></tr>
+          <tr><td>Macht (Wert der Flotte)</td><td class="z">${zahl(S.macht(s, ich))}</td></tr>
+        </table></div>
+      <div class="panel"><h2>Produktion je Tick</h2>
+        <table><tr><th></th><th class="z">Metall</th><th class="z">Kristall</th></tr>
+          <tr><td>Minen <span class="leise">(${esc(ek.metall.mineName)} / ${esc(ek.kristall.mineName)})</span></td><td class="z">${zahl(ek.metall.mine)}</td><td class="z">${zahl(ek.kristall.mine)}</td></tr>
+          <tr><td>Bergbauroboter <span class="leise">(${p.roboter.metall} / ${p.roboter.kristall} × ${C.ERTRAG_JE_ROBOTER})</span></td><td class="z">${zahl(ek.metall.roboter)}</td><td class="z">${zahl(ek.kristall.roboter)}</td></tr>
+          <tr><td>Galaxiesteuer <span class="leise">(noch nicht im Prototyp)</span></td><td class="z">− ${zahl(ek.metall.steuer)}</td><td class="z">− ${zahl(ek.kristall.steuer)}</td></tr>
+          <tr><th>Summe</th><th class="z">${zahl(ek.metall.summe)}</th><th class="z">${zahl(ek.kristall.summe)}</th></tr>
+          <tr><td class="leise">Pro Tag (96 Ticks)</td><td class="z leise">${zahl(ek.metall.summe * 96)}</td><td class="z leise">${zahl(ek.kristall.summe * 96)}</td></tr>
+        </table></div>
       <div class="panel"><h2>Bergbauroboter</h2>
         <p>Metall-Roboter: <b>${p.roboter.metall}</b> · Kristall-Roboter: <b>${p.roboter.kristall}</b></p>
-        <p class="leise">Einkommen je Tick: ${zahl(einkommenM)} Metall, ${zahl(einkommenK)} Kristall.
-          Jeder Roboter bringt ${C.ERTRAG_JE_ROBOTER} je Tick.</p>
-        <p>Nächster Roboter kostet <b>${zahl(preis1)}</b> Metall <span class="platz">Platzhalter-Formel</span>
+        ${p.tech.extraktoren ? `<p>Nächster Roboter kostet <b>${zahl(preis1)}</b> Metall <span class="platz">Platzhalter-Formel</span>
           ${S.istNeuling(s, p) ? '<span class="gut"> · Neulingsrabatt aktiv</span>' : ''}</p>
         <div class="zeile">
           <input type="number" id="robAnz" min="1" value="1">
           <select id="robSorte"><option value="metall">Metall</option><option value="kristall">Kristall</option></select>
-          <button data-a="roboter">Kaufen</button>
-          <span class="leise" id="robPreis"></span>
-        </div>
-        <p class="leise">Globaler Durchschnitt: ${S.globalerDurchschnitt(s).toFixed(1)} Roboter je Spieler.</p>
-      </div>
-      <div class="panel"><h2>Anflüge auf dich</h2>
-        ${eingehend ? `<table>${eingehend}</table>` : '<p class="leise">Keine.</p>'}
-      </div>
+          <button data-a="roboter">Kaufen</button> <span class="leise" id="robPreis"></span></div>
+        <p class="leise">Globaler Durchschnitt: ${S.globalerDurchschnitt(s).toFixed(1)} Roboter je Spieler.</p>`
+        : '<p class="leise">Kaufen erst nach der Forschung „Extraktoren“.</p>'}</div>
+      <div class="panel"><h2>Konstruktion und Forschung</h2>
+        <p>${lauf('konstruktion', 'Konstruktion')}</p><p>${lauf('forschung', 'Forschung')}</p>
+        <p>Gebäude (${gebaeude.length}): ${gebaeude.join(', ')}</p>
+        <p class="leise">Forschungen: ${forschungen} von ${forschungenAlle}</p></div>
+      <div class="panel"><h2>Geschütze</h2><table>${einh(C.GESCHUETZE)}</table></div>
+      <div class="panel"><h2>Schiffe im Orbit</h2><table>${einh(C.SCHIFFE)}</table>
+        <p class="leise">Im Bau: ${imBau}</p></div>
+      <div class="panel"><h2>Flotten unterwegs</h2>${fl ? `<div class="overflow"><table>${fl}</table></div>` : '<p class="leise">Keine.</p>'}</div>
+      <div class="panel"><h2>Anflüge auf dich</h2>${eingehend ? `<table>${eingehend}</table>` : '<p class="leise">Keine.</p>'}</div>
       <div class="panel"><h2>Nachrichten</h2><table>${nachr}</table></div>
     </div>`;
+  }
+
+  const STATUS = { fertig: ['fertig', 'gut'], laeuft: ['läuft', 'warn'], moeglich: ['möglich', ''], gesperrt: ['gesperrt', 'leise'], ausgeschlossen: ['ausgeschlossen (oder)', 'leise'], aus: ['nicht im Spiel', 'leise'] };
+
+  function techSeite(art) {
+    const p = s.spieler[ich];
+    const slot = art === 'forschung' ? 'forschung' : 'konstruktion';
+    const keys = Object.keys(T).filter((k) => T[k].art === art);
+    const reihen = (filter) => keys.filter((k) => filter(S.techStatus(p, k))).map((k) => {
+      const b = T[k];
+      const st = S.techStatus(p, k);
+      const [txt, cls] = STATUS[st];
+      const braucht = b.braucht.map((x) => `<span class="${p.tech[x] ? 'gut' : 'schlecht'}">${T[x].name}</span>`).join(', ') || '–';
+      const knopf = st === 'moeglich' ? `<button data-a="tech" data-w="${k}">${art === 'forschung' ? 'Erforschen' : 'Bauen'}</button>`
+        : st === 'laeuft' ? `<button data-a="abbruch" data-w="${slot}">Abbrechen</button>` : '';
+      return `<tr><td><b>${b.name}</b>${b.oder ? ' <span class="warn">oder</span>' : ''}<br><span class="leise">${esc(b.wirkung || 'noch ohne Wirkung im Prototyp')}</span></td>
+        <td class="${cls}">${txt}${st === 'laeuft' ? '<br>Tick ' + p[slot].fertig : ''}</td>
+        <td class="z">${zahl(b.kosten.metall)} / ${zahl(b.kosten.kristall)}</td><td class="z">${b.dauer}</td><td>${braucht}</td><td>${knopf}</td></tr>`;
+    }).join('');
+    const kopfz = '<tr><th>Name</th><th>Status</th><th class="z">Metall / Kristall <span class="platz">Platzhalter</span></th><th class="z">Ticks <span class="platz">Platzhalter</span></th><th>Braucht <span class="platz">Lesart</span></th><th></th></tr>';
+    const offen = reihen((st) => st === 'moeglich' || st === 'laeuft');
+    const fertig = reihen((st) => st === 'fertig');
+    const zu = reihen((st) => st === 'gesperrt' || st === 'ausgeschlossen' || st === 'aus');
+    return `<div class="panel"><h2>${art === 'forschung' ? 'Forschung' : 'Konstruktion'}</h2>
+      <p class="leise">Gleichzeitig läuft eine Konstruktion und eine Forschung. Abbruch: nicht Verbautes zurück plus 20 % des Verbauten (GN).
+      Die Verbindungen im Baum sind meine Deutung des GN-Techbaums, Kosten und Zeiten Platzhalter.</p>
+      <h3>Jetzt möglich</h3><div class="overflow"><table>${kopfz}${offen || '<tr><td class="leise">nichts</td></tr>'}</table></div>
+      <h3>Noch gesperrt</h3><div class="overflow"><table>${kopfz}${zu || '<tr><td class="leise">nichts</td></tr>'}</table></div>
+      <h3>Fertig</h3><div class="overflow"><table>${kopfz}${fertig || '<tr><td class="leise">nichts</td></tr>'}</table></div></div>`;
+  }
+
+  function meineGalaxie() {
+    const p = s.spieler[ich];
+    const g = S.galaxieVon(s, p);
+    const liste = S.mitglieder(s, g.id).sort((a, b) => S.punkte(s, b.id) - S.punkte(s, a.id));
+    const zeilen = liste.map((q, i) => {
+      const angr = s.flotten.filter((f) => f.ziel === q.id && f.auftrag === 'angriff' && f.status !== 'rueckflug').length;
+      return `<tr class="${q.id === ich ? 'ich' : ''}"><td>${g.id}:${q.platz}</td><td class="z">${i + 1}</td><td>${esc(q.name)}${q.npc ? ' <span class="leise">(NPC)</span>' : ''}</td>
+        <td class="z">${zahl(S.punkte(s, q.id))}</td><td class="z">${q.roboter.metall + q.roboter.kristall}</td><td class="z">${zahl(S.macht(s, q.id))}</td>
+        <td>${angr ? `<span class="schlecht">${angr} Angriff(e)</span>` : ''}</td>
+        <td>${q.id !== ich ? `<button data-a="verteidigen" data-w="${q.id}">Verteidigen</button>` : ''}</td></tr>`;
+    }).join('');
+    return `<div class="panel"><h2>${esc(g.name)} <span class="leise">(${liste.length}/${C.GALAXIE_MAX_SPIELER} Mitglieder)</span></h2>
+      <p class="leise">Kommandant: – (Wahlen noch nicht im Prototyp) · Allianz: – · Troja: ${g.troja}</p>
+      <div class="overflow"><table><tr><th>Koordinate</th><th class="z">Rang</th><th>Name</th><th class="z">Punkte</th><th class="z">Roboter</th><th class="z">Macht</th><th></th><th></th></tr>${zeilen}</table></div>
+      <p class="leise">Rang = Platz in der Galaxie nach Punkten. Macht = Wert der Flotte (GN).</p></div>`;
   }
 
   function bauen() {
     const p = s.spieler[ich];
     const zeilen = (liste) => liste.map((t) => {
       const e = E[t];
+      const fo = S.einheitForschung(t);
+      if (!e.nurGalaxie && fo && !p.tech[fo]) return `<tr><td><b>${e.name}</b><br><span class="leise">${e.art}</span></td><td colspan="4" class="leise">Braucht die Forschung „${T[fo].name}“.</td></tr>`;
       if (e.nurGalaxie) return `<tr><td><b>${e.name}</b><br><span class="leise">${e.art}</span></td><td colspan="4" class="leise">Nur von Galaxie, Allianz oder Meta baubar. Im Prototyp unter „Testwerkzeuge“.</td></tr>`;
       return `<tr><td><b>${e.name}</b><br><span class="leise">${e.art}</span></td>
         <td class="z">${zahl(e.kosten.metall)} / ${zahl(e.kosten.kristall)}</td>
@@ -217,6 +298,9 @@
     const p = s.spieler[ich];
     const galOpt = s.galaxien.map((g) => `<option value="${g.id}">${esc(g.name)} (Troja: ${g.troja})</option>`).join('');
     return `<div class="panel"><h2>Testwerkzeuge</h2><p class="leise">Nur zum Ausprobieren. Im echten Spiel gibt es das nicht.</p>
+      <h3>Technik für ${esc(p.name)}</h3>
+      <div class="zeile"><button data-a="freischalten">Alle Gebäude und Forschungen sofort fertig</button>
+        <span class="leise">(zweite Flotte dann offensiv)</span></div>
       <h3>Rohstoffe für ${esc(p.name)}</h3>
       <div class="zeile"><button data-a="geben" data-w="100000">+100.000 Metall und Kristall</button>
         <button data-a="geben" data-w="1000000">+1 Mio.</button><button data-a="geben" data-w="10000000">+10 Mio.</button></div>
@@ -242,18 +326,22 @@
       <table><tr><th>Wert</th><th class="z">Zahl</th><th>Quelle</th></tr>
       ${z('START_METALL', 'P', 'Start-Metall')}${z('START_KRISTALL', 'P', 'Start-Kristall')}
       ${z('START_ROBOTER_METALL', 'P', 'Start-Roboter Metall')}${z('START_ROBOTER_KRISTALL', 'P', 'Start-Roboter Kristall')}
-      ${z('GRUNDEINKOMMEN_METALL', 'P', 'Grundeinkommen Metall je Tick')}${z('GRUNDEINKOMMEN_KRISTALL', 'P', 'Grundeinkommen Kristall je Tick')}
       ${z('ERTRAG_JE_ROBOTER', 'GN', 'Ertrag je Roboter je Tick')}
       ${z('ROBOTER_GRUNDPREIS', 'P', 'Roboter-Grundpreis (Metall)')}${z('ROBOTER_GLOBAL_FAKTOR', 'P', 'Aufschlag je Roboter im globalen Durchschnitt')}
       ${z('ROBOTER_EIGEN_PROZENT', 'P', 'Jeder eigene Roboter teurer um (%)')}${z('NEULING_RABATT_PROZENT', 'P', 'Neulingsrabatt (%)')}
       ${z('NEULING_DAUER_TICKS', 'P', 'Neuling für (Ticks)')}
       ${z('KAPER_PROZENT_JE_TICK', 'P', 'Gekaperte Roboter je Kampftick (%) – Nuter: etwa 2 bis 5')}
-      ${z('MINDESTBESTAND_JE_SORTE', 'GN, nicht bestätigt', 'Roboter, die nie gekapert werden (je Sorte)')}
+      ${z('GESCHUETZTE_ROBOTER', 'Nuter', 'Geschützte Roboter insgesamt (nie kaperbar)')}
       ${z('GALAXIE_MAX_SPIELER', 'Nuter', 'Spieler je Galaxie')}
       ${z('FLUG_ANGRIFF', 'GN', 'Flugzeit Angriff (Ticks)')}${z('OP_ANGRIFF', 'GN', 'Kampfticks im Ziel')}
       ${z('FLUG_VERT_GALAXIE', 'GN', 'Flugzeit Verteidigung Galaxie (Ticks)')}${z('FLUG_VERT_SONST', 'GN', 'Flugzeit Verteidigung sonst (Ticks)')}
       ${z('NPC_BAU_INTERVALL', 'P', 'NPCs bauen alle (Ticks)')}
+      ${z('BERGUNG_OPFER', 'GN', 'Bergung für das Opfer (Anteil)')}
       </table>
+      <h3>Minen</h3><p class="leise">Koloniezentrum 500, Mine 1.000, Zweite Mine 2.000, Tiefe Mine 4.000, Automatische Mine 10.000 je Tick und Sorte.
+        Quelle: GN-Gebäudebeschreibungen (nicht aus deinem Material, noch nicht bestätigt).</p>
+      <h3>Gebäude und Forschungen</h3><p class="leise">Kosten und Dauer: Platzhalter nach Stufe im Baum
+        (${zahl(window.TECH.KOSTEN_STUFE.metall)} × ${window.TECH.KOSTEN_STUFE.faktor} je Stufe, ${window.TECH.KOSTEN_STUFE.ticksJeStufe} Ticks je Stufe).</p>
       <h3>Einheiten</h3><p class="leise">Kampfwerte und Feuerverteilung: GN. Kosten und Bauzeiten: Platzhalter
         (außer Hektor = 8.000 und Autolykos = 2.500 Punkte laut GN; die Aufteilung auf Metall und Kristall ist Platzhalter).</p></div>`;
   }
@@ -275,7 +363,7 @@
     if (!s.spieler[ich]) ich = Object.keys(s.spieler)[0];
     document.getElementById('kopf').innerHTML = kopf();
     document.getElementById('reiter').innerHTML = REITER.map(([k, v]) => `<button data-a="reiter" data-w="${k}" class="${k === reiter ? 'aktiv' : ''}">${v}</button>`).join('');
-    const seiten = { uebersicht, bauen, flotte, galaxien, berichte, rechner: rechnerSeite, test: testSeite, werte: werteSeite, neu: neuSeite };
+    const seiten = { planet, konstruktion: () => techSeite('gebaeude'), forschung: () => techSeite('forschung'), meinegalaxie: meineGalaxie, bauen, flotte, galaxien, berichte, rechner: rechnerSeite, test: testSeite, werte: werteSeite, neu: neuSeite };
     document.getElementById('inhalt').innerHTML = seiten[reiter]();
     for (const [id, v] of Object.entries(merk)) { const el = document.getElementById(id); if (el) el.value = v; }
     if (fokus) { const el = document.getElementById(fokus); if (el) el.focus(); }
@@ -313,6 +401,10 @@
       for (const t of C.SCHIFFE) document.getElementById('fl_' + t).value = 0;
       melde('Flotte unterwegs, Ankunft Tick ' + f.ankunft + '.', true);
     }),
+    tech: (k) => versuche(() => S.starteTech(s, ich, k), 'Gestartet: ' + T[k].name + '.'),
+    abbruch: (slot) => versuche(() => { const q = S.brichAb(s, ich, slot); melde('Abgebrochen, ' + Math.round(q * 100) + ' % der Kosten zurück.', true); }),
+    verteidigen: (id) => { reiter = 'flotte'; zeichne(false); document.getElementById('flZiel').value = id; document.getElementById('flAuftrag').value = 'verteidigung'; },
+    freischalten: () => versuche(() => S.allesFreischalten(s, ich), 'Alles freigeschaltet.'),
     rueckruf: (id) => versuche(() => S.rueckruf(s, ich, id), 'Flotte kehrt um.'),
     zielwahl: (id) => { reiter = 'flotte'; zeichne(false); document.getElementById('flZiel').value = id; },
     werden: (id) => { ich = id; zeichne(false); },
@@ -334,7 +426,7 @@
     neustart: () => {
       s = S.neuesSpiel({ testspieler: Math.max(1, zahlWert('nTest')), npcs: zahlWert('nNpc'), galaxien: Math.max(1, zahlWert('nGal')), seed: Date.now() });
       ich = Object.values(s.spieler).find((p) => !p.npc).id;
-      reiter = 'uebersicht';
+      reiter = 'planet';
       speichern();
       zeichne(false);
       melde('Neues Spiel gestartet.', true);

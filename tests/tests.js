@@ -138,9 +138,14 @@ pruefe('[Lesart] Höchstens so viele Roboter wie Kaperschiffe über die Schutzsc
   assert.strictEqual(e.gekapert.metall + e.gekapert.kristall, 5);
 });
 
-pruefe('[GN] Mindestbestand je Sorte bleibt (' + C.MINDESTBESTAND_JE_SORTE + ')', () => {
-  const e = voll({ autolykos: 1000 }, {}, { metall: C.MINDESTBESTAND_JE_SORTE + 1, kristall: C.MINDESTBESTAND_JE_SORTE });
-  assert.ok(e.gekapert.metall <= 1 && e.gekapert.kristall === 0);
+pruefe('[N] Die ersten ' + C.GESCHUETZTE_ROBOTER + ' Roboter insgesamt sind geschützt', () => {
+  const g = C.GESCHUETZTE_ROBOTER;
+  let e = voll({ autolykos: 1000 }, {}, { metall: g / 2, kristall: g / 2 });
+  assert.deepStrictEqual(e.gekapert, { metall: 0, kristall: 0 });
+  e = voll({ autolykos: 1000 }, {}, { metall: g, kristall: 5 }); // 205 insgesamt → höchstens 5
+  assert.strictEqual(e.gekapert.metall + e.gekapert.kristall, 5);
+  e = voll({ autolykos: 1000 }, {}, { metall: 10000, kristall: 0 }); // weit darüber: volle Quote
+  assert.strictEqual(e.gekapert.metall, Math.floor(10000 * C.KAPER_PROZENT_JE_TICK / 100));
 });
 
 pruefe('[GN] Beute mehrerer Angreifer nach Anzahl ihrer Kaperschiffe geteilt', () => {
@@ -158,7 +163,12 @@ pruefe('[GN] Kampf vor dem Kapern: abgeschossene Kaperschiffe kapern nicht', () 
 
 console.log('\nSpielablauf');
 
-const neu = () => S.neuesSpiel({ testspieler: 4, npcs: 6, galaxien: 3, seed: 42 });
+const neu = (frei = true) => {
+  const s = S.neuesSpiel({ testspieler: 4, npcs: 6, galaxien: 3, seed: 42 });
+  if (frei) for (const p of Object.values(s.spieler)) if (!p.npc) S.allesFreischalten(s, p.id);
+  return s;
+};
+const T = require('../spiel/techbaum.js');
 
 pruefe('[N] Galaxien haben höchstens 12 Spieler; neue Galaxie, wenn alle voll sind', () => {
   const s = S.neuesSpiel({ testspieler: 30, npcs: 0, galaxien: 2, seed: 1 });
@@ -166,12 +176,132 @@ pruefe('[N] Galaxien haben höchstens 12 Spieler; neue Galaxie, wenn alle voll s
   assert.ok(s.galaxien.length >= 3);
 });
 
+pruefe('[GN-Text] Neuer Spieler: nur Koloniezentrum, 500 Metall + 500 Kristall + Roboter', () => {
+  const s = neu(false);
+  const p = s.spieler.p1;
+  assert.deepStrictEqual(Object.keys(p.tech), ['koloniezentrum']);
+  const m0 = p.metall, k0 = p.kristall;
+  S.tick(s);
+  assert.strictEqual(p.metall - m0, 500 + p.roboter.metall * 50);
+  assert.strictEqual(p.kristall - k0, 500 + p.roboter.kristall * 50);
+});
+
+pruefe('Minen ersetzen sich: es zählt die höchste Stufe (1.000 / 2.000 / 4.000 / 10.000)', () => {
+  const s = neu(false);
+  const p = s.spieler.p1;
+  p.tech.metallmine = true;
+  assert.strictEqual(S.einkommen(p).metall.mine, 1000);
+  p.tech.zweite_metallmine = true; p.tech.tiefe_metallmine = true;
+  assert.strictEqual(S.einkommen(p).metall.mine, 4000);
+  assert.strictEqual(S.einkommen(p).kristall.mine, 500);
+});
+
+pruefe('Forschung braucht ihre Voraussetzungen, kostet Rohstoffe und wird nach der Dauer fertig', () => {
+  const s = neu(false);
+  const p = s.spieler.p1;
+  assert.throws(() => S.starteTech(s, 'p1', 'metallmine'), /Voraussetzungen/);
+  const m0 = p.metall;
+  S.starteTech(s, 'p1', 'bergbau');
+  assert.strictEqual(m0 - p.metall, T.BAUM.bergbau.kosten.metall);
+  assert.throws(() => S.starteTech(s, 'p1', 'bergbau'), /läuft/);
+  for (let i = 0; i < T.BAUM.bergbau.dauer; i++) S.tick(s);
+  assert.ok(p.tech.bergbau);
+  assert.strictEqual(S.techStatus(p, 'metallmine'), 'moeglich');
+});
+
+pruefe('[Lesart] Eine Konstruktion und eine Forschung gleichzeitig, nicht zwei von einer Art', () => {
+  const s = neu(false);
+  const p = s.spieler.p1;
+  p.tech.bergbau = true;
+  S.starteTech(s, 'p1', 'metallmine');
+  assert.throws(() => S.starteTech(s, 'p1', 'kristallmine'), /Konstruktion/);
+  S.starteTech(s, 'p1', 'robotik');
+});
+
+pruefe('[GN] Abbruch: nicht Verbautes zurück plus 20 % des Verbauten (40 % Fortschritt → 68 %)', () => {
+  const s = neu(false);
+  const p = s.spieler.p1;
+  p.tech.bergbau = true; p.tech.robotik = true; p.tech.fortgeschrittene_robotik = true;
+  S.starteTech(s, 'p1', 'bergungstechnologie'); // Dauer 8 Ticks bei Stufe 4
+  const d = T.BAUM.bergungstechnologie.dauer;
+  const m0 = p.metall;
+  s.tick += d * 0.4;
+  const q = S.brichAb(s, 'p1', 'forschung');
+  assert.ok(Math.abs(q - 0.68) < 1e-9, String(q));
+  assert.strictEqual(p.metall - m0, Math.round(T.BAUM.bergungstechnologie.kosten.metall * 0.68));
+});
+
+pruefe('[GN] Offensive oder Defensive Flotte: nur eines davon', () => {
+  const s = neu(false);
+  const p = s.spieler.p1;
+  p.tech.marineakademie = true;
+  p.metall = p.kristall = 1e9;
+  S.starteTech(s, 'p1', 'offensive_flotte');
+  assert.strictEqual(S.techStatus(p, 'defensive_flotte'), 'ausgeschlossen');
+  assert.throws(() => S.starteTech(s, 'p1', 'defensive_flotte'), /ausgeschlossen/);
+});
+
+pruefe('[N] Planetarer Schild ist nicht im Spiel', () => {
+  const s = neu(false);
+  const p = s.spieler.p1;
+  Object.assign(p.tech, { raumwerften: true });
+  assert.throws(() => S.starteTech(s, 'p1', 'planetarer_schild'), /nicht im Spiel/);
+});
+
+pruefe('Jede Einheit braucht ihre Forschung; Roboter brauchen „Extraktoren“', () => {
+  const s = neu(false);
+  for (const t of C.REIHENFOLGE) assert.ok(S.einheitForschung(t), t);
+  assert.throws(() => S.baue(s, 'p1', 'hektor', 1), /Leichtes Orbitalgeschütz/);
+  assert.throws(() => S.kaufeRoboter(s, 'p1', 'metall', 1), /Extraktoren/);
+});
+
+pruefe('Alle Verweise im Techbaum zeigen auf vorhandene Einträge, keine Kreise', () => {
+  for (const [k, b] of Object.entries(T.BAUM)) for (const x of b.braucht) assert.ok(T.BAUM[x], k + ' → ' + x);
+  for (const b of Object.values(T.BAUM)) assert.ok(Number.isFinite(b.stufe));
+});
+
+pruefe('[GN] Ohne Marineakademie kann man keine Schiffe losschicken', () => {
+  const s = neu(false);
+  const a = s.spieler.p1;
+  const b = Object.values(s.spieler).find((p) => p.galaxie !== a.galaxie);
+  a.einheiten.autolykos = 10;
+  assert.throws(() => S.sendeFlotte(s, a.id, b.id, 'angriff', { autolykos: 10 }), /Marineakademie/);
+});
+
+pruefe('[Lesart] Flotten unterwegs: 1, mit Anbau 2; die zweite nur für ihren Zweck', () => {
+  const s = neu(false);
+  const a = s.spieler.p1;
+  const b = Object.values(s.spieler).find((p) => !p.npc && p.galaxie !== a.galaxie);
+  b.roboter.metall = 1000;
+  a.tech.marineakademie = true;
+  a.einheiten.autolykos = 30;
+  S.sendeFlotte(s, a.id, b.id, 'angriff', { autolykos: 10 });
+  assert.throws(() => S.sendeFlotte(s, a.id, b.id, 'angriff', { autolykos: 10 }), /unterwegs/);
+  a.tech.defensive_flotte = true;
+  assert.throws(() => S.sendeFlotte(s, a.id, b.id, 'angriff', { autolykos: 10 }), /defensiv/);
+  S.sendeFlotte(s, a.id, b.id, 'verteidigung', { autolykos: 10 });
+});
+
+pruefe('[GN] Bergung: Opfer mit Bergungstechnologie erhält 40 % des Werts zerstörter Angreiferschiffe', () => {
+  const s = neu();
+  const a = s.spieler.p1;
+  const b = Object.values(s.spieler).find((p) => !p.npc && p.galaxie !== a.galaxie);
+  b.roboter.metall = 1000; b.einheiten.hektor = 1000;
+  a.einheiten.autolykos = 100;
+  S.sendeFlotte(s, a.id, b.id, 'angriff', { autolykos: 100 });
+  for (let i = 0; i < C.FLUG_ANGRIFF - 1; i++) S.tick(s);
+  const m0 = b.metall;
+  S.tick(s);
+  const e = S.einkommen(b).metall.summe;
+  assert.strictEqual(b.metall - m0 - e, Math.floor(100 * C.EINHEITEN.autolykos.kosten.metall * 0.4));
+});
+
 pruefe('[GN] Einkommen: +50 je Roboter je Tick plus Grundeinkommen', () => {
   const s = neu();
   const p = s.spieler.p1;
   const m0 = p.metall;
   S.tick(s);
-  assert.strictEqual(p.metall - m0, C.GRUNDEINKOMMEN_METALL + p.roboter.metall * 50);
+  assert.strictEqual(p.metall - m0, 10000 + p.roboter.metall * 50); // Automatische Metallmine
 });
 
 pruefe('[N] Jeder weitere eigene Roboter ist prozentual teurer', () => {
@@ -247,6 +377,7 @@ pruefe('[N/GN] Angriffsgrenze: Ziel muss mind. 1/4 der eigenen Punkte haben', ()
 pruefe('[GN] Flugzeit Angriff 30 Ticks (450 min), Verteidigung Galaxie 18 Ticks (270 min)', () => {
   const { s, a, b } = zweiGalaxien();
   a.einheiten.autolykos = 10;
+  a.tech.offensive_flotte = false; a.tech.defensive_flotte = true;
   const f = S.sendeFlotte(s, a.id, b.id, 'angriff', { autolykos: 5 });
   assert.strictEqual(f.ankunft - f.start, 30);
   const c = Object.values(s.spieler).find((p) => p.galaxie === a.galaxie && p !== a);

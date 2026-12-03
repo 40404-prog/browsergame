@@ -34,24 +34,31 @@ Oben siehst du die Zeit (Ticks) und die Knöpfe:
 
 Die Reiter:
 
-- **Übersicht**: Rohstoffe, Bergbauroboter kaufen, Nachrichten, Angriffe auf dich.
-- **Bauen**: Geschütze und Schiffe bauen.
-- **Flotte**: Schiffe zum Angriff oder zur Verteidigung losschicken, zurückrufen.
-- **Galaxien**: Alle Galaxien und Spieler mit Punkten und Robotern.
-  „Anfliegen“ füllt das Ziel im Flotten-Reiter aus.
+- **Planet**: Alles auf einen Blick: Rohstoffe, Produktion je Tick (Minen,
+  Roboter, Steuer), Bergbauroboter kaufen, Gebäude, laufende Konstruktion und
+  Forschung, Geschütze, Schiffe, Flotten, Anflüge, Nachrichten.
+- **Konstruktion**: Gebäude bauen (Minen, Werften, Marineakademie …).
+- **Forschung**: Forschungen starten. Jede Einheit braucht ihre Forschung.
+- **Einheiten**: Geschütze und Schiffe bauen.
+- **Flotte**: Schiffe zum Angriff oder zur Verteidigung losschicken (braucht
+  die Marineakademie), zurückrufen.
+- **Meine Galaxie**: Die Mitglieder deiner Galaxie mit Koordinate, Rang,
+  Punkten, Robotern und Macht.
+- **Alle Galaxien**: Alle Spieler. „Anfliegen“ füllt das Ziel im Flotten-Reiter aus.
 - **Kampfberichte**: Jeder Kampftick mit Verlusten und gekaperten Robotern.
 - **Kampfrechner**: Einen Kampftick ohne Spiel nachrechnen. Der Knopf
   „GN-Beispiel laden“ rechnet das Beispiel aus den GN-Texten nach
   (11 Zerstörer und 491 Kaperschiffe).
-- **Testwerkzeuge**: Rohstoffe, Einheiten oder Roboter schenken, Troja für
-  eine Galaxie setzen, weitere Spieler anlegen. Nur zum Testen.
+- **Testwerkzeuge**: Alles sofort freischalten, Rohstoffe, Einheiten oder
+  Roboter schenken, Troja für eine Galaxie setzen, weitere Spieler anlegen.
 - **Werte**: Welche Zahlen aus GN stammen und welche Platzhalter sind.
 - **Neues Spiel**: Neu anfangen (Anzahl Testspieler, NPCs, Galaxien).
 
 ### Ein erster Test-Angriff
 
-1. **Testwerkzeuge** → Einheit „Autolykos“, Anzahl 500 → Hinzufügen.
-2. **Galaxien** → bei einem Spieler in einer anderen Galaxie auf „Anfliegen“.
+1. **Testwerkzeuge** → „Alle Gebäude und Forschungen sofort fertig“.
+   Dann Einheit „Autolykos“, Anzahl 500 → Hinzufügen.
+2. **Alle Galaxien** → bei einem Spieler in einer anderen Galaxie auf „Anfliegen“.
 3. Bei Autolykos 500 eintragen → **Losschicken**. Der Flug dauert 30 Ticks.
 4. Oben **+10** dreimal drücken (oder „+1 Tag“).
 5. **Kampfberichte** öffnen.
@@ -69,5 +76,5 @@ starten. Jede Zahl ist markiert: `[GN]`, `[N]` (von dir) oder `[PLATZHALTER]`.
 ## 5. Automatische Prüfungen (nur falls gewünscht)
 
 Wer Node.js installiert hat, kann im Ordner `node tests/tests.js` ausführen.
-Das prüft 39 Regeln, darunter das GN-Rechenbeispiel. Für das Spielen ist das
+Das prüft 51 Regeln, darunter das GN-Rechenbeispiel. Für das Spielen ist das
 nicht nötig.
