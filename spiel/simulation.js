@@ -55,6 +55,10 @@
   const preis = (k) => B[k].kosten.metall + B[k].kosten.kristall;
   const alleTech = Object.keys(B).filter((k) => B[k].art !== 'einheit');
   const baubar = Object.keys(E).filter((t) => !E[t].nurGalaxie);
+  // [Lesart] Testspieler forschen zuerst auf die ersten Schiffe hin, sonst hat nach 14 Tagen niemand eine Flotte.
+  const ERSTE_SCHIFFE = ['jason', 'patroklos', 'autolykos', 'odysseus', 'leonidas'];
+  const weg = (k, o = new Set()) => { if (!B[k] || o.has(k)) return o; o.add(k); for (const v of B[k].braucht || []) weg(v, o); return o; };
+  const SCHIFFSWEG = ERSTE_SCHIFFE.reduce((o, t) => weg(S.einheitForschung(t), o), new Set());
   const hash = (id) => [...String(id)].reduce((a, c) => a + c.charCodeAt(0), 0);
 
   function fliegbar(sp, anteil) {
@@ -74,11 +78,17 @@
     if (!sp || sp.npc) return;
     const t = s.tick + hash(id);
     for (const q of S.bauquests(s, id)) if (q.status === 'abholbar') versuch(() => S.bauquestAbholen(s, id, q.id));
+    // Wahl: ohne Kommandant stimmt jeder Testspieler für den stärksten Testspieler seiner Galaxie [Lesart]
+    const gal = s.galaxien.find((g) => g.id === sp.galaxie);
+    if (gal && !gal.kommandant && !(gal.stimmen || {})[id]) {
+      const kand = Object.values(s.spieler).filter((q) => q.galaxie === sp.galaxie && !q.npc).sort((a, b) => S.punkte(s, b.id) - S.punkte(s, a.id))[0];
+      if (kand) versuch(() => S.waehle(s, id, kand.id));
+    }
     // Bauplätze: billigstes Mögliches
     const ruecklage = { metall: 0, kristall: 0 };
     for (const [slot, art] of [['konstruktion', 'gebaeude'], ['forschung', 'forschung']]) {
       if (sp[slot]) continue;
-      const kand = alleTech.filter((k) => B[k].art === art && S.techStatus(sp, k) === 'moeglich').sort((a, b) => preis(a) - preis(b));
+      const kand = alleTech.filter((k) => B[k].art === art && S.techStatus(sp, k) === 'moeglich').sort((a, b) => (SCHIFFSWEG.has(b) - SCHIFFSWEG.has(a)) || preis(a) - preis(b));
       if (!kand.length) continue;
       if (sp.metall >= B[kand[0]].kosten.metall && sp.kristall >= B[kand[0]].kosten.kristall) versuch(() => S.starteTech(s, id, kand[0]));
       else { ruecklage.metall += B[kand[0]].kosten.metall; ruecklage.kristall += B[kand[0]].kosten.kristall; }

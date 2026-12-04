@@ -177,10 +177,11 @@ nav .mkopf { display: flex; align-items: center; gap: 10px; height: 40px; width:
 nav .mkopf.hier { background: #1C2A4A; }
 nav .mkopf .badge { flex-shrink: 0; width: 26px; height: 26px; border-radius: 7px; display: flex; align-items: center; justify-content: center; font-family: var(--titel); font-size: 13px; color: #0B1020; }
 nav .mkopf .caret { margin-left: auto; color: var(--leise); font-size: 12px; }
-nav .mpunkt { display: flex; justify-content: space-between; align-items: center; height: 32px; width: 100%; padding: 0 10px 0 44px; border: none; background: transparent; color: #C9D3E8; font-size: 13px; text-align: left; white-space: nowrap; border-radius: 6px; }
+nav .mpunkt { display: flex; justify-content: space-between; align-items: center; height: 32px; width: 100%; padding: 0 8px 0 36px; gap: 6px; border: none; background: transparent; color: #C9D3E8; font-size: 13px; text-align: left; white-space: nowrap; border-radius: 6px; }
 nav .mpunkt:hover { color: #fff; }
 nav .mpunkt.aktiv { background: #22345C; color: #fff; font-weight: 600; border: none; }
 nav .mpunkt .neu { font-size: 11px; color: var(--angriff); font-weight: 600; }
+nav .mpunkt > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; } nav .mpunkt .neu, nav .mpunkt .nmarke { flex-shrink: 0; }
 nav .spaeter { padding-left: 44px; }
 nav#reiter.zu .mtext, nav#reiter.zu .caret, nav#reiter.zu .mpunkt, nav#reiter.zu .spaeter { display: none; }
 
@@ -206,7 +207,7 @@ nav#reiter.zu .mtext, nav#reiter.zu .caret, nav#reiter.zu .mpunkt, nav#reiter.zu
 .todo.dringend { background: #2A1A0C; border-color: #6B4A26; }
 .todo .nr { flex-shrink: 0; width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; background: var(--hell); color: #0B1020; }
 .todo.dringend .nr { background: var(--angriff); }
-.todo .tx { display: flex; flex-direction: column; } .todo .tx b { font-size: 13px; } .todo .tx small { font-size: 11px; color: var(--leise); }
+.todo .tx { display: flex; flex-direction: column; min-width: 0; white-space: normal; } .todo .tx b { font-size: 13px; } .todo .tx small { font-size: 11px; color: var(--leise); }
 button.vert { background: var(--vert); color: #06202B; font-weight: 600; border-color: var(--vert); }
 button.angr { background: var(--angriff); color: #2A1405; font-weight: 600; border-color: var(--angriff); }
 
@@ -423,7 +424,7 @@ svg.ic.riesig { width: 44px; height: 44px; }
 .bonuskarte.wird-gehalten { box-shadow: 0 0 0 1px rgba(255,159,67,.5) inset; }
 .bonuskarte h2 { margin: 0; font-size: 18px; }
 .bonuskarte p { margin: 0; }
-.bkopf2 { display: flex; gap: 10px; align-items: center; }
+.bkopf2 { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .bkopf2 > svg.ic { color: #FFE08A; }
 .restuhr { text-align: right; min-width: 92px; white-space: nowrap; }
 .restuhr small { display: block; color: var(--leise); font-size: 11px; }

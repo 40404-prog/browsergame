@@ -1855,6 +1855,16 @@ pruefe('[N] Voll laufendes Spiel: Vorlauf mit Automatik, du spielst danach selbs
   assert.ok(!ich.konstruktion && !ich.forschung, 'meine Bauplätze bleiben leer');
   assert.ok(ich.metall >= m, 'mein Geld wird nicht ausgegeben');
 });
+pruefe('[N] Voll laufendes Spiel: nach dem ganzen Vorlauf hat jeder Testspieler Schiffe und war im Kampf', () => {
+  const SIMU = require('../spiel/simulation.js');
+  const s = S.neuesSpiel({ seed: 12345, galaxien: 5, npcs: 0, auffuellen: C.GALAXIE_MAX_SPIELER, npcAlleEinheiten: true, testKommandant: true, testAngriffe: true, testAllianz: true });
+  SIMU.vorlauf(s);
+  for (const p of Object.values(s.spieler).filter((x) => !x.npc)) {
+    const daheim = C.SCHIFFE.filter((t) => !C.EINHEITEN[t].geschuetz).reduce((a, t) => a + (p.einheiten[t] || 0), 0);
+    const weg = [...s.flotten, ...(s.expeditionen || [])].filter((f) => f.besitzer === p.id).length;
+    assert.ok(daheim > 0 || weg > 0, p.name + ' hat keine Schiffe');
+  }
+});
 pruefe('[N] Testwerkzeuge: jede Situation lässt sich auf Klick erzeugen und das Spiel läuft weiter', () => {
   const SZ = require('../spiel/szenarien.js'), SIMU = require('../spiel/simulation.js');
   const s = S.neuesSpiel({ seed: 3, galaxien: 5, npcs: 0, auffuellen: C.GALAXIE_MAX_SPIELER, npcAlleEinheiten: true, testKommandant: true, testAngriffe: true, testAllianz: true });

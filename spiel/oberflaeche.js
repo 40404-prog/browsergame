@@ -1155,7 +1155,7 @@
       </div>`;
     }).join('');
     return `<div class="gliste">${gid === s.spieler[ich].galaxie && !g.selten ? taktikLeiste(g, liste) : ''}
-      <div class="gkopf"><span class="c-angr">${ic('angriff')} Angreifer kommen von links</span><span title="Unter dem Namen: Schiffe, Flottenstärke, Geschütze, Scanblocker">Planet · ${ic('roboter', 'c-rob')} Roboter · Punkte</span><span class="c-vert">Verteidiger kommen von rechts ${ic('vert')}</span></div>
+      <div class="gkopf"><span class="c-angr">${ic('angriff')} Angreifer von links</span><span title="Unter dem Namen: Schiffe, Flottenstärke, Geschütze, Scanblocker">Planet · ${ic('roboter', 'c-rob')} Roboter · Punkte</span><span class="c-vert">Verteidiger von rechts ${ic('vert')}</span></div>
       ${zeilen}</div>`;
   }
 
@@ -1569,7 +1569,7 @@
     const mitglieder = S.mitglieder(s, g.id);
     if (!mitglieder.some((q) => q.id === galWahl)) galWahl = mitglieder.some((q) => q.id === ich) ? ich : (mitglieder[0] || {}).id;
     const such = suchText.trim().toLowerCase();
-    const treffer = such ? Object.values(s.spieler).filter((q) => q.name.toLowerCase().includes(such)).slice(0, 8) : [];
+    const treffer = such ? Object.values(s.spieler).filter((q) => !q.weg && q.name.toLowerCase().includes(such)).slice(0, 8) : [];
     // Alarm für mich
     const angriffe = s.flotten.filter((f) => f.ziel === ich && f.auftrag === 'angriff' && f.status !== 'rueckflug');
     const alarm = angriffe.map((f) => `<div class="alarm2d"><span class="punkt"></span><div><b>Angriffsalarm: ${esc(p.name)}</b>
@@ -2301,17 +2301,18 @@
 
   // Galaxienavigation: blättern, springen, Spieler suchen
   function galaxien() {
-    if (!s.galaxien.some((g) => g.id === galAnsicht)) galAnsicht = s.spieler[ich].galaxie;
-    const ids = s.galaxien.map((g) => g.id);
-    const i = ids.indexOf(galAnsicht);
-    const g = s.galaxien[i];
+    // verschwundene Bonusgalaxien nicht mehr anzeigen
+    const da = s.galaxien.filter((x) => !x.weg);
+    if (!da.some((g) => g.id === galAnsicht)) galAnsicht = s.spieler[ich].galaxie;
+    const ids = da.map((g) => g.id);
+    const g = da.find((x) => x.id === galAnsicht);
     const such = suchText.trim().toLowerCase();
-    const treffer = such ? Object.values(s.spieler).filter((q) => q.name.toLowerCase().includes(such)) : [];
+    const treffer = such ? Object.values(s.spieler).filter((q) => !q.weg && q.name.toLowerCase().includes(such)) : [];
     return `<div class="panel"><div class="zeile nav-gal">
         <button data-a="galblaettern" data-w="-1" title="Vorige Galaxie">◀</button>
         <b>Galaxie ${g.id}</b> <span class="leise">von ${ids.length}</span>
         <button data-a="galblaettern" data-w="1" title="Nächste Galaxie">▶</button>
-        <span class="leise">Gehe zu</span><input type="number" id="galNr" min="1" max="${ids.length}" value="${g.id}" style="width:70px"><button data-a="galspringen">Los</button>
+        <span class="leise">Gehe zu</span><input type="number" id="galNr" min="1" value="${g.id}" style="width:70px"><button data-a="galspringen">Los</button>
         <button data-a="galeigene">Meine Galaxie</button>
         <span class="leise">Spieler suchen</span><input type="text" id="galSuche" value="${esc(suchText)}" placeholder="Name" style="width:140px">
       </div>
@@ -2319,7 +2320,7 @@
       </div>
       <div class="panel"><h2>${esc(g.name)} <span class="leise">(${S.mitglieder(s, g.id).length}/${C.GALAXIE_MAX_SPIELER} Mitglieder · Troja: ${g.troja})</span>${g.id === s.spieler[ich].galaxie ? ' <span class="gut">· deine Galaxie</span>' : ''}</h2>
         ${galaxieTabelle(g.id)}</div>
-      <div class="panel"><h2>Alle Galaxien</h2><div class="zeile">${s.galaxien.map((x) => {
+      <div class="panel"><h2>Alle Galaxien</h2><div class="zeile">${da.map((x) => {
         const angr = sichtbareFlotten().filter((f) => f.auftrag === 'angriff' && f.status !== 'rueckflug' && s.spieler[f.ziel].galaxie === x.id).length;
         return `<button data-a="galzeige" data-w="${x.id}" class="${x.id === g.id ? 'an' : ''}">${x.id}${angr ? ' ⚔' + angr : ''}</button>`;
       }).join('')}</div></div>`;
@@ -3096,7 +3097,7 @@
 
   function testSeite() {
     const p = s.spieler[ich];
-    const galOpt = s.galaxien.map((g) => `<option value="${g.id}">${esc(g.name)} (Troja: ${g.troja})</option>`).join('');
+    const galOpt = s.galaxien.filter((g) => !g.weg).map((g) => `<option value="${g.id}">${esc(g.name)} (Troja: ${g.troja})</option>`).join('');
     const SZ = window.SZENARIEN;
     const gruppen = SZ ? [...new Set(SZ.SZENARIEN.map((x) => x.gruppe))] : [];
     const situationen = SZ ? `<div class="panel abschnitt"><h2>Situationen auf Klick</h2>
