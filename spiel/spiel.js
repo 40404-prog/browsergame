@@ -2149,7 +2149,7 @@
     if (teil.status !== 'offen') fehler('Darüber ist schon entschieden.');
     teil.status = freigeben ? 'freigegeben' : 'abgelehnt';
     teil.entschieden = s.tick;
-    systemBrief(s, an.spieler, 'Aufbauhilfe ' + (freigeben ? 'freigegeben' : 'abgelehnt'), 'Dein eingereichter Kampfbericht wurde von der ' + (ebene === 'galaxie' ? 'Galaxiekasse' : 'Allianzkasse') + (freigeben ? ' freigegeben. Du kannst den Betrag jetzt abheben (Kampfberichte).' : ' abgelehnt.'), { art: 'system' });
+    systemBrief(s, an.spieler, 'Aufbauhilfe ' + (freigeben ? 'freigegeben' : 'abgelehnt'), 'Dein eingereichter Kampfbericht wurde von der ' + (ebene === 'galaxie' ? 'Galaxiekasse' : 'Allianzkasse') + (freigeben ? ' freigegeben. Abheben: Menü Kampf → Kampfberichte, beim Bericht ganz unten „Abheben“.' : ' abgelehnt.'), { art: 'system' });
     return teil.status;
   }
   function antragAbheben(s, id, aid, ebene, annehmen) {
