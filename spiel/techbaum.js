@@ -123,7 +123,11 @@
   };
 
   // [PLATZHALTER] Kosten und Zeit je Stufe (Stufe = längster Weg vom Koloniezentrum)
-  const KOSTEN_STUFE = { metall: 4000, kristall: 4000, faktor: 1.45, ticksJeStufe: 2 };
+  // [N] (Nuter, 04.12.2026) „so skaliert, dass man nach 5 Wochen alles fertig haben kann“.
+  // Eingestellt mit werkzeuge/skalierung.js: ein aktiver Spieler (beide Bauplätze immer belegt, Roboter
+  // mit Überschuss, Bauquests abgeholt, keine Steuer) hat alles nach etwa 33 Tagen. [Lesart]
+  // Vorher: 4.000 / 1,45 / 2 Ticks, damit war alles nach knapp 5 Tagen fertig.
+  const KOSTEN_STUFE = { metall: 30000, kristall: 30000, faktor: 1.5, ticksJeStufe: 10 };
 
   // Einkommen der Minen [GN-Text: Gebäudebeschreibungen GN, nicht in Nuters Material]
   const FOERDERUNG = {
@@ -138,16 +142,22 @@
     stufe[k] = b.length ? 1 + Math.max(...b.map(tiefe)) : 0;
     return stufe[k];
   }
-  for (const k of Object.keys(T)) {
-    const s = tiefe(k);
-    T[k].stufe = s;
-    const f = Math.pow(KOSTEN_STUFE.faktor, s);
-    T[k].kosten = T[k].art === 'einheit' ? { metall: 0, kristall: 0 }
-      : { metall: Math.round((KOSTEN_STUFE.metall * f) / 100) * 100, kristall: Math.round((KOSTEN_STUFE.kristall * f) / 100) * 100 };
-    T[k].dauer = T[k].art === 'einheit' ? 0 : Math.max(1, s * KOSTEN_STUFE.ticksJeStufe);
+  // Kosten und Dauer aus KOSTEN_STUFE berechnen. kostenSetzen erlaubt dem Skalierungswerkzeug,
+  // andere Werte durchzuprobieren (werkzeuge/skalierung.js).
+  function kostenSetzen(neu) {
+    Object.assign(KOSTEN_STUFE, neu || {});
+    for (const k of Object.keys(T)) {
+      const s = tiefe(k);
+      T[k].stufe = s;
+      const f = Math.pow(KOSTEN_STUFE.faktor, s);
+      T[k].kosten = T[k].art === 'einheit' ? { metall: 0, kristall: 0 }
+        : { metall: Math.round((KOSTEN_STUFE.metall * f) / 100) * 100, kristall: Math.round((KOSTEN_STUFE.kristall * f) / 100) * 100 };
+      T[k].dauer = T[k].art === 'einheit' ? 0 : Math.max(1, Math.round(s * KOSTEN_STUFE.ticksJeStufe));
+    }
   }
+  kostenSetzen();
 
-  const TECH = { BAUM: T, KOSTEN_STUFE, FOERDERUNG };
+  const TECH = { BAUM: T, KOSTEN_STUFE, FOERDERUNG, kostenSetzen };
   if (typeof module !== 'undefined' && module.exports) module.exports = TECH;
   else root.TECH = TECH;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -246,7 +246,7 @@ pruefe('[Lesart] Eine Konstruktion und eine Forschung gleichzeitig, nicht zwei v
 pruefe('[GN] Abbruch: nicht Verbautes zurück plus 20 % des Verbauten (40 % Fortschritt → 68 %)', () => {
   const s = neu(false);
   const p = s.spieler.p1;
-  p.tech.bergbau = true; p.tech.robotik = true; p.tech.fortgeschrittene_robotik = true;
+  p.tech.bergbau = true; p.tech.robotik = true; p.tech.fortgeschrittene_robotik = true; p.metall = p.kristall = 1e9;
   S.starteTech(s, 'p1', 'bergungstechnologie'); // Dauer 8 Ticks bei Stufe 4
   const d = T.BAUM.bergungstechnologie.dauer;
   const m0 = p.metall;
@@ -299,7 +299,7 @@ pruefe('[GN-Bild] Scan-oder: Einheitenscan schließt Geschützscan aus, danach G
   p.tech.sektorscan = true; p.metall = p.kristall = 1e9;
   S.starteTech(s, 'p1', 'einheitenscan');
   assert.strictEqual(S.techStatus(p, 'geschuetzscan'), 'ausgeschlossen');
-  for (let i = 0; i < 40; i++) S.tick(s);
+  for (let i = 0; i <= T.BAUM.einheitenscan.dauer; i++) S.tick(s);
   S.starteTech(s, 'p1', 'militaerscan');
   assert.strictEqual(S.techStatus(p, 'geschuetzscan_2'), 'ausgeschlossen');
   assert.strictEqual(S.techStatus(p, 'nachrichtenscan'), 'gesperrt');
@@ -1070,6 +1070,14 @@ pruefe('[N] Sabotage: Spieler, Galaxie, Allianz; Scheitern zeigt den Täter', ()
   assert.strictEqual(S.roboterSchutzProzent(s, b), 10 * C.SABOTAGE.kommando.schutzFaktor);
   gb.kommandant = b.id;
   assert.throws(() => S.galaxieRundbrief(s, b.id, 'x', 'y'), /Funkstille/);
+});
+
+pruefe('[N] Skalierung: ein aktiver Spieler hat nach höchstens 5 Wochen alles fertig, aber nicht viel früher', () => {
+  const { simuliere, ZIEL_TICKS } = require('../werkzeuge/skalierung.js');
+  const r = simuliere({ maxTicks: 96 * 60 });
+  assert.ok(r.fertigTick, 'wird fertig');
+  assert.ok(r.fertigTick <= ZIEL_TICKS, 'höchstens 35 Tage, war ' + (r.fertigTick / 96).toFixed(1));
+  assert.ok(r.fertigTick >= ZIEL_TICKS * 0.8, 'nicht viel früher als 4 Wochen, war ' + (r.fertigTick / 96).toFixed(1));
 });
 
 pruefe('[N] Steuer für Metall und Kristall getrennt, je höchstens 40 %', () => {
