@@ -1522,7 +1522,7 @@
     if (g <= 0) {
       // [GN] Der Gegner erfährt vom gescheiterten Scan und von wem er kam.
       nachricht(s, zp, 'Deine Scanblocker haben einen ' + SCANS[typ].name + ' von ' + sp.name + ' abgewehrt.');
-      return scanSpeichern(s, id, { erfolg: false, typ, ziel, tick: s.tick, genauigkeit: 0 });
+      return scanSpeichern(s, id, { erfolg: false, typ, ziel, tick: s.tick, genauigkeit: 0, verstaerker: sp.verstaerker });
     }
     const z = (n) => verzerre(s, n, g);
     const einh = (liste, quelle) => { const o = {}; for (const t of liste) { const n = z(quelle[t] || 0); if (n) o[t] = n; } return o; };
@@ -1555,7 +1555,7 @@
       // [Lesart] Jede Nachricht ist mit der Wahrscheinlichkeit der Genauigkeit lesbar, sonst verstümmelt.
       daten = { nachrichten: zp.nachrichten.slice(0, 15).map((n) => ({ tick: n.tick, text: zufall(s) < g ? n.text : n.text.replace(/[^ ]/g, (c) => (zufall(s) < g ? c : '#')) })) };
     }
-    return scanSpeichern(s, id, { erfolg: true, typ, ziel, tick: s.tick, genauigkeit: g, daten });
+    return scanSpeichern(s, id, { erfolg: true, typ, ziel, tick: s.tick, genauigkeit: g, verstaerker: sp.verstaerker, daten });
   }
   // [N] Scanergebnisse werden automatisch gespeichert: je Ziel und Scanart die letzten 10, neueste zuerst.
   function scanSpeichern(s, id, bericht) {
@@ -1585,7 +1585,17 @@
   }
 
   // [N] Spielerinfos: eigene Galaxie offen, fremde erst nach Scan oder eingefügtem Scan.
-  const offenSichtbar = (s, id, ziel) => id === ziel || (s.spieler[id] && s.spieler[ziel] && s.spieler[id].galaxie === s.spieler[ziel].galaxie);
+  // [N] Ohne Scan sieht man nur sich selbst. Auch in der eigenen Galaxie bleibt alles verschwommen,
+  //     bis die Gebäude stehen. [Lesart nach GN-Taktikschirm]: Taktikzentrum = wo die Flotten sind
+  //     (Militär ohne Zusammensetzung), Führungssystem = Schiffe und Geschütze mit Auflistung.
+  //     Roboter, Rohstoffe, Blocker und Nachrichten zeigt kein Gebäude, nur ein Scan.
+  const GEBAEUDE_SICHT = { militaer: 'taktikzentrum', einheiten: 'fuehrungssystem', geschuetz: 'fuehrungssystem' };
+  function offenSichtbar(s, id, ziel, typ) {
+    if (id === ziel) return true;
+    const sp = s.spieler[id], zp = s.spieler[ziel];
+    if (!typ || !sp || !zp || sp.galaxie !== zp.galaxie || !GEBAEUDE_SICHT[typ]) return false;
+    return !!gebaeudeStufe(galaxieVon(s, sp), GEBAEUDE_SICHT[typ]);
+  }
   // [N] Einen geteilten Scan (Link [scan:…]) in die eigene Übersicht einfügen.
   function scanEinfuegen(s, id, text) {
     const m = String(text || '').match(/sc\d+/);
@@ -1870,7 +1880,7 @@
     baue, sendeFlotte, rueckruf, mitglieder, galaxieVon, globalerDurchschnitt, istNeuling, kosten,
     einkommen, techStatus, erfuellt, starteTech, brichAb, allesFreischalten, einheitForschung, macht,
     vormerken, ausSchlange, kampfVorschau, forum, forumDarf, forumThema, forumAntwort, forumBewerten,
-    SCANS, kannScan, blockerVon, genauigkeit, baueAufklaerung, scanne, letzterScan, scanLink, scanNachId, offenSichtbar, scanEinfuegen, bekannteScans,
+    SCANS, kannScan, blockerVon, genauigkeit, baueAufklaerung, scanne, letzterScan, scanLink, scanNachId, offenSichtbar, GEBAEUDE_SICHT, scanEinfuegen, bekannteScans,
     sendeBrief, berichtNachId, posteingang, postausgang, briefLesen, briefLoeschen,
     blockieren, blockiert, privatKanal, chatDarf, chatLesen, chatSchreiben, privatChats,
     waehle, kommandantErmitteln, istKommandant, setzeTestKommandant, setzeSteuer, galaxieBaut, stimmeAusschluss, setzeInaktiv,

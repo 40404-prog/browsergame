@@ -738,3 +738,40 @@ h2.schritt span { display: inline-grid; place-items: center; width: 26px; height
 .dbchip { display: inline-flex; flex-direction: column; align-items: center; padding: 3px 9px; border-radius: 8px; font-size: 12px; font-weight: 600; line-height: 1.2; }
 .dbchip small { font-weight: 400; color: var(--leise); font-size: 10px; }
 .dbchip.hat { border-color: #2E7A5C; color: #A8E0C8; } .dbchip.fehl { border-color: #6A2A30; color: #FF9B9B; } .dbchip.aktiv { background: #1D3A52; border-color: #9FDDF5; }
+
+/* Kampfkarte [N] */
+.kampfkarte { display: block; width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--rand2); margin: 8px 0; }
+.kampfkarte .kname { fill: #E6ECF8; font: 600 14px Inter, sans-serif; }
+.kampfkarte .kunter, .kampfkarte .kleise { fill: #9AA8C4; font: 11px Inter, sans-serif; }
+.kampfkarte .kzahl { font: 700 16px 'Space Grotesk', sans-serif; } .kampfkarte .kzahl .kleise { font-weight: 400; }
+.kampfkarte .kplanet { fill: #E6ECF8; font: 600 15px Inter, sans-serif; }
+.kampfkarte .kbeute { fill: #FFE08A; font: 700 12px Inter, sans-serif; }
+.kampfkarte .kseite { font: 700 12px Inter, sans-serif; letter-spacing: .12em; } .kampfkarte .kseite.a { fill: #FF9F43; } .kampfkarte .kseite.v { fill: #4CC9F0; }
+.kampfkarte .kweg { fill: #FF6B6B; font: 700 18px Inter, sans-serif; letter-spacing: .1em; }
+.kampfkarte .vernichtet > rect:first-child, .kampfkarte .vernichtet use, .kampfkarte .vernichtet .kname { opacity: .45; }
+.kampfkarte .kstrahl { fill: none; stroke-dasharray: 10 14; opacity: .75; animation: strahl 1s linear infinite; stroke-linecap: round; }
+@keyframes strahl { to { stroke-dashoffset: -24; } }
+.kampfkarte .kblitz { opacity: 0; animation: kblitz 1.6s ease-out infinite; }
+@keyframes kblitz { 0% { opacity: .45; } 30% { opacity: 0; } 100% { opacity: 0; } }
+.kampfkarte .robflug use { animation: robflug 1.4s ease-in infinite; opacity: 0; }
+@keyframes robflug { 0% { transform: translate(0, 0); opacity: 1; } 90% { opacity: 1; } 100% { transform: translate(var(--rx), var(--ry)); opacity: 0; } }
+.kampfkarte .robring { animation: spin 40s linear infinite; transform-origin: center; transform-box: fill-box; }
+.kdetail { margin: 6px 0 10px; } .kdetail > summary { cursor: pointer; color: var(--leise); }
+@media (prefers-reduced-motion: reduce) { .kampfkarte * { animation: none !important; } }
+/* Felder je Spieler in der Galaxiezeile [N] */
+.gzeile { height: 52px; } .bahn { height: 52px; } .bahn::before { top: 25px; }
+.ginfo { height: 46px; }
+.gname { display: flex; flex-direction: column; justify-content: center; line-height: 1.2; }
+.gfelder { display: flex; gap: 8px; font-size: 11px; font-weight: 500; color: #B8C2D6; }
+.gfeld { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+.gfeld svg.ic { width: 11px; height: 11px; opacity: .8; }
+.gfeld.blurzahl { filter: none; color: var(--leise); } .gfeld.blurzahl i { filter: blur(3px); font-style: normal; } .gfeld.blurzahl:hover i { filter: blur(1.5px); }
+.gfeld.blurzahl:hover { color: #9FDDF5; }
+.gzeile .gkopf { font-size: 10px; }
+.sinfo-geb { display: flex; flex-direction: column; gap: 3px; padding: 8px 10px; border-radius: 8px; background: #111A30; border: 1px solid #22304F; }
+.sinfo-geb button { align-self: flex-start; margin-top: 4px; }
+.gzeile, .gkopf { grid-template-columns: 1fr 440px 1fr; }
+@media (max-width: 1300px) { .gzeile, .gkopf { grid-template-columns: 1fr 400px 1fr; } }
+.gfelder { font-size: 12px; gap: 10px; }
+.gfeld svg.ic { width: 12px; height: 12px; }
+.gnm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -1402,10 +1402,18 @@ function sichtSpiel() {
   ps.forEach((p, i) => { p.galaxie = i < 2 ? 1 : 2; S.allesFreischalten(s, p.id); for (const k of ['einheitenscan', 'geschuetzscan', 'militaerscan', 'nachrichtenscan']) p.tech[k] = true; p.verstaerker = 100; p.kristall = 1e6; });
   return { s, ps };
 }
-pruefe('[N] Eigene Galaxie offen, fremde nicht', () => {
+pruefe('[N] Auch die eigene Galaxie ist verschwommen, bis die Gebäude stehen; [Lesart] welches Gebäude was zeigt', () => {
   const { s, ps } = sichtSpiel();
-  assert.ok(S.offenSichtbar(s, ps[0].id, ps[1].id));
-  assert.ok(!S.offenSichtbar(s, ps[0].id, ps[2].id));
+  assert.ok(S.offenSichtbar(s, ps[0].id, ps[0].id, 'sektor'));
+  for (const t of ['sektor', 'einheiten', 'geschuetz', 'militaer', 'nachrichten']) assert.ok(!S.offenSichtbar(s, ps[0].id, ps[1].id, t));
+  const g = s.galaxien.find((x) => x.id === 1);
+  g.gebaeude = { taktikzentrum: 1 };
+  assert.ok(S.offenSichtbar(s, ps[0].id, ps[1].id, 'militaer'));
+  assert.ok(!S.offenSichtbar(s, ps[0].id, ps[1].id, 'einheiten'));
+  g.gebaeude = { taktikzentrum: 1, fuehrungssystem: 1 };
+  assert.ok(S.offenSichtbar(s, ps[0].id, ps[1].id, 'einheiten') && S.offenSichtbar(s, ps[0].id, ps[1].id, 'geschuetz'));
+  assert.ok(!S.offenSichtbar(s, ps[0].id, ps[1].id, 'sektor'));
+  assert.ok(!S.offenSichtbar(s, ps[0].id, ps[2].id, 'militaer'));
   assert.deepStrictEqual(S.bekannteScans(s, ps[0].id, ps[2].id), {});
 });
 pruefe('[N] Nach eigenem Scan ist die Scanart bekannt', () => {
