@@ -83,6 +83,21 @@
     FUNDORT_WERT_FAKTOR: 3, // [PLATZHALTER] Fundort = so viel mal der Wert eines normalen Funds dieses Ziels
     FUNDORT_OFFEN: 96, // [PLATZHALTER] so viele Ticks bleibt ein Fundort sichtbar
     GALAXIE_NAME_MIN: 3, GALAXIE_NAME_MAX: 30, // [Lesart]
+    // [N] Sabotage (Nuter, 04.12.2026): Agenten-Sabotage auf Spieler, Galaxie und Allianz, Abwehr durch Forschung,
+    // ein gescheiterter Versuch wird entdeckt und zeigt dem Opfer den Täter. Alle Zahlen [PLATZHALTER].
+    SABOTAGE: {
+      mine: { ebene: 'spieler', name: 'Minenstörung', text: 'Die Metall- oder Kristallförderung des Opfers fällt aus.', dauer: 8, kosten: 20000 },
+      scanner: { ebene: 'spieler', name: 'Scannerblendung', text: 'Scanverstärker und Scanblocker des Opfers wirken nicht.', dauer: 8, kosten: 20000 },
+      lagebild: { ebene: 'galaxie', name: 'Lagebild stören', text: 'Taktikzentrum und Operationszentrale der Galaxie sind blind.', dauer: 8, kosten: 50000 },
+      kommando: { ebene: 'galaxie', name: 'Kommandozentrale schwächen', text: 'Der Roboterschutz der Galaxie sinkt um die Hälfte.', dauer: 8, kosten: 50000, schutzFaktor: 0.5 },
+      funk: { ebene: 'galaxie', name: 'Funkstille', text: 'Die Subraum-Relaisstation fällt aus.', dauer: 12, kosten: 40000 },
+      kasse: { ebene: 'allianz', name: 'Kasse anzapfen', text: 'Ein kleiner Teil der Allianzkasse wird gestohlen.', dauer: 0, kosten: 80000, anteil: 0.05, max: 200000 },
+      propaganda: { ebene: 'allianz', name: 'Propaganda-Fälschung', text: 'Die Infoseite der Allianz zeigt zeitweise falsche Angaben.', dauer: 24, kosten: 40000 },
+    },
+    SABOTAGE_CHANCE: 0.6, // [PLATZHALTER] Grundchance auf Erfolg
+    SABOTAGE_ABWEHR_STOERFELDER: 0.3, // [PLATZHALTER] so viel weniger Chance, wenn das Opfer die Störfelder erforscht hat (Galaxie/Allianz: Anteil der Mitglieder)
+    SABOTAGE_MIN_CHANCE: 0.1, // [PLATZHALTER]
+    SABOTAGE_PAUSE: 8, // [PLATZHALTER] Ticks zwischen zwei Sabotagen eines Spielers
 
     // ---------------------------------------------------------------
     // Wirtschaft

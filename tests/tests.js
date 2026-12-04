@@ -1040,6 +1040,38 @@ pruefe('[N] Fundort: wer zuerst da ist, holt ihn; gleichzeitig = Kampf', () => {
   assert.throws(() => S.fundortAnfliegen(s, a.id, 'foX', { odysseus: 1 }), /nicht mehr/);
 });
 
+pruefe('[N] Sabotage: Spieler, Galaxie, Allianz; Scheitern zeigt den Täter', () => {
+  const { s, a, b } = zweiGalaxien();
+  a.metall = a.kristall = 1e7;
+  const c = Object.values(s.spieler).find((p) => p.galaxie === a.galaxie && p.id !== a.id);
+  assert.throws(() => S.sabotieren(s, a.id, 'mine', c.id, 'metall'), /eigene Galaxie/);
+  // Erfolg erzwingen über die Chance (Störfelder senken sie)
+  b.tech.stoerfelder = false;
+  const ch0 = S.sabotageChance(s, 'mine', b.id);
+  b.tech.stoerfelder = true;
+  assert.ok(S.sabotageChance(s, 'mine', b.id) < ch0, 'Störfelder wehren ab');
+  b.tech.stoerfelder = false;
+  let r; let n = 0;
+  do { a.sabotageZuletzt = null; if (b.sabotage) delete b.sabotage.mine; r = S.sabotieren(s, a.id, 'mine', b.id, 'metall'); n++; } while (!r.erfolg && n < 50);
+  assert.ok(r.erfolg);
+  b.tech.metallmine = true;
+  assert.strictEqual(S.einkommen(b, s).metall.mine, 0, 'Metallförderung fällt aus');
+  assert.throws(() => S.sabotieren(s, a.id, 'scanner', b.id), /Pause/);
+  // Scheitern: Opfer sieht Täter
+  n = 0;
+  do { a.sabotageZuletzt = null; r = S.sabotieren(s, a.id, 'scanner', b.id); if (r.erfolg) delete b.sabotage.scanner; n++; } while (r.erfolg && n < 50);
+  assert.ok(s.briefe.some((x) => x.an === b.id && /abgewehrt/.test(x.betreff) && x.text.includes(a.name)));
+  // Galaxie: Lagebild und Funkstille
+  const gb = s.galaxien.find((x) => x.id === b.galaxie);
+  gb.gebaeude = { taktikzentrum: 1, operationszentrale: 1, relaisstation: 1, kommandozentrale: 10 };
+  gb.sabotage = { lagebild: { bis: s.tick + 5 }, funk: { bis: s.tick + 5 }, kommando: { bis: s.tick + 5 } };
+  assert.strictEqual(S.gebaeudeWirkt(s, gb, 'operationszentrale'), false);
+  assert.strictEqual(S.gebaeudeWirkt(s, gb, 'fuehrungssystem'), false, 'nicht gebaut');
+  assert.strictEqual(S.roboterSchutzProzent(s, b), 10 * C.SABOTAGE.kommando.schutzFaktor);
+  gb.kommandant = b.id;
+  assert.throws(() => S.galaxieRundbrief(s, b.id, 'x', 'y'), /Funkstille/);
+});
+
 pruefe('[N] Steuer für Metall und Kristall getrennt, je höchstens 40 %', () => {
   const { s, a } = zweiGalaxien();
   const g = s.galaxien.find((x) => x.id === a.galaxie); g.kommandant = a.id;

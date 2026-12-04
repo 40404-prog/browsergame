@@ -192,12 +192,12 @@
     ['A', 'Allianz', '#C9B8F5', [['allianz', 'Allianz & Verwaltung'], ['allianzforum', 'Allianzforum']]],
     ['P', 'Mein Planet', '#A8E0C8', [['planet', 'Gebäude & Roboter'], ['konstruktion', 'Konstruktion'], ['forschung', 'Forschung'], ['techbaum', 'Technologiebaum'], ['bauen', 'Einheiten bauen'], ['entwicklung', 'Entwicklung']]],
     ['F', 'Flotten', '#4CC9F0', [['flotte', 'Flottenübersicht'], ['einsatzplaner', 'Einsatzplaner'], ['expeditionen', 'Expeditionen'], ['kommandeur', 'Flottenkommandant']]],
-    ['S', 'Aufklärung', '#9FDDF5', [['aufklaerung', 'Scannen & Scanschutz']]],
+    ['S', 'Aufklärung', '#9FDDF5', [['aufklaerung', 'Scannen & Scanschutz'], ['sabotage', 'Sabotage']]],
     ['N', 'Nachrichten', '#E8E3B0', [['briefe', 'Nachrichtenfach'], ['chat', 'Chat']]],
     ['K', 'Kampf', '#FF9F43', [['kampf', 'Kampf ansehen'], ['berichte', 'Kampfberichte'], ['rechner', 'Kampfrechner']]],
     ['W', 'Werkzeuge', '#9AA8C4', [['hilfe', 'Hilfe'], ['galaxien', 'Alle Galaxien (Liste)'], ['test', 'Testwerkzeuge'], ['werte', 'Werte'], ['neu', 'Neues Spiel']]],
   ];
-  const MSYM = { allianz: 'allianz', allianzforum: 'forum', gebaeude: 't-station', kommandeur: 't-kommandeur', meinegalaxie: 'galaxie', bonusgalaxien: 't-flagge', taktik: 'kampf', ranglisten: 'punkte', verwaltung: 'wahl', forum: 'forum', planet: 'planet', konstruktion: 'bau', forschung: 'forschung', techbaum: 't-labor', bauen: 'u-hektor', einsatzplaner: 'uhr', expeditionen: 'galaxie', entwicklung: 'punkte', flotte: 'flotte',
+  const MSYM = { allianz: 'allianz', allianzforum: 'forum', gebaeude: 't-station', kommandeur: 't-kommandeur', meinegalaxie: 'galaxie', bonusgalaxien: 't-flagge', taktik: 'kampf', ranglisten: 'punkte', verwaltung: 'wahl', forum: 'forum', planet: 'planet', konstruktion: 'bau', forschung: 'forschung', techbaum: 't-labor', bauen: 'u-hektor', einsatzplaner: 'uhr', sabotage: 'alarm', expeditionen: 'galaxie', entwicklung: 'punkte', flotte: 'flotte',
     aufklaerung: 'scan', briefe: 'brief', kampf: 'kampf', berichte: 'kampf', rechner: 'punkte', hilfe: 'werkzeug', galaxien: 'galaxie', test: 'werkzeug', werte: 'punkte', neu: 'werkzeug' };
   const MENUE = 'browsergame-prototyp-menue2';
   let menueZustand = (() => { try { return JSON.parse(localStorage.getItem(MENUE)) || null; } catch (e) { return null; } })() || { offen: true, auf: { G: true, P: true, S: true, N: true, K: true } };
@@ -256,10 +256,11 @@
     const ungelesen = S.posteingang(s, ich).filter((b) => !b.gelesen).length;
     const nBonus = S.seltenePosten(s).length;
     const qAb = s.spieler[ich] ? S.bauquests(s, ich).filter((q) => q.status === 'abholbar') : [];
+    const nSab = s.spieler[ich] ? S.sabotageGegen(s, ich).length : 0;
     const nFund = (s.fundorte || []).filter((f) => !f.weg).length;
     const nQuestT = qAb.filter((q) => q.art === 'tech').length, nQuestE = qAb.length - nQuestT;
     const kInfo = S.kommandeurInfo(s.spieler[ich]);
-    const extra = { kommandeur: kInfo.frei > 0 ? kInfo.frei + ' Punkt' + (kInfo.frei > 1 ? 'e' : '') : '', bonusgalaxien: nBonus ? nBonus + ' offen' : '', briefe: ungelesen ? ungelesen + ' neu' : '', berichte: zahlBerichte || '', forum: themen ? themen + (themen === 1 ? ' Thema' : ' Themen') : '', expeditionen: nFund ? nFund + ' Fundort' + (nFund > 1 ? 'e' : '') : '', konstruktion: nQuestT ? 'Belohnung' : '', bauen: nQuestE ? 'Belohnung' : '' };
+    const extra = { kommandeur: kInfo.frei > 0 ? kInfo.frei + ' Punkt' + (kInfo.frei > 1 ? 'e' : '') : '', bonusgalaxien: nBonus ? nBonus + ' offen' : '', briefe: ungelesen ? ungelesen + ' neu' : '', berichte: zahlBerichte || '', forum: themen ? themen + (themen === 1 ? ' Thema' : ' Themen') : '', sabotage: nSab ? nSab + ' gegen dich' : '', expeditionen: nFund ? nFund + ' Fundort' + (nFund > 1 ? 'e' : '') : '', konstruktion: nQuestT ? 'Belohnung' : '', bauen: nQuestE ? 'Belohnung' : '' };
     const neu = neuigkeiten();
     if (ungelesen) neu.briefe = { text: ungelesen + ' neu', art: 'info' };
     if (kInfo.frei > 0) neu.kommandeur = { text: extra.kommandeur, art: 'gold' };
@@ -1752,7 +1753,7 @@
   const istAktiv = (q) => !q.npc && q.zuletztAktiv != null && s.tick - q.zuletztAktiv <= 1;
   function taktikSeite() {
     const p = s.spieler[ich], g = S.galaxieVon(s, p);
-    const st = (k) => !!S.gebaeudeStufe(g, k);
+    const st = (k) => S.gebaeudeWirkt(s, g, k); // [N] Sabotage kann Gebäude blind machen
     const tz = st('taktikzentrum'), oz = st('operationszentrale'), fs = st('fuehrungssystem'), rs = st('relaisstation');
     const mit = S.mitglieder(s, g.id).sort((a, b) => a.platz - b.platz);
     const zu = (k) => `<span class="tk-zu" title="Braucht ${esc(C.GALAXIE_GEBAEUDE[k].name)}">🔒</span>`;
@@ -1796,7 +1797,7 @@
       <p><input type="text" id="gRbBetreff" placeholder="Betreff" class="breit"></p><p><textarea id="gRbText" rows="3" placeholder="Text an die ganze Galaxie"></textarea></p><button data-a="galrundbrief">An alle schicken</button></details>`
       : `<p class="leise klein">🔒 Nachricht an die gesamte Galaxie: braucht die ${esc(C.GALAXIE_GEBAEUDE.relaisstation.name)}.</p>`;
     const stufe = (k, frei, was) => `<span class="tk-stufe ${frei ? 'an' : ''}" title="${esc(was)}">${tic(k)} ${esc(C.GALAXIE_GEBAEUDE[k].name)}${frei ? ' ✓' : ' 🔒'}</span>`;
-    return `<div class="panel"><div class="tk-stufen">${stufe('taktikzentrum', tz, 'Greift an / Verteidigt mit Zeit')}${stufe('operationszentrale', oz, 'Wird angegriffen / Wird verteidigt mit Zeit')}${stufe('fuehrungssystem', fs, 'Flottenstärke, Orbitalgeschütze, Roboter; Klick auf die Zahl zeigt die Einheiten')}${stufe('relaisstation', rs, 'Nachricht an die gesamte Galaxie')}
+    return `${S.sabotageAktiv(s, g, 'lagebild') ? `<div class="panel sab-alarm"><b>${ic('alarm')} Lagebild gestört:</b> Taktikzentrum und Operationszentrale sind sabotiert, noch ${tickText(g.sabotage.lagebild.bis - s.tick)}.</div>` : ''}<div class="panel"><div class="tk-stufen">${stufe('taktikzentrum', tz, 'Greift an / Verteidigt mit Zeit')}${stufe('operationszentrale', oz, 'Wird angegriffen / Wird verteidigt mit Zeit')}${stufe('fuehrungssystem', fs, 'Flottenstärke, Orbitalgeschütze, Roboter; Klick auf die Zahl zeigt die Einheiten')}${stufe('relaisstation', rs, 'Nachricht an die gesamte Galaxie')}
         <button class="mini" data-a="reiter" data-w="gebaeude">Gebäude bauen</button></div>
         <p class="leise klein">Ohne Gebäude siehst du nur Sektor, Name und Punkte. Jedes Gebäude schaltet Spalten frei (🔒 = fehlt noch). * = gerade aktiv.</p></div>
       <div class="panel"><h2>Flottenbewegungen</h2><div class="overflow"><table class="tk-tab">
@@ -2322,6 +2323,31 @@
       <g class="vhover" hidden><line class="vkreuz" y1="${O}" y2="${H - U}"/><circle r="4" class="vpt"/></g>
       <rect x="${L}" y="0" width="${W - L - R}" height="${H - U}" fill="transparent" class="vfang"/></svg>`;
   }
+  // ---------------- Sabotage [N] ----------------
+  let sabArt = 'mine';
+  function sabotageSeite() {
+    const p = s.spieler[ich];
+    const meineAl = S.allianzVonSpieler(s, p);
+    const d = C.SABOTAGE[sabArt];
+    const gegen = S.sabotageGegen(s, ich);
+    const EBENE = { spieler: 'Spieler', galaxie: 'Galaxie', allianz: 'Allianz' };
+    let ziele = [];
+    if (d.ebene === 'spieler') ziele = Object.values(s.spieler).filter((q) => !q.npc && q.galaxie !== p.galaxie && !(meineAl && S.allianzVonSpieler(s, q) === meineAl)).sort((a, b) => a.galaxie - b.galaxie || a.platz - b.platz).map((q) => [q.id, `${q.galaxie}:${q.platz} ${q.name}`]);
+    else if (d.ebene === 'galaxie') ziele = s.galaxien.filter((g) => !g.selten && !g.weg && g.id !== p.galaxie && !(meineAl && S.allianzVon(s, g) === meineAl)).map((g) => [g.id, `${g.id} ${g.name}`]);
+    else ziele = (s.allianzen || []).filter((a) => a !== meineAl).map((a) => [a.id, `[${a.tag}] ${a.name}`]);
+    const pause = p.sabotageZuletzt != null ? p.sabotageZuletzt + C.SABOTAGE_PAUSE - s.tick : 0;
+    const karten = Object.entries(C.SABOTAGE).map(([k, x]) => `<button class="sab-art ${k === sabArt ? 'an' : ''}" data-a="sabart" data-w="${k}"><span class="leise klein">${EBENE[x.ebene]}</span><b>${esc(x.name)}</b><span class="klein">${esc(x.text)}</span></button>`).join('');
+    return `${gegen.length ? `<div class="panel sab-alarm"><h2>${ic('alarm')} Gegen dich läuft gerade</h2>${gegen.map((x) => `<p><b>${esc(C.SABOTAGE[x.art].name)}</b> <span class="leise">(${EBENE[x.ebene]}${x.sorte ? ', ' + (x.sorte === 'metall' ? 'Metallmine' : 'Kristallmine') : ''})</span> · noch ${tickText(x.bis - s.tick)}</p>`).join('')}</div>` : ''}
+      <div class="panel abschnitt"><h2>Sabotage auswählen</h2><div class="sab-arten">${karten}</div></div>
+      <div class="panel abschnitt"><h2>${esc(d.name)}</h2>
+        ${ziele.length ? `<div class="pl-form">
+          <label>Ziel (${EBENE[d.ebene]}) <select id="sabZiel">${ziele.map(([v, n]) => `<option value="${esc(String(v))}">${esc(n)}</option>`).join('')}</select></label>
+          ${sabArt === 'mine' ? '<label>Mine <select id="sabSorte"><option value="metall">Metallmine</option><option value="kristall">Kristallmine</option></select></label>' : ''}
+          <button data-a="sabotieren" ${pause > 0 ? 'disabled' : ''}>Agenten losschicken</button></div>
+          <p class="klein">Kosten: <b>${zahl(d.kosten)}</b> Metall und <b>${zahl(d.kosten)}</b> Kristall, auch wenn es scheitert.${d.dauer ? ` Wirkt ${tickText(d.dauer)}.` : ''}${pause > 0 ? ` <span class="warn">Deine Agenten brauchen noch ${tickText(pause)} Pause.</span>` : ''}</p>` : `<p class="leise">Kein mögliches Ziel.</p>`}
+        <p class="leise klein">Erfolgschance ${Math.round(C.SABOTAGE_CHANCE * 100)} %, weniger, wenn das Ziel die Optoelektrischen Störfelder erforscht hat (bei Galaxie und Allianz nach dem Anteil der Mitglieder), mindestens ${Math.round(C.SABOTAGE_MIN_CHANCE * 100)} %. Scheitert sie, sieht das Opfer, wer es war. Nicht gegen die eigene Galaxie oder Allianz. Alle Zahlen sind Platzhalter. <span class="platz">Lesart</span></p></div>`;
+  }
+
   // ---------------- Expeditionen [N] ----------------
   function expeditionSeite() {
     const p = s.spieler[ich];
@@ -3038,7 +3064,7 @@
     gesehenSetzen(reiter);
     document.getElementById('kopf').innerHTML = kopf();
     document.getElementById('reiter').innerHTML = menue();
-    const seiten = { allianz: allianzSeite, allianzforum: () => { forumBereich = 'allianz'; return forumSeite(); }, gebaeude: gebaeudeSeite, taktik: taktikSeite, ranglisten: ranglistenSeite, kommandeur: kommandeurSeite, bonusgalaxien: bonusSeite, hilfe: hilfeSeite, planet, konstruktion: () => techSeite('gebaeude'), forschung: () => techSeite('forschung'), techbaum: techbaumSeite, einsatzplaner: planerSeite, expeditionen: expeditionSeite, entwicklung: entwicklungSeite, meinegalaxie: meineGalaxie, aufklaerung: aufklaerungSeite, briefe: briefeSeite, verwaltung: verwaltungSeite, forum: () => { forumBereich = 'galaxie'; return forumSeite(); }, bauen, flotte, galaxien, berichte, kampf: kampfSeite, rechner: rechnerSeite, test: testSeite, werte: werteSeite, neu: neuSeite };
+    const seiten = { allianz: allianzSeite, allianzforum: () => { forumBereich = 'allianz'; return forumSeite(); }, gebaeude: gebaeudeSeite, taktik: taktikSeite, ranglisten: ranglistenSeite, kommandeur: kommandeurSeite, bonusgalaxien: bonusSeite, hilfe: hilfeSeite, planet, konstruktion: () => techSeite('gebaeude'), forschung: () => techSeite('forschung'), techbaum: techbaumSeite, einsatzplaner: planerSeite, sabotage: sabotageSeite, expeditionen: expeditionSeite, entwicklung: entwicklungSeite, meinegalaxie: meineGalaxie, aufklaerung: aufklaerungSeite, briefe: briefeSeite, verwaltung: verwaltungSeite, forum: () => { forumBereich = 'galaxie'; return forumSeite(); }, bauen, flotte, galaxien, berichte, kampf: kampfSeite, rechner: rechnerSeite, test: testSeite, werte: werteSeite, neu: neuSeite };
     // Jeder Bereich bekommt seinen eigenen Kopf mit Symbol und Farbe
     const KOEPFE = {
       allianz: ['allianz', '#C9B8F5', 'Allianz', 'Bis zu 6 Galaxien, eigene Chefs, Kasse und Gebäude'],
@@ -3055,6 +3081,7 @@
       forschung: ['forschung', '#A8E0C8', 'Forschung', 'Neue Technik freischalten'],
       techbaum: ['t-labor', '#A8E0C8', 'Technologiebaum', 'Alle Gebäude, Forschungen und Einheiten mit ihren Abhängigkeiten'],
       expeditionen: ['galaxie', '#4CC9F0', 'Expeditionen', 'Durch das Sternentor: Teams holen Schiffe, Fundorte für alle sichtbar'],
+      sabotage: ['alarm', '#9FDDF5', 'Sabotage', 'Agenten gegen Spieler, Galaxien und Allianzen, und was gerade gegen dich läuft'],
       einsatzplaner: ['uhr', '#4CC9F0', 'Einsatzplaner', 'Gemeinsame Angriffe und Verteidigungen: ein Ziel, eine Ankunft, jeder sieht, wann er losfliegen muss'],
       entwicklung: ['punkte', '#A8E0C8', 'Entwicklung', 'Alles, was du über die Zeit sammelst: Punkte, Rang, Rohstoffe, Kämpfe, Beute'],
       bauen: ['u-hektor', '#A8E0C8', 'Einheiten bauen', 'Geschütze schützen deinen Planeten, Schiffe fliegen los'],
@@ -3192,6 +3219,8 @@
     }),
     daumen: (w) => { const [id, nr, d] = w.split('|'); versuche(() => S.forumBewerten(s, ich, forumKey(), id, Number(nr), Number(d))); },
     waehlen: (id) => versuche(() => S.waehle(s, ich, id || null), id ? 'Stimme abgegeben für ' + s.spieler[id].name + '.' : 'Stimme zurückgezogen.'),
+    sabart: (w) => { sabArt = w; zeichne(false); },
+    sabotieren: () => { try { const r = S.sabotieren(s, ich, sabArt, wert('sabZiel'), wert('sabSorte')); speichern(); zeichne(); melde(r.erfolg ? 'Sabotage gelungen.' : 'Sabotage gescheitert, deine Agenten wurden entdeckt.', r.erfolg); } catch (e) { if (e.spielFehler) melde(e.message); else throw e; } },
     exteam: () => versuche(() => S.teamEinstellen(s, ich), 'Neues Team eingestellt.'),
     exstart: (w) => versuche(() => S.expeditionStarten(s, ich, w, exBegleitung()), 'Expedition gestartet.'),
     exfund: (w) => versuche(() => S.fundortAnfliegen(s, ich, w, exBegleitung()), 'Bergungsflotte gestartet.'),

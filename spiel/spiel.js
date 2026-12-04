@@ -819,6 +819,12 @@
     if (!a) fehler('Allianz unbekannt.');
     if (!gebaeudeStufe(a, 'propaganda')) fehler('Die Infoseite gibt es erst mit Propagandazentrum.');
     const m = allianzMitglieder(s, a);
+    // [N] Propaganda-Fälschung: zeitweise falsche Angaben [Lesart: Punkte, Motto und Rekrutierung verfälscht]
+    if (sabotageAktiv(s, a, 'propaganda')) {
+      const f = a.sabotage.propaganda;
+      return { name: a.name, tag: a.tag, schnitt: f.schnitt, admiral: a.kommandant, vertreter: [...(a.vertreter || [])],
+        motto: f.motto, beschreibung: a.beschreibung || '', rekrutierung: !a.rekrutierung, homepage: a.homepage || '', buendnisse: [], naps: [], kriege: [] };
+    }
     return { name: a.name, tag: a.tag, schnitt: m.length ? Math.round(m.reduce((x, q) => x + punkte(s, q.id), 0) / m.length) : 0, admiral: a.kommandant, vertreter: [...(a.vertreter || [])],
       motto: a.motto || '', beschreibung: a.beschreibung || '', rekrutierung: !!a.rekrutierung, homepage: a.homepage || '', buendnisse: [], naps: [], kriege: [] };
   }
@@ -1053,6 +1059,8 @@
       const satz = gal ? steuerSatz(gal, sorte) : 0;
       let mine = null;
       for (const [k, w] of TECH.FOERDERUNG[sorte]) if (sp.tech[k]) mine = { key: k, wert: w };
+      // [N] Sabotage „Minenstörung“: die Förderung dieser Sorte fällt aus
+      if (mine && s && sabotageAktiv(s, sp, 'mine') && sp.sabotage.mine.sorte === sorte) mine = { key: mine.key, wert: 0 };
       const rob = sp.roboter[sorte] * C.ERTRAG_JE_ROBOTER;
       // [N] Bonus „Mehr Produktion“ aus seltenen Galaxien
       const bonus = s ? Math.floor(((mine ? mine.wert : 0) + rob) * bonusWert(s, sp, 'produktion')) : 0;
@@ -1272,6 +1280,100 @@
     const g = galaxieVon(s, s.spieler[id]);
     return g.kommandant === id;
   }
+  // ---------------- Sabotage [N] ----------------
+  // [N] (Nuter, 04.12.2026) Agenten-Sabotage auf Spieler, Galaxie und Allianz. Abwehr durch Forschung,
+  //     ein gescheiterter Versuch wird entdeckt und zeigt dem Opfer den Täter.
+  // [Lesart] Chance = Grundchance − Abwehr, mindestens SABOTAGE_MIN_CHANCE. Abwehr = Optoelektrische
+  //          Störfelder: beim Spieler ganz, bei Galaxie und Allianz nach dem Anteil der Mitglieder, die sie haben.
+  //          Kosten werden auch beim Scheitern fällig. Nicht gegen die eigene Galaxie oder Allianz.
+  //          Gelingt sie, erfährt das Opfer nur, was passiert ist, nicht von wem.
+  const SABOTAGE_SPERRE = { lagebild: ['taktikzentrum', 'operationszentrale'], funk: ['relaisstation'] };
+  function sabotageAktiv(s, ebene, art) { return !!(ebene && ebene.sabotage && ebene.sabotage[art] && ebene.sabotage[art].bis > s.tick); }
+  function gebaeudeWirkt(s, g, key) {
+    if (!gebaeudeStufe(g, key)) return false;
+    return !Object.entries(SABOTAGE_SPERRE).some(([art, keys]) => keys.includes(key) && sabotageAktiv(s, g, art));
+  }
+  function sabotageZiel(s, art, ziel) {
+    const e = C.SABOTAGE[art].ebene;
+    if (e === 'spieler') return s.spieler[ziel];
+    if (e === 'galaxie') return s.galaxien.find((x) => String(x.id) === String(ziel) && !x.selten && !x.weg);
+    return (s.allianzen || []).find((x) => x.id === ziel);
+  }
+  function sabotageChance(s, art, ziel) {
+    const e = C.SABOTAGE[art].ebene, z = sabotageZiel(s, art, ziel);
+    if (!z) return 0;
+    const leute = e === 'spieler' ? [z] : e === 'galaxie' ? mitglieder(s, z.id).filter((q) => !q.npc) : allianzMitglieder(s, z).filter((q) => !q.npc);
+    const anteil = leute.length ? leute.filter((q) => q.tech && q.tech.stoerfelder).length / leute.length : 0;
+    return Math.max(C.SABOTAGE_MIN_CHANCE, C.SABOTAGE_CHANCE - C.SABOTAGE_ABWEHR_STOERFELDER * anteil);
+  }
+  function sabotageOpfer(s, art, z) {
+    const e = C.SABOTAGE[art].ebene;
+    if (e === 'spieler') return [z];
+    if (e === 'galaxie') return mitglieder(s, z.id).filter((q) => !q.npc);
+    return allianzMitglieder(s, z).filter((q) => !q.npc);
+  }
+  function sabotieren(s, id, art, ziel, sorte) {
+    const sp = s.spieler[id], d = C.SABOTAGE[art];
+    if (!d) fehler('Unbekannte Sabotage.');
+    if (sp.npc) fehler('NPCs sabotieren nicht.');
+    const z = sabotageZiel(s, art, ziel);
+    if (!z) fehler('Ziel unbekannt.');
+    const meineAl = allianzVonSpieler(s, sp);
+    if (d.ebene === 'spieler') {
+      if (z.id === id) fehler('Dich selbst sabotierst du nicht.');
+      if (z.npc) fehler('NPCs haben nichts zu sabotieren.');
+      if (z.galaxie === sp.galaxie) fehler('Nicht gegen die eigene Galaxie.');
+      if (meineAl && allianzVonSpieler(s, z) === meineAl) fehler('Nicht gegen die eigene Allianz.');
+    } else if (d.ebene === 'galaxie') {
+      if (z.id === sp.galaxie) fehler('Nicht gegen die eigene Galaxie.');
+      if (meineAl && allianzVon(s, z) === meineAl) fehler('Nicht gegen die eigene Allianz.');
+    } else if (meineAl === z) fehler('Nicht gegen die eigene Allianz.');
+    if (art === 'mine' && sorte !== 'metall' && sorte !== 'kristall') fehler('Metall- oder Kristallmine?');
+    if (sp.sabotageZuletzt != null && s.tick < sp.sabotageZuletzt + C.SABOTAGE_PAUSE) fehler('Deine Agenten brauchen noch ' + (sp.sabotageZuletzt + C.SABOTAGE_PAUSE - s.tick) + ' Ticks Pause.');
+    if (sabotageAktiv(s, z, art)) fehler('Dort läuft diese Sabotage schon.');
+    if (sp.metall < d.kosten || sp.kristall < d.kosten) fehler('Die Agenten kosten ' + d.kosten + ' Metall und ' + d.kosten + ' Kristall.');
+    sp.metall -= d.kosten; sp.kristall -= d.kosten;
+    sp.sabotageZuletzt = s.tick;
+    const chance = sabotageChance(s, art, ziel);
+    const erfolg = zufall(s) < chance;
+    const opfer = sabotageOpfer(s, art, z);
+    const wo = d.ebene === 'spieler' ? 'bei dir' : d.ebene === 'galaxie' ? 'in eurer Galaxie' : 'in eurer Allianz';
+    if (!erfolg) {
+      for (const q of opfer) systemBrief(s, q.id, 'Sabotage abgewehrt: ' + d.name, 'Agenten von ' + sp.name + ' (' + sp.galaxie + ':' + sp.platz + ') wollten ' + wo + ' „' + d.name + '“ ausführen und wurden entdeckt.', { art: 'system' });
+      systemBrief(s, id, 'Sabotage gescheitert: ' + d.name, 'Deine Agenten wurden entdeckt. Das Opfer weiß jetzt, dass du es warst.', { art: 'system' });
+      return { erfolg: false, chance };
+    }
+    let mehr = '';
+    if (art === 'kasse') {
+      const kasse = z.kasse || { metall: 0, kristall: 0 };
+      const beute = {};
+      for (const r of ['metall', 'kristall']) { beute[r] = Math.min(d.max, Math.floor(kasse[r] * d.anteil)); kasse[r] -= beute[r]; sp[r] += beute[r]; }
+      mehr = ' Gestohlen: ' + beute.metall + ' Metall, ' + beute.kristall + ' Kristall.';
+      systemBrief(s, id, 'Sabotage gelungen: ' + d.name, 'Deine Agenten haben die Allianzkasse von ' + z.name + ' angezapft.' + mehr, { art: 'system' });
+    } else {
+      z.sabotage = z.sabotage || {};
+      const eintrag = { bis: s.tick + d.dauer, von: s.tick };
+      if (art === 'mine') eintrag.sorte = sorte;
+      if (art === 'propaganda') {
+        const m = allianzMitglieder(s, z);
+        const echt = m.length ? Math.round(m.reduce((x, q) => x + punkte(s, q.id), 0) / m.length) : 0;
+        eintrag.schnitt = Math.round(echt * (zufall(s) < 0.5 ? 0.4 : 2.5));
+        eintrag.motto = ['Wir lösen uns auf.', 'Suchen dringend Schutz.', 'Unbesiegbar seit Tag 1.', 'Alle Kassen leer.'][zufallInt(s, 0, 3)];
+      }
+      z.sabotage[art] = eintrag;
+      systemBrief(s, id, 'Sabotage gelungen: ' + d.name, 'Wirkt bis Tick ' + eintrag.bis + '.', { art: 'system' });
+    }
+    for (const q of opfer) systemBrief(s, q.id, 'Sabotage: ' + d.name, d.text + (d.dauer ? ' Bis Tick ' + (s.tick + d.dauer) + '.' : '') + mehr + ' Die Täter sind unbekannt.', { art: 'system' });
+    return { erfolg: true, chance };
+  }
+  // Laufende Sabotagen, die einen Spieler betreffen (eigene, Galaxie, Allianz)
+  function sabotageGegen(s, id) {
+    const sp = s.spieler[id], g = galaxieVon(s, sp), a = allianzVonSpieler(s, sp);
+    const out = [];
+    for (const [ebene, obj] of [['spieler', sp], ['galaxie', g], ['allianz', a]]) for (const art of Object.keys((obj && obj.sabotage) || {})) if (sabotageAktiv(s, obj, art)) out.push({ ebene, art, ...obj.sabotage[art] });
+    return out;
+  }
+
   // ---------------- Expeditionen und Sternentor [N] ----------------
   // [N] (Nuter, 04.12.2026) Expeditionen bringen Schiffe und überbrücken die Anfangsbauzeit.
   // [Lesart] Jede Expedition braucht ein freies Team und eine Begleitflotte (mindestens 1 Schiff).
@@ -1696,7 +1798,7 @@
     if (f.auftrag !== 'angriff' || f.besitzer === id || f.ziel === id) return true;
     const z = s.spieler[f.ziel], p = s.spieler[id];
     if (!z || !p || z.galaxie !== p.galaxie) return true;
-    return gebaeudeStufe(galaxieVon(s, p), 'operationszentrale') > 0;
+    return gebaeudeWirkt(s, galaxieVon(s, p), 'operationszentrale');
   }
   // [N] Steuer für Metall und Kristall getrennt einstellbar (Nuter, 04.12.2026), je 0 bis 40 %.
   // Alte Spielstände mit einem Satz für beide werden weiter gelesen.
@@ -1778,11 +1880,12 @@
     for (const sp of an) systemBrief(s, sp.id, wo + ' fertig: ' + liste[b.key].name + (liste[b.key].stufen > 1 ? ' Stufe ' + b.stufe : ''), liste[b.key].text, { art: 'fertig', gebaeude: b.key });
   }
   // [N] Kommandozentrale: 1 % der Roboter je Stufe vor Kapern geschützt (gilt für die Galaxie).
-  const roboterSchutzProzent = (s, sp) => gebaeudeStufe(galaxieVon(s, sp), 'kommandozentrale');
+  const roboterSchutzProzent = (s, sp) => { const g = galaxieVon(s, sp), w = gebaeudeStufe(g, 'kommandozentrale'); return sabotageAktiv(s, g, 'kommando') ? w * C.SABOTAGE.kommando.schutzFaktor : w; };
   // [GN] Subraum-Relaisstation: Nachricht an die ganze Galaxie
   function galaxieRundbrief(s, id, betreff, text) {
     const sp = s.spieler[id], g = galaxieVon(s, sp);
     if (!gebaeudeStufe(g, 'relaisstation')) fehler('Dafür braucht die Galaxie die Subraum-Relaisstation.');
+    if (sabotageAktiv(s, g, 'funk')) fehler('Funkstille: die Subraum-Relaisstation ist sabotiert (bis Tick ' + g.sabotage.funk.bis + ').');
     text = String(text || '').trim();
     if (!text) fehler('Bitte einen Text eingeben.');
     let n = 0;
@@ -2081,6 +2184,7 @@
   function blockerVon(s, id) {
     const sp = s.spieler[id];
     const g = galaxieVon(s, sp);
+    if (sabotageAktiv(s, sp, 'scanner')) return 0; // [N] Scannerblendung
     const b = (sp.blocker || 0) + Math.floor((g.blocker || 0) / Math.max(1, mitglieder(s, g.id).length));
     return Math.floor(b * (1 + bonusWert(s, sp, 'scan'))); // [N] Bonus „Stärkerer Scanschutz“
   }
@@ -2112,7 +2216,7 @@
     if (ziel === id) fehler('Dich selbst musst du nicht scannen.');
     if (!SCANS[typ]) fehler('Unbekannte Scanart.');
     if (!kannScan(sp, typ)) fehler(SCANS[typ].name + ' ist noch nicht erforscht.');
-    const vstk = (sp.verstaerker || 0) + allianzSVFuer(s, id, typ); // [GN] plus zugeteilte Allianz-SV
+    const vstk = sabotageAktiv(s, sp, 'scanner') ? 0 : (sp.verstaerker || 0) + allianzSVFuer(s, id, typ); // [GN] plus zugeteilte Allianz-SV; [N] Scannerblendung
     if (!(vstk > 0)) fehler('Ohne Scanverstärker kein Scan. Baue zuerst Verstärker.');
     const kosten = C.SCAN_KOSTEN[typ];
     if (kosten > sp.kristall) fehler('Nicht genug Kristall (' + kosten + ' nötig).');
@@ -2201,7 +2305,7 @@
     if (id === ziel) return true;
     const sp = s.spieler[id], zp = s.spieler[ziel];
     if (!typ || !sp || !zp || sp.galaxie !== zp.galaxie || !GEBAEUDE_SICHT[typ]) return false;
-    return !!gebaeudeStufe(galaxieVon(s, sp), GEBAEUDE_SICHT[typ]);
+    return gebaeudeWirkt(s, galaxieVon(s, sp), GEBAEUDE_SICHT[typ]);
   }
   // [N] Einen geteilten Scan (Link [scan:…]) in die eigene Übersicht einfügen.
   function scanEinfuegen(s, id, text) {
@@ -2600,7 +2704,7 @@
     SCANS, kannScan, blockerVon, genauigkeit, baueAufklaerung, scanne, letzterScan, scanLink, scanNachId, offenSichtbar, GEBAEUDE_SICHT, scanEinfuegen, bekannteScans,
     sendeBrief, berichtNachId, posteingang, postausgang, briefLesen, briefLoeschen, briefeLoeschen, briefSpeichern, briefKategorie,
     blockieren, blockiert, privatKanal, chatDarf, chatLesen, chatSchreiben, privatChats,
-    waehle, kommandantErmitteln, istKommandant, setzeTestKommandant, setzeSteuer, steuerSatz, steuerText, flotteSichtbar, galaxieGestalten, umzugKosten, umzugBedingungen, umziehen, expFaktor, expTeams, expeditionenVon, teamEinstellen, expeditionStarten, fundortAnfliegen, planAnlegen, planZusagen, planAbsagen, planStarten, planLoeschen, planeFuer, planAbflug, planMitglieder, bauquestSumme, bauquestBelohnung, bauquestsPruefen, bauquests, bauquestAbholen, galaxieBaut, stimmeAusschluss, setzeInaktiv,
+    waehle, kommandantErmitteln, istKommandant, setzeTestKommandant, setzeSteuer, steuerSatz, steuerText, flotteSichtbar, galaxieGestalten, umzugKosten, umzugBedingungen, umziehen, sabotieren, sabotageChance, sabotageAktiv, sabotageGegen, gebaeudeWirkt, expFaktor, expTeams, expeditionenVon, teamEinstellen, expeditionStarten, fundortAnfliegen, planAnlegen, planZusagen, planAbsagen, planStarten, planLoeschen, planeFuer, planAbflug, planMitglieder, bauquestSumme, bauquestBelohnung, bauquestsPruefen, bauquests, bauquestAbholen, galaxieBaut, stimmeAusschluss, setzeInaktiv,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = SPIEL;
   else root.SPIEL = SPIEL;
