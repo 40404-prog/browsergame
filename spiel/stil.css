@@ -842,3 +842,30 @@ nav .mpunkt.hat-neu:not(.n-leise) > span:first-child { color: #fff; font-weight:
 .btab button.gespeichert { color: var(--roboter); border-color: var(--roboter); }
 .btab a { color: var(--text); text-decoration: none; } .btab a:hover { color: var(--hell); text-decoration: underline; } .btab tr:not(.ungelesen) a { color: #C4CEE2; }
 .vdiag .vhover[hidden] { display: none; }
+
+/* Einheiten bauen: Karten statt breiter Tabelle */
+.ek-raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+.ekarte { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; background: linear-gradient(160deg, #13203A, #0E1528); border: 1px solid var(--rand); min-width: 0; }
+.ekarte:hover { border-color: var(--rand2); }
+.ekarte.geschuetz { border-left: 3px solid #A8E0C8; } .ekarte.schiff { border-left: 3px solid var(--hell); }
+.ek-kopf { display: flex; align-items: center; gap: 10px; }
+.ek-kopf > svg.ic { width: 34px; height: 34px; flex-shrink: 0; }
+.ekarte.geschuetz .ek-kopf > svg.ic { color: #A8E0C8; } .ekarte.schiff .ek-kopf > svg.ic { color: var(--hell); }
+.ek-name { flex: 1; min-width: 0; } .ek-name b { display: block; font-size: 15px; } .ek-name small { color: var(--leise); }
+.ek-hat { text-align: right; } .ek-hat b { display: block; font-family: var(--titel); font-size: 18px; } .ek-hat small { color: var(--leise); font-size: 11px; white-space: nowrap; }
+.ek-werte { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.ek-werte svg.ic { width: 14px; height: 14px; vertical-align: -2px; color: var(--leise); }
+.ek-ziele { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 12px; min-height: 22px; }
+.ek-ziele small { color: var(--leise); margin-right: 2px; }
+.ek-ziel { display: inline-flex; align-items: center; gap: 3px; background: #0B1020; border: 1px solid var(--rand); border-radius: 10px; padding: 1px 7px 1px 4px; }
+.ek-ziel svg.ic { width: 14px; height: 14px; color: var(--angriff); }
+.ek-bau { display: flex; gap: 6px; align-items: center; margin-top: auto; }
+.ek-bau input { flex: 1; min-width: 60px; width: auto; }
+.ek-preis:empty { display: none; }
+.ek-auftraege { display: flex; flex-direction: column; gap: 6px; }
+.ek-auftrag { display: grid; grid-template-columns: 22px minmax(140px, 220px) 1fr auto; gap: 10px; align-items: center; }
+.ek-auftrag svg.ic { width: 20px; height: 20px; color: var(--eigen); }
+.ek-balken { height: 8px; border-radius: 4px; background: #0B1020; border: 1px solid var(--rand); overflow: hidden; }
+.ek-balken i { display: block; height: 100%; background: var(--eigen); }
+.uhr { white-space: nowrap; } .kopfzeile .wert-leise { white-space: nowrap; }
+nav#reiter { align-self: stretch; }

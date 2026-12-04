@@ -172,7 +172,7 @@
         <span class="wert-leise" title="Punkte: Roboter, Einheiten und 10 % der Rohstoffe">Punkte <b>${zahl(S.punkte(s, ich))}</b></span>
         <svg class="tickring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" fill="none" stroke="#22304F" stroke-width="4"/>
           <circle id="tickRing" cx="18" cy="18" r="15" fill="none" stroke="${tempo ? '#4CC9F0' : '#2C3B60'}" stroke-width="4" stroke-dasharray="94.25" stroke-dashoffset="${tempo ? 94.25 : 0}" transform="rotate(-90 18 18)" stroke-linecap="round"/></svg>
-        <span class="uhr" title="1 Tick = 15 Minuten Spielzeit"><small>${tempo ? 'Nächster Tick' : 'Tick ' + s.tick + ' · ' + spielzeit(s.tick)}</small><b id="tickUhr">${tempo ? '' : 'Pause'}</b></span>
+        <span class="uhr" title="Tick ${s.tick} · ${spielzeit(s.tick)}. 1 Tick = 15 Minuten Spielzeit"><small>${tempo ? 'Nächster Tick' : spielzeit(s.tick)}</small><b id="tickUhr">${tempo ? '' : 'Pause'}</b></span>
       </div>
       <div class="kopfzeile klein testleiste">
         <span class="leise">Test:</span> ${tempoKnoepfe}
@@ -1754,32 +1754,42 @@
   function bauen() {
     const p = s.spieler[ich];
     const frei = (t) => !E[t].nurGalaxie && S.erfuellt(p, S.einheitForschung(t));
-    const zeilen = (liste) => liste.filter(frei).map((t) => {
+    // [N] (Nuter, 04.12.2026) übersichtlich: eine Karte je Einheit statt breiter Tabelle
+    const karten = (liste) => liste.filter(frei).map((t) => {
       const e = E[t];
       const maxN = Math.floor(Math.min(p.metall / e.kosten.metall, p.kristall / e.kosten.kristall));
-      return `<tr><td data-einheit="${t}">${uic(t, 'gross')} <b>${e.name}</b> <span class="leise">${e.art}</span><br><span class="leise klein">${esc(zielText(t))}</span></td>
-        <td class="z">${zahl(e.kosten.metall)} / ${zahl(e.kosten.kristall)}</td>
-        <td class="z">${tickText(e.bauzeit)}</td><td class="z">${zahl(p.einheiten[t])}</td>
-        <td><div class="zeile"><input type="number" id="bau_${t}" min="0" value="0" data-kosten="${t}">
-          <button data-a="baumax" data-w="${t}" title="So viele, wie du bezahlen kannst">max (${zahl(maxN)})</button>
-          <button data-a="bau" data-w="${t}">Bauen</button></div><span class="leise klein" id="bk_${t}"></span></td></tr>`;
+      const ziele = e.ziele.length ? e.ziele.map(([ty, , a]) => `<span class="ek-ziel" title="${esc(E[ty].name)}: ${a} % des Feuers">${uic(ty)}${E[ty].name}</span>`).join('')
+        : `<span class="leise">${e.kaper ? 'Kapert Bergbauroboter' : e.schutz ? 'Hält Kaperschiffe ab' : '–'}</span>`;
+      const imBau = p.bau.filter((x) => x.typ === t).reduce((a, x) => a + x.anzahl, 0);
+      return `<div class="ekarte ${e.geschuetz ? 'geschuetz' : 'schiff'}" data-einheit="${t}">
+        <div class="ek-kopf">${uic(t, 'gross')}<div class="ek-name"><b>${e.name}</b><small>${e.art}</small></div>
+          <div class="ek-hat" title="Vorhanden${imBau ? ', dazu ' + imBau + ' im Bau' : ''}"><b>${zahl(p.einheiten[t])}</b><small>${imBau ? '+' + zahl(imBau) + ' im Bau' : 'vorhanden'}</small></div></div>
+        <div class="ek-werte"><span title="Metall je Stück">${ic('metall')} ${zahl(e.kosten.metall)}</span><span title="Kristall je Stück">${ic('kristall')} ${zahl(e.kosten.kristall)}</span><span title="Bauzeit, egal wie viele">${ic('uhr')} ${dauer(e.bauzeit)}</span></div>
+        <div class="ek-ziele" title="${esc(zielText(t))}"><small>${e.ziele.length ? 'Schießt auf' : 'Aufgabe'}</small>${ziele}</div>
+        <div class="ek-bau"><input type="number" id="bau_${t}" min="0" value="0" data-kosten="${t}" aria-label="Anzahl ${e.name}">
+          <button class="mini" data-a="baumax" data-w="${t}" title="So viele, wie du bezahlen kannst">max ${zahl(maxN)}</button>
+          <button data-a="bau" data-w="${t}" class="an">Bauen</button></div>
+        <div class="ek-preis leise klein" id="bk_${t}"></div></div>`;
     }).join('');
     const gesperrt = C.REIHENFOLGE.filter((t) => !frei(t)).map((t) => {
       const e = E[t];
-      if (e.nurGalaxie) return `<tr><td><b>${e.name}</b></td><td class="leise">Baut nur Galaxie oder Allianz (im Prototyp: Testwerkzeuge).</td></tr>`;
+      if (e.nurGalaxie) return `<tr><td>${uic(t)} <b>${e.name}</b></td><td class="leise">Baut nur Galaxie oder Allianz (im Prototyp: Testwerkzeuge).</td></tr>`;
       const fo = S.einheitForschung(t);
-      return `<tr><td><b>${e.name}</b> <span class="leise">${e.art}</span></td><td>Braucht: ${T[fo].braucht.map((x) => `<span class="${S.erfuellt(p, x) ? 'gut' : 'schlecht'}">${S.erfuellt(p, x) ? '✓' : '✗'} ${T[x].name}</span>`).join(', ')}</td></tr>`;
+      return `<tr><td>${uic(t)} <b>${e.name}</b> <span class="leise">${e.art}</span></td><td>Braucht: ${T[fo].braucht.map((x) => `<span class="${S.erfuellt(p, x) ? 'gut' : 'schlecht'}">${S.erfuellt(p, x) ? '✓' : '✗'} ${T[x].name}</span>`).join(', ')}</td></tr>`;
     }).join('');
-    const kopfzeile = '<tr><th>Einheit</th><th class="z">Metall / Kristall</th><th class="z">Bauzeit</th><th class="z">Vorhanden</th><th>Anzahl</th></tr>';
-    const g = zeilen(C.GESCHUETZE), sch = zeilen(C.SCHIFFE);
-    const auftraege = p.bau.map((b) => `<tr><td>${b.anzahl} ${E[b.typ].name}</td><td>fertig in ${tickText(b.fertig - s.tick)}</td></tr>`).join('');
-    return `${baustelle('einheiten')}${auftraege ? `<div class="panel"><h2>Im Bau</h2><table>${auftraege}</table></div>` : ''}
-      <div class="panel"><h2>Geschütze <span class="leise">(bleiben auf dem Planeten und verteidigen)</span></h2>
-        ${g ? `<div class="overflow"><table>${kopfzeile}${g}</table></div>` : '<p class="leise">Noch keine Geschütze freigeschaltet. Siehe unten, was fehlt.</p>'}</div>
-      <div class="panel"><h2>Schiffe <span class="leise">(verteidigen im Orbit, fliegen mit der Flotte)</span></h2>
-        ${sch ? `<div class="overflow"><table>${kopfzeile}${sch}</table></div>` : '<p class="leise">Noch keine Schiffe freigeschaltet. Siehe unten, was fehlt.</p>'}</div>
+    const g = karten(C.GESCHUETZE), sch = karten(C.SCHIFFE);
+    const auftraege = p.bau.map((x) => {
+      const anteil = Math.max(0, Math.min(1, 1 - (x.fertig - s.tick) / Math.max(1, E[x.typ].bauzeit)));
+      return `<div class="ek-auftrag">${uic(x.typ)}<b>${zahl(x.anzahl)} × ${E[x.typ].name}</b><div class="ek-balken"><i style="width:${Math.round(anteil * 100)}%"></i></div><span class="leise klein">fertig in ${tickText(x.fertig - s.tick)}</span></div>`;
+    }).join('');
+    return `${baustelle('einheiten')}
+      ${auftraege ? `<div class="panel"><h2>${ic('bau')} Im Bau <span class="leise">(${p.bau.length} Aufträge, laufen gleichzeitig)</span></h2><div class="ek-auftraege">${auftraege}</div></div>` : ''}
+      <div class="panel"><h2>${ic('u-hektor')} Geschütze <span class="leise">bleiben auf dem Planeten und verteidigen</span></h2>
+        ${g ? `<div class="ek-raster">${g}</div>` : '<p class="leise">Noch keine Geschütze freigeschaltet. Siehe unten, was fehlt.</p>'}</div>
+      <div class="panel"><h2>${ic('flotte')} Schiffe <span class="leise">verteidigen im Orbit, fliegen mit der Flotte</span></h2>
+        ${sch ? `<div class="ek-raster">${sch}</div>` : '<p class="leise">Noch keine Schiffe freigeschaltet. Siehe unten, was fehlt.</p>'}</div>
       ${gesperrt ? `<div class="panel"><details><summary>Noch gesperrte Einheiten – was fehlt?</summary><table>${gesperrt}</table></details></div>` : ''}
-      <p class="leise">Kosten und Bauzeiten sind Platzhalter. Die Bauzeit hängt nicht von der Anzahl ab (GN). Fahre mit der Maus über eine Einheit, um ihre Ziele zu sehen.</p>`;
+      <p class="leise klein">Kosten und Bauzeiten sind Platzhalter. Die Bauzeit hängt nicht von der Anzahl ab (GN). Maus über „Schießt auf“ zeigt die genaue Feuerverteilung.</p>`;
   }
 
   // Flugbahn einer Flotte: Start → Ziel mit Tick-Marken, Vorfeuer-Zonen, Position jetzt
