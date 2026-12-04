@@ -331,3 +331,18 @@ button.scan { background: #A8E0C8; color: #0B2018; font-weight: 600; border-colo
 @media (prefers-reduced-motion: reduce) { .radar .sweep, .radar .blip { animation: none !important; } }
 body.ohne-anim .radar .sweep, body.ohne-anim .radar .blip { animation: none !important; }
 .bereich-inhalt { display: flex; flex-direction: column; gap: 14px; } .bereich-inhalt > .panel { margin: 0; }
+nav .mpunkt > span svg.ic { opacity: .7; margin-right: 4px; } nav .mpunkt.aktiv > span svg.ic { opacity: 1; color: var(--hell); }
+.flugbahn { padding: 10px 12px; border-radius: 10px; background: #0E1528; border: 1px solid var(--rand); display: flex; flex-direction: column; gap: 4px; }
+.flugbahn.angr { border-left: 3px solid var(--angriff); } .flugbahn.vert { border-left: 3px solid var(--vert); }
+.flugbahn > svg { width: 100%; height: auto; }
+.fb-kopf { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.flugbahn.angr .fb-kopf svg.ic { color: var(--angriff); } .flugbahn.vert .fb-kopf svg.ic { color: var(--vert); }
+.fb-wann { margin-left: auto; font-family: var(--titel); color: var(--text); }
+.karte2d .legende { position: static; margin: 0 12px 12px; }
+.karte2d .zeile2d { cursor: pointer; }
+.karte2d .zeile2d:hover > rect:first-child { fill: #18243F; }
+.karte2d .welle2d { cursor: pointer; }
+svg.ic.pixel { width: 1.6em; height: 1.6em; vertical-align: -0.45em; color: #A8E0C8; image-rendering: pixelated; }
+.karte h3 svg.ic.pixel { width: 28px; height: 28px; vertical-align: middle; margin-right: 4px; }
+.baulauf > svg.ic.pixel { width: 28px; height: 28px; }
+.ekachel svg.ic { width: 32px; height: 32px; }

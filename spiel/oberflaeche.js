@@ -161,6 +161,8 @@
     ['K', 'Kampf', '#FF9F43', [['kampf', 'Kampf ansehen'], ['berichte', 'Kampfberichte'], ['rechner', 'Kampfrechner']]],
     ['W', 'Werkzeuge', '#9AA8C4', [['hilfe', 'Hilfe'], ['galaxien', 'Alle Galaxien (Liste)'], ['test', 'Testwerkzeuge'], ['werte', 'Werte'], ['neu', 'Neues Spiel']]],
   ];
+  const MSYM = { meinegalaxie: 'galaxie', verwaltung: 'wahl', forum: 'forum', planet: 'planet', konstruktion: 'bau', forschung: 'forschung', bauen: 'u-hektor', flotte: 'flotte',
+    aufklaerung: 'scan', briefe: 'brief', kampf: 'kampf', berichte: 'kampf', rechner: 'punkte', hilfe: 'werkzeug', galaxien: 'galaxie', test: 'werkzeug', werte: 'punkte', neu: 'werkzeug' };
   const MENUE = 'browsergame-prototyp-menue2';
   let menueZustand = (() => { try { return JSON.parse(localStorage.getItem(MENUE)) || null; } catch (e) { return null; } })() || { offen: true, auf: { G: true, P: true, S: true, N: true, K: true } };
   const menueMerken = () => { try { localStorage.setItem(MENUE, JSON.stringify(menueZustand)); } catch (e) { /* egal */ } };
@@ -172,8 +174,8 @@
     const offen = menueZustand.offen;
     document.getElementById('reiter').className = offen ? '' : 'zu';
     const punkt = ([k, v]) => k === 'chat'
-      ? `<button data-a="chatauf" class="mpunkt ${chatOffen ? 'aktiv' : ''}">${v}${chatOffen ? ' <span class="neu">offen</span>' : ''}</button>`
-      : `<button data-a="reiter" data-w="${k}" class="mpunkt ${k === reiter ? 'aktiv' : ''}">${v}${extra[k] ? ' <span class="neu">' + extra[k] + '</span>' : ''}</button>`;
+      ? `<button data-a="chatauf" class="mpunkt ${chatOffen ? 'aktiv' : ''}"><span>${ic('chat')} ${v}</span>${chatOffen ? ' <span class="neu">offen</span>' : ''}</button>`
+      : `<button data-a="reiter" data-w="${k}" class="mpunkt ${k === reiter ? 'aktiv' : ''}"><span>${ic(MSYM[k] || 'galaxie')} ${v}</span>${extra[k] ? ' <span class="neu">' + extra[k] + '</span>' : ''}</button>`;
     return `<button data-a="menueklapp" class="menuknopf" title="Menü ein- oder ausklappen"><span style="width:20px;text-align:center;font-size:16px">${offen ? '«' : '»'}</span><span class="mtext">Menü einklappen</span></button>
       ${REITER.map(([b, name, farbe, liste, spaeter]) => {
         const hier = liste.some(([k]) => k === reiter);
@@ -230,7 +232,7 @@
       if (!a) return `<button class="baulauf leer" data-a="reiter" data-w="${ziel}">${ic(symbol)} <span><b>${wort}</b><small>läuft nichts, jetzt starten</small></span></button>`;
       const dauerT = T[a.key].dauer || 1, rest = a.fertig - s.tick, anteil = Math.max(0, Math.min(1, 1 - rest / dauerT));
       const schlange = schlangeVon(p, slot).length;
-      return `<button class="baulauf" data-a="reiter" data-w="${ziel}">${ic(symbol)} <span><b>${T[a.key].name}</b><small>${wort} · noch ${tickText(rest)}${schlange ? ' · ' + schlange + ' vorgemerkt' : ''}</small>
+      return `<button class="baulauf" data-a="reiter" data-w="${ziel}">${tic(a.key)} <span><b>${T[a.key].name}</b><small>${wort} · noch ${tickText(rest)}${schlange ? ' · ' + schlange + ' vorgemerkt' : ''}</small>
         <i class="fortschritt"><i style="width:${Math.round(anteil * 100)}%"></i></i></span></button>`;
     };
     const kacheln = (liste, leer) => {
@@ -376,7 +378,7 @@
     const schlangeZeilen = q.map((k, i) => {
       const b = T[k];
       ende += b.dauer;
-      return `<tr><td class="z leise">${i + 1}.</td><td><b>${b.name}</b></td><td class="z">${zahl(b.kosten.metall)} / ${zahl(b.kosten.kristall)}</td>
+      return `<tr><td class="z leise">${i + 1}.</td><td>${tic(k)} <b>${b.name}</b></td><td class="z">${zahl(b.kosten.metall)} / ${zahl(b.kosten.kristall)}</td>
         <td class="leise">${tickText(b.dauer)} · frühestens fertig Tick ${ende}</td><td><button data-a="ausschlange" data-w="${k}">Entfernen</button></td></tr>`;
     }).join('');
     const wartet = !laufend && q.length ? `<p class="warn">${wartetText(p, q[0])}</p>` : '';
@@ -393,7 +395,7 @@
       const b = T[k];
       const jetzt = !laufend && !q.length && S.techStatus(p, k) === 'moeglich' && !fehltText(p, b.kosten.metall, b.kosten.kristall);
       const offen = b.braucht.filter((x) => !S.erfuellt(p, x)).map((x) => T[x].name);
-      return `<div class="karte"><h3>${b.name}${b.oder ? ' <span class="warn" title="Du kannst nur eines aus dieser Gruppe wählen">oder</span>' : ''}</h3>
+      return `<div class="karte"><h3>${tic(k)} ${b.name}${b.oder ? ' <span class="warn" title="Du kannst nur eines aus dieser Gruppe wählen">oder</span>' : ''}</h3>
         <p class="leise klein">${esc(b.wirkung || 'noch ohne Wirkung im Prototyp')}</p>
         <p class="werte"><b>${zahl(b.kosten.metall)}</b> Metall · <b>${zahl(b.kosten.kristall)}</b> Kristall<br><span class="leise">Dauer ${tickText(b.dauer)}</span></p>
         ${jetzt ? `<button data-a="tech" data-w="${k}" class="an">${art === 'forschung' ? 'Jetzt erforschen' : 'Jetzt bauen'}</button>`
@@ -405,7 +407,7 @@
     const gesperrtKeys = keys.filter((k) => ['gesperrt', 'ausgeschlossen', 'aus'].includes(S.techStatus(p, k)) && !planbar(k));
     const gesperrt = gesperrtKeys.map((k) => {
       const b = T[k], st = S.techStatus(p, k);
-      return `<tr><td><b>${b.name}</b><br><span class="leise">${esc(b.wirkung || '')}</span></td><td class="leise">${STATUS[st][0]}</td><td>${braucht(b)}</td><td class="z">${zahl(b.kosten.metall)} / ${zahl(b.kosten.kristall)}</td></tr>`;
+      return `<tr><td>${tic(k)} <b>${b.name}</b><br><span class="leise">${esc(b.wirkung || '')}</span></td><td class="leise">${STATUS[st][0]}</td><td>${braucht(b)}</td><td class="z">${zahl(b.kosten.metall)} / ${zahl(b.kosten.kristall)}</td></tr>`;
     }).join('');
     const fertig = keys.filter((k) => S.techStatus(p, k) === 'fertig').map((k) => T[k].name);
     return `${oben}
@@ -769,97 +771,76 @@
   // Ringdicke wächst mit der Roboterzahl (Wurzel, damit große Unterschiede lesbar bleiben)
   const ringDicke = (rob) => Math.max(1.5, Math.min(11, Math.sqrt(rob) / 3));
 
+  // [N] Galaxieübersicht: Planeten untereinander. Angreifer fliegen von links heran,
+  // [Lesart] Verteidiger von rechts. Je näher am Planeten, desto näher die Ankunft.
   function galaxieKarte(gid) {
-    const { liste, pos } = planetPositionen(gid);
-    const imOrbit = new Set(s.flotten.filter((f) => f.auftrag === 'angriff' && f.status === 'im_ziel').map((f) => f.ziel));
-    // Flugbahnen, gebündelt: gleiche Ziel + Auftrag + Ankunft = eine Welle mit einem Etikett.
-    // Von außen kommende Wellen: eine dicke Linie. Hilfe aus der eigenen Galaxie: dünne Linien,
-    // ein gemeinsames Etikett am Ziel. Eigene Flüge in andere Galaxien: nach außen.
-    const linien = [], etiketten = [];
+    const liste = S.mitglieder(s, gid).sort((a, b) => a.platz - b.platz);
+    const ZH = 60, OBEN = 34, H = OBEN + liste.length * ZH + 10;
+    const AL = 14, AR = 300, PX = 340, VL = 540, VR = 746; // Angriffsbahn, Planet, Verteidigungsbahn
+    const zeileY = {};
+    liste.forEach((q, i) => { zeileY[q.id] = OBEN + i * ZH + ZH / 2; });
+    // Wellen: gleiches Ziel + Auftrag + Ankunft
     const wellen = {};
     for (const f of s.flotten) {
-      if (f.status === 'rueckflug') continue;
-      const z = s.spieler[f.ziel], b = s.spieler[f.besitzer];
-      if (!z || !b) continue;
-      const zielHier = z.galaxie === gid, vonHier = b.galaxie === gid;
-      if (!zielHier && !vonHier) continue;
-      const art = zielHier ? (vonHier ? 'innen' : 'aussen') : 'raus';
-      const k = art === 'raus' ? 'raus|' + f.id : f.ziel + '|' + f.auftrag + '|' + (f.status === 'im_ziel' ? 'orbit' : f.ankunft) + '|' + art;
-      (wellen[k] = wellen[k] || { art, ziel: f.ziel, auftrag: f.auftrag, orbit: f.status === 'im_ziel', ankunft: f.ankunft, flotten: [] }).flotten.push(f);
+      if (f.status === 'rueckflug' || zeileY[f.ziel] === undefined) continue;
+      const k = f.ziel + '|' + f.auftrag + '|' + (f.status === 'im_ziel' ? 'orbit' : f.ankunft);
+      (wellen[k] = wellen[k] || { ziel: f.ziel, auftrag: f.auftrag, orbit: f.status === 'im_ziel', ankunft: f.ankunft, flug: f.flugzeit, flotten: [] }).flotten.push(f);
     }
-    const proZiel = {};
-    const hervor = (w) => w.ziel === galWahl || w.flotten.some((f) => f.besitzer === galWahl || f.besitzer === ich);
-    for (const [key, w] of Object.entries(wellen)) {
-      const farbe = w.auftrag === 'angriff' ? '#FF9F43' : '#4CC9F0';
-      const tag = w.orbit ? 'Orbit' : (w.ankunft - s.tick) + ' T';
+    const proZeile = {};
+    const zeichen = Object.values(wellen).sort((a, b) => (b.orbit - a.orbit) || (a.ankunft - b.ankunft)).map((w) => {
+      const angr = w.auftrag === 'angriff', farbe = angr ? '#FF9F43' : '#4CC9F0';
+      const k = w.ziel + w.auftrag;
+      const n = proZeile[k] = (proZeile[k] || 0) + 1;
+      if (n > 3) return '';
+      const y = zeileY[w.ziel] + (n === 1 ? 0 : n === 2 ? -15 : 15);
+      const rest = w.orbit ? 0 : Math.max(0, Math.min(1, (w.ankunft - s.tick) / (w.flug || 1)));
+      const x = angr ? AR - 22 - rest * (AR - AL - 112) : VL + 22 + rest * (VR - VL - 112);
+      // Leitschiff der Welle: der wertvollste Schiffstyp, als Pixel-Raumschiff
+      const typen = {};
+      for (const f of w.flotten) for (const [ty, n] of Object.entries(f.einheiten)) if (n > 0) typen[ty] = (typen[ty] || 0) + n * S.kosten(ty);
+      const leit = Object.entries(typen).sort((a, b) => b[1] - a[1])[0];
       const spieler = [...new Set(w.flotten.map((f) => f.besitzer))];
-      const titel = esc((w.auftrag === 'angriff' ? 'Angriff' : 'Verteidigung') + ' · ' + tag + ' · ' + spieler.map((id) => s.spieler[id].name).join(', '));
-      const symbol = w.auftrag === 'angriff' ? '#i-angriff' : '#i-vert';
-      const hell = hervor(w);
-      const pfeil = (pfad, dauerS) => `<polygon points="-7,-6 7,0 -7,6" fill="${farbe}"><animateMotion dur="${dauerS}s" repeatCount="indefinite" rotate="auto"><mpath href="#${pfad}"/></animateMotion></polygon>`;
-      const dauerS = Math.max(2, Math.min(8, (w.ankunft - s.tick) / 4 + 2));
-      if (w.art === 'raus') {
-        const f = w.flotten[0], pb = pos[f.besitzer], z = s.spieler[f.ziel];
-        const dx = pb.x - KX, dy = pb.y - KY, l = Math.hypot(dx, dy) || 1;
-        const x2 = Math.max(6, Math.min(754, pb.x + dx / l * 120)), y2 = Math.max(6, Math.min(734, pb.y + dy / l * 120));
-        const pfad = 'fl' + f.id;
-        linien.push(`<g><title>${titel} → ${esc(z.name)} (Galaxie ${z.galaxie})</title><path id="${pfad}" d="M${pb.x.toFixed(1)},${pb.y.toFixed(1)} L${x2.toFixed(1)},${y2.toFixed(1)}" stroke="${farbe}" stroke-width="2" fill="none" class="flug" opacity="${hell ? .9 : .45}"/>${pfeil(pfad, dauerS)}
-          <g transform="translate(${x2.toFixed(1)},${y2.toFixed(1)})"><rect x="-34" y="-10" width="68" height="20" rx="10" fill="#0B1020" stroke="${farbe}" opacity=".9"/><text text-anchor="middle" y="4" font-size="11" font-weight="600" fill="${farbe}">${tag} → G${z.galaxie}</text></g></g>`);
-        continue;
-      }
-      const pz = pos[w.ziel];
-      const dx = pz.x - KX, dy = pz.y - KY, l = Math.hypot(dx, dy) || 1;
-      const n = proZiel[w.ziel] = (proZiel[w.ziel] || 0) + 1;
-      if (w.art === 'aussen') {
-        // eine Linie von außen je Welle, leicht versetzt, wenn mehrere Wellen kommen
-        // Richtung nach außen; stößt sie an den Rand, wird sie gedreht, damit Linie und Etikett sichtbar bleiben
-        let x1 = 0, y1 = 0;
-        const basis = Math.atan2(dy, dx) + (n - 1) * 0.35 * ((n % 2) ? 1 : -1);
-        for (const dreh of [0, 0.6, -0.6, 1.1, -1.1, 1.6, -1.6]) {
-          const a = basis + dreh;
-          x1 = Math.max(44, Math.min(716, pz.x + Math.cos(a) * 150)); y1 = Math.max(20, Math.min(720, pz.y + Math.sin(a) * 150));
-          if (Math.hypot(x1 - pz.x, y1 - pz.y) >= 110) break;
-        }
-        const ex = pz.x + (x1 - pz.x) / Math.hypot(x1 - pz.x, y1 - pz.y) * 32, ey = pz.y + (y1 - pz.y) / Math.hypot(x1 - pz.x, y1 - pz.y) * 32;
-        const pfad = 'fw' + key.replace(/[^a-z0-9]/gi, '');
-        const breite = Math.min(6, 2 + spieler.length);
-        linien.push(`<g><title>${titel}</title><path id="${pfad}" d="M${x1.toFixed(1)},${y1.toFixed(1)} L${ex.toFixed(1)},${ey.toFixed(1)}" stroke="${farbe}" stroke-width="${breite}" fill="none" class="flug" opacity=".9"/>${pfeil(pfad, dauerS)}
-          <g transform="translate(${x1.toFixed(1)},${y1.toFixed(1)})"><rect x="-36" y="-11" width="72" height="22" rx="11" fill="#0B1020" stroke="${farbe}" stroke-width="1.5"/>
-          <use href="${symbol}" x="-30" y="-7" width="14" height="14" style="color:${farbe}"/><text x="6" text-anchor="middle" y="4" font-size="11" font-weight="700" fill="${farbe}">${spieler.length > 1 ? spieler.length + '× · ' : ''}${tag}</text></g></g>`);
-      } else {
-        // Hilfe aus der Galaxie: dünne Linien, ein Etikett am Ziel
-        for (const f of w.flotten) {
-          const pb = pos[f.besitzer];
-          linien.push(`<path d="M${pb.x.toFixed(1)},${pb.y.toFixed(1)} L${pz.x.toFixed(1)},${pz.y.toFixed(1)}" stroke="${farbe}" stroke-width="${hell ? 1.6 : 1}" fill="none" class="flug" opacity="${hell ? .75 : .22}"><title>${titel}</title></path>`);
-        }
-        const ex = pz.x - dx / l * (58 + (n - 1) * 24), ey = pz.y - dy / l * (58 + (n - 1) * 24);
-        etiketten.push(`<g transform="translate(${ex.toFixed(1)},${ey.toFixed(1)})"><title>${titel}</title><rect x="-36" y="-11" width="72" height="22" rx="11" fill="#0B1020" stroke="${farbe}" stroke-width="1.5"/>
-          <use href="${symbol}" x="-30" y="-7" width="14" height="14" style="color:${farbe}"/><text x="6" text-anchor="middle" y="4" font-size="11" font-weight="700" fill="${farbe}">${spieler.length > 1 ? spieler.length + '× · ' : ''}${tag}</text></g>`);
-      }
-    }
-    linien.push(...etiketten);
-    const planeten = liste.map((q) => {
-      const p0 = pos[q.id], ichSelbst = q.id === ich, gewaehlt = q.id === galWahl;
-      const r = ichSelbst ? 24 : 19, rob = q.roboter.metall + q.roboter.kristall;
-      const [hell, dunkel] = FARBEN[(Number(String(q.id).replace(/\D/g, '')) || p0.i) % FARBEN.length];
+      const tag = (spieler.length > 1 ? spieler.length + '× · ' : '') + (w.orbit ? 'Orbit' : (w.ankunft - s.tick) + ' T');
+      const titel = esc((angr ? 'Angriff' : 'Verteidigung') + ' · ' + (w.orbit ? 'im Orbit' : 'Ankunft in ' + (w.ankunft - s.tick) + ' T') + ' · ' + spieler.map((id) => s.spieler[id].name).join(', '));
+      const ende = angr ? AR - 4 : VL + 4;
+      const breite = Math.min(5, 1.5 + spieler.length);
+      const pfeil = leit ? `<g transform="translate(${x.toFixed(1)},${y})${angr ? '' : ' scale(-1,1)'}"><use href="#u-${leit[0]}" x="-14" y="-14" width="28" height="28" style="color:${farbe}"/></g>`
+        : `<polygon points="${x + 10},${y} ${x - 6},${y - 7} ${x - 6},${y + 7}" fill="${farbe}"/>`;
+      const lx = angr ? x - 48 : x + 48;
+      return `<g class="welle2d" data-a="galwahl" data-w="${w.ziel}"><title>${titel}</title>
+        <line x1="${x.toFixed(1)}" y1="${y}" x2="${ende}" y2="${y}" stroke="${farbe}" stroke-width="${breite}" class="flug" opacity="${w.orbit ? 1 : 0.85}"/>
+        ${pfeil}
+        <rect x="${(lx - 34).toFixed(1)}" y="${y - 10}" width="68" height="20" rx="10" fill="#0B1020" stroke="${farbe}" stroke-width="1.3"/>
+        <use href="${angr ? '#i-angriff' : '#i-vert'}" x="${(lx - 29).toFixed(1)}" y="${y - 6}" width="12" height="12" style="color:${farbe}"/>
+        <text x="${(lx + 6).toFixed(1)}" y="${y + 4}" text-anchor="middle" font-size="11" font-weight="700" fill="${farbe}">${tag}</text></g>`;
+    }).join('');
+    const imOrbit = new Set(s.flotten.filter((f) => f.auftrag === 'angriff' && f.status === 'im_ziel').map((f) => f.ziel));
+    const zeilen = liste.map((q, i) => {
+      const y = zeileY[q.id], ichSelbst = q.id === ich, gewaehlt = q.id === galWahl;
+      const rob = q.roboter.metall + q.roboter.kristall, r = ichSelbst ? 15 : 13;
+      const [hell, dunkel] = FARBEN[(Number(String(q.id).replace(/\D/g, '')) || i) % FARBEN.length];
       const kampf = imOrbit.has(q.id);
-      return `<g class="planet" data-a="galwahl" data-w="${q.id}" role="button" tabindex="0" aria-label="${esc(q.name)} auswählen">
+      const raus = s.flotten.filter((f) => f.besitzer === q.id && f.status !== 'rueckflug' && s.spieler[f.ziel] && s.spieler[f.ziel].galaxie !== gid);
+      const rausText = raus.length ? raus.map((f) => `${f.auftrag === 'angriff' ? '⟶' : '⇢'} G${s.spieler[f.ziel].galaxie} ${f.status === 'im_ziel' ? 'Orbit' : (f.ankunft - s.tick) + ' T'}`).join('  ') : '';
+      return `<g class="planet zeile2d" data-a="galwahl" data-w="${q.id}" role="button" tabindex="0" aria-label="${esc(q.name)} auswählen">
+        <rect x="4" y="${y - ZH / 2 + 3}" width="752" height="${ZH - 6}" rx="10" fill="${gewaehlt ? '#1C2A4A' : ichSelbst ? '#13223A' : i % 2 ? '#0F1730' : 'transparent'}" stroke="${gewaehlt ? '#FFFFFF' : ichSelbst ? '#2A5A70' : 'none'}" stroke-opacity="${gewaehlt ? 0.5 : 1}"/>
+        <line x1="${AL}" y1="${y}" x2="${AR}" y2="${y}" stroke="#2A2018" stroke-dasharray="2 6"/>
+        <line x1="${VL}" y1="${y}" x2="${VR}" y2="${y}" stroke="#18283A" stroke-dasharray="2 6"/>
         <defs><radialGradient id="pg${q.id}" cx="35%" cy="30%"><stop offset="0" stop-color="${hell}"/><stop offset="1" stop-color="${dunkel}"/></radialGradient></defs>
-        ${kampf ? `<circle cx="${p0.x}" cy="${p0.y}" r="${r + 18}" fill="none" stroke="#FF9F43" stroke-width="2" opacity=".7"><animate attributeName="r" values="${r + 6};${r + 26};${r + 6}" dur="1.6s" repeatCount="indefinite"/><animate attributeName="opacity" values=".8;0;.8" dur="1.6s" repeatCount="indefinite"/></circle>` : ''}
-        <circle class="robring" cx="${p0.x}" cy="${p0.y}" r="${r + 11}" fill="none" stroke="#C9B8F5" stroke-width="${ringDicke(rob).toFixed(1)}" stroke-dasharray="1 ${(ringDicke(rob) + 3).toFixed(1)}" stroke-linecap="round" opacity=".85" style="animation-duration:${14 + p0.i}s"/>
-        <circle class="koerper" cx="${p0.x}" cy="${p0.y}" r="${r}" fill="url(#pg${q.id})" stroke="${gewaehlt ? '#FFFFFF' : ichSelbst ? '#9FDDF5' : '#2C3B60'}" stroke-width="${gewaehlt ? 3 : ichSelbst ? 2 : 1}"/>
-        <text x="${p0.x}" y="${p0.y + r + 22}" text-anchor="middle" class="titelschrift" font-size="15" font-weight="700" fill="#D9CCFA">${zahl(rob)} <tspan font-size="11" fill="#9AA8C4" font-weight="400">Rob.</tspan></text>
-        <text x="${p0.x}" y="${p0.y + r + 37}" text-anchor="middle" font-size="12" fill="${gewaehlt ? '#FFFFFF' : '#C9D3E8'}" font-weight="${gewaehlt || ichSelbst ? 600 : 400}">${esc(q.name)}${q.npc && !/^NPC/.test(q.name) ? ' · NPC' : ''}</text>
+        ${kampf ? `<circle cx="${PX}" cy="${y}" r="${r + 10}" fill="none" stroke="#FF9F43" stroke-width="2"><animate attributeName="r" values="${r + 4};${r + 16};${r + 4}" dur="1.6s" repeatCount="indefinite"/><animate attributeName="opacity" values=".9;0;.9" dur="1.6s" repeatCount="indefinite"/></circle>` : ''}
+        <circle class="robring" cx="${PX}" cy="${y}" r="${r + 7}" fill="none" stroke="#C9B8F5" stroke-width="${Math.min(6, ringDicke(rob)).toFixed(1)}" stroke-dasharray="1 ${(Math.min(6, ringDicke(rob)) + 3).toFixed(1)}" stroke-linecap="round" opacity=".85" style="animation-duration:${14 + i}s"/>
+        <circle class="koerper" cx="${PX}" cy="${y}" r="${r}" fill="url(#pg${q.id})" stroke="${gewaehlt ? '#FFFFFF' : ichSelbst ? '#9FDDF5' : '#2C3B60'}" stroke-width="${gewaehlt || ichSelbst ? 2 : 1}"/>
+        <text x="${PX + 32}" y="${y - 3}" font-size="14" fill="${gewaehlt ? '#FFFFFF' : '#E6ECF8'}" font-weight="${gewaehlt || ichSelbst ? 700 : 500}">${q.platz}. ${esc(q.name)}${ichSelbst ? ' (du)' : ''}${S.galaxieVon(s, q).kommandant === q.id ? ' ♛' : ''}</text>
+        <text x="${PX + 32}" y="${y + 14}" font-size="12" fill="#9AA8C4"><tspan fill="#D9CCFA" font-weight="700" font-family="Space Grotesk, sans-serif">${zahl(rob)}</tspan> Roboter${rausText ? `<tspan fill="#FFC58A" dx="8">${rausText}</tspan>` : ''}</text>
         <title>${esc(q.name)} (${gid}:${q.platz}) · ${zahl(rob)} Bergbauroboter · ${zahl(S.punkte(s, q.id))} Punkte</title></g>`;
     }).join('');
-    return `<svg viewBox="0 0 760 740" role="img" aria-label="Karte von Galaxie ${gid}">
-      <ellipse cx="${KX}" cy="${KY}" rx="${RX}" ry="${RY}" fill="none" stroke="#22304F" stroke-dasharray="4 6"/>
-      <ellipse cx="${KX}" cy="${KY}" rx="160" ry="135" fill="none" stroke="#1A2644"/>
-      <defs><radialGradient id="stern"><stop offset="0" stop-color="#FFE7B0"/><stop offset=".45" stop-color="#FFB65C"/><stop offset="1" stop-color="#FFB65C" stop-opacity="0"/></radialGradient></defs>
-      <circle cx="${KX}" cy="${KY}" r="42" fill="url(#stern)" style="animation:glow 5s ease-in-out infinite"/>
-      <text x="${KX}" y="${KY + 58}" text-anchor="middle" font-size="12" fill="#9AA8C4">Zentralstern · Galaxie ${gid} · ${liste.length} Mitglieder</text>
-      ${linien.join('')}${planeten}</svg>`;
+    return `<svg viewBox="0 0 760 ${H}" role="img" aria-label="Galaxie ${gid}, Planeten untereinander">
+      <text x="${AL}" y="20" font-size="11" fill="#FF9F43" font-weight="600">⟶ ANGREIFER KOMMEN VON LINKS</text>
+      <text x="${PX}" y="20" text-anchor="middle" font-size="11" fill="#9AA8C4" font-weight="600">PLANET</text>
+      <text x="${VR}" y="20" text-anchor="end" font-size="11" fill="#4CC9F0" font-weight="600">VERTEIDIGER KOMMEN VON RECHTS ⟵</text>
+      ${zeilen}${zeichen}</svg>`;
   }
+
 
   // "Was jetzt?": Ziel und 3–4 nächste Schritte, jeder mit Ziel-Knopf
   function wasJetzt(p) {
@@ -1060,7 +1041,7 @@
         <span class="leise klein">Kommandant: <b style="color:#E8E3B0">${g.kommandant && s.spieler[g.kommandant] ? esc(s.spieler[g.kommandant].name) : 'unbesetzt'}</b> · Troja ${g.troja} · Steuer ${g.steuer || 0} %${nAngr ? ` · <span style="color:#FF9F43">${nAngr} Angriff(e)</span>` : ''}</span>
       </div>
       <div class="karte2d">${galaxieKarte(g.id)}
-        <div class="legende"><span><b style="color:#FF9F43">― ▸</b> Angreifer</span><span><b style="color:#4CC9F0">― ▸</b> Verteidiger</span><span>Zahl = Ticks bis Ankunft</span><span><b style="color:#C9B8F5">···</b> Roboterring: je dicker, desto mehr Roboter</span></div></div>
+        <div class="legende"><span><b style="color:#FF9F43">▸</b> Angreifer</span><span><b style="color:#4CC9F0">◂</b> Verteidiger</span><span>Zahl = Ticks bis Ankunft, 3× = drei Spieler gemeinsam</span><span><b style="color:#C9B8F5">···</b> Roboterring</span><span><b style="color:#FFC58A">⟶ G3</b> eigener Flug in Galaxie 3</span></div></div>
       <aside class="seite2d">${alarm}${schnellPanel()}${karteWahl}${wellenBox(g.id)}${wasJetzt(p)}</aside>
     </div>
     <div class="panel"><details><summary>Mitgliederliste von ${esc(g.name)} (Tabelle)</summary>${galaxieTabelle(g.id)}</details></div>`;
@@ -1097,6 +1078,37 @@
       <p class="leise">Kosten und Bauzeiten sind Platzhalter. Die Bauzeit hängt nicht von der Anzahl ab (GN). Fahre mit der Maus über eine Einheit, um ihre Ziele zu sehen.</p>`;
   }
 
+  // Flugbahn einer Flotte: Start → Ziel mit Tick-Marken, Vorfeuer-Zonen, Position jetzt
+  function flugBahn(f) {
+    const angr = f.auftrag === 'angriff';
+    const farbe = angr ? '#FF9F43' : '#4CC9F0';
+    const L = 40, R = 720, W = R - L, flug = f.flugzeit;
+    const x = (tick) => L + Math.max(0, Math.min(1, (tick - f.start) / flug)) * W;
+    let pos, wort;
+    if (f.status === 'hinflug') { pos = x(s.tick); wort = 'Ankunft in ' + (f.ankunft - s.tick) + ' T'; }
+    else if (f.status === 'im_ziel') { pos = R; wort = 'im Ziel, noch ' + (f.opEnde - s.tick + 1) + ' T'; }
+    else { pos = L + Math.max(0, Math.min(1, (f.rueckkehr - s.tick) / flug)) * W; wort = 'Rückflug, zurück in ' + (f.rueckkehr - s.tick) + ' T'; }
+    let marken = '';
+    for (let i = 0; i <= flug; i++) { const xx = L + (i / flug) * W; marken += `<line x1="${xx.toFixed(1)}" y1="${i % 4 ? 44 : 40}" x2="${xx.toFixed(1)}" y2="${i % 4 ? 52 : 56}" stroke="#2C3B60"/>`; }
+    const zone = (von, bis, text, deck) => `<rect x="${(L + (von / flug) * W).toFixed(1)}" y="30" width="${(((bis - von) / flug) * W).toFixed(1)}" height="36" fill="#FF9F43" opacity="${deck}"/><text x="${(L + (((von + bis) / 2) / flug) * W).toFixed(1)}" y="82" text-anchor="middle" font-size="10" fill="#FFC58A">${text}</text>`;
+    const zonen = angr ? zone(flug - 3, flug - 1, '', 0.10) + zone(flug - 1, flug, '', 0.22)
+      + `<text x="${(L + ((flug - 1.5) / flug) * W).toFixed(1)}" y="82" text-anchor="middle" font-size="10" fill="#FFC58A">Vorfeuer: 3 T Geschütze, 1 T auch Flotte</text>` : '';
+    const zp = s.spieler[f.ziel];
+    const rueck = f.status === 'rueckflug';
+    return `<div class="flugbahn ${angr ? 'angr' : 'vert'}">
+      <div class="fb-kopf">${ic(angr ? 'angriff' : 'vert')} <b>${angr ? 'Angriff auf' : 'Verteidigung bei'} ${esc(zp.name)}</b> <span class="leise klein">${zp.galaxie}:${zp.platz}</span>
+        <span class="fb-wann">${wort}</span>${rueckrufKnopf(f)}</div>
+      <svg viewBox="0 0 760 92" role="img" aria-label="${esc(wort)}">
+        ${zonen}
+        <line x1="${L}" y1="48" x2="${R}" y2="48" stroke="${farbe}" stroke-width="2" stroke-dasharray="6 5" opacity=".6" class="flug"/>
+        ${marken}
+        <circle cx="${L}" cy="48" r="9" fill="#9FDDF5"/><text x="${L}" y="20" text-anchor="middle" font-size="11" fill="#C9D3E8">Du</text>
+        <circle cx="${R}" cy="48" r="11" fill="${angr ? '#B5532A' : '#2E5C8A'}" stroke="${farbe}"/><text x="${R}" y="20" text-anchor="middle" font-size="11" fill="#C9D3E8">${esc(zp.name)}</text>
+        <g transform="translate(${pos.toFixed(1)},48)${rueck ? ' scale(-1,1)' : ''}"><polygon points="-10,-8 12,0 -10,8" fill="${farbe}"/></g>
+      </svg>
+      <div class="leise klein">${einheitenText(f.einheiten)}${f.beute.metall + f.beute.kristall ? ` · <b class="roboter-text">Beute ${f.beute.metall + f.beute.kristall} Roboter</b>` : ''}</div></div>`;
+  }
+
   function flotte() {
     const p = s.spieler[ich];
     if (!p.tech.marineakademie) {
@@ -1119,8 +1131,9 @@
       const knopf = rueckrufKnopf(f);
       return `<tr><td class="${f.auftrag === 'angriff' ? 'schlecht' : 'gut'}">${f.auftrag === 'angriff' ? 'Angriff' : 'Verteidigung'}</td><td>${esc(s.spieler[f.ziel].name)}</td><td>${einheitenText(f.einheiten)}</td><td>${st}${beute}</td><td>${knopf}</td></tr>`;
     }).join('');
+    const bahnen = s.flotten.filter((f) => f.besitzer === ich).map(flugBahn).join('');
     const zweite = p.tech.offensive_flotte ? '2 (die zweite nur für Angriffe)' : p.tech.defensive_flotte ? '2 (die zweite nur für Verteidigung)' : '1 (eine zweite mit Offensiver oder Defensiver Flotte)';
-    return `<div class="raster">
+    return `${bahnen ? `<div class="karte-box"><span class="etikett">${ic('flotte')} Deine Flotten unterwegs</span>${bahnen}</div>` : ''}<div class="raster">
       <div class="panel"><h2>Flotte losschicken</h2>
         ${schiffe ? `<p><label>Ziel<br><select id="flZiel" data-flotte="1">${gruppen}</select></label></p>
         <p><label>Auftrag<br><select id="flAuftrag" data-flotte="1"><option value="angriff">Angriff – Roboter kapern</option><option value="verteidigung">Verteidigung – Ziel beschützen</option></select></label></p>
@@ -1256,6 +1269,19 @@
   // Kleines Symbol aus dem Sprite in index.html (i-… Aktionen/Rohstoffe, u-… Einheiten)
   const ic = (name, cls = '') => `<svg class="ic ${cls}" aria-hidden="true"><use href="#${name.includes('-') ? name : 'i-' + name}"/></svg>`;
   const uic = (typ, cls = '') => ic('u-' + typ, cls);
+  // Pixel-Symbol für Gebäude und Forschungen (nach Thema)
+  function techSymbol(k) {
+    if (E[k]) return 'u-' + k;
+    const regeln = [[/kristallmine/, 'mine_k'], [/metallmine/, 'mine_m'], [/bergbau$/, 'mine_m'], [/robotik|extraktoren/, 'roboter'], [/bergungs/, 'bergung'],
+      [/bergbaulaser|laserphalanx/, 'laser'], [/raumfahrt/, 'rakete'], [/marineakademie|offensive|defensive/, 'akademie'], [/werft/, 'werft'],
+      [/observatorium/, 'observatorium'], [/scan|ortung/, 'scan'], [/stoerfeld|longsteen/, 'stoerfeld'], [/raumstation/, 'station'], [/raumhafen/, 'hafen'],
+      [/handel/, 'handel'], [/schild/, 'schild'], [/casino/, 'casino'], [/hangar|traeger/, 'hangar'], [/reparatur/, 'reparatur'], [/fabrik/, 'fabrik'],
+      [/antrieb/, 'antrieb'], [/traktor/, 'traktor'], [/artillerie/, 'artillerie'], [/raketen|torpedo|plasma|kanone/, 'waffe'], [/_ki$/, 'ki'], [/kolonie/, 'kolonie']];
+    for (const [re, sym] of regeln) if (re.test(k)) return 't-' + sym;
+    return T[k] && T[k].art === 'forschung' ? 't-labor' : 't-kolonie';
+  }
+  const tic = (k, cls = '') => ic(techSymbol(k), 'pixel ' + cls);
+
   // Kopf einer Seite: farbiges Symbol, Titel, Unterzeile, rechts optional Bedienelemente
   function bereichKopf(symbol, titel, unter, rechts = '') {
     return `<div class="bkopf"><span class="bsymbol">${ic(symbol)}</span><div><h1>${titel}</h1>${unter ? `<p>${unter}</p>` : ''}</div>${rechts ? `<div class="brechts">${rechts}</div>` : ''}</div>`;
@@ -1337,7 +1363,8 @@
       return `<g transform="translate(${x},${y})">
         <rect width="210" height="52" rx="${geschuetz ? 3 : 10}" fill="#121A2E" stroke="${farbe}" stroke-width="${u.verlust ? 2 : 1}" ${u.verlust ? 'class="getroffen"' : ''}/>
         ${u.verlust ? `<rect width="210" height="52" rx="${geschuetz ? 3 : 10}" fill="#FFFFFF" class="blitz"/>` : ''}
-        <use href="#u-${u.t}" x="${links ? 10 : 166}" y="14" width="24" height="24" style="color:${farbe}"/>
+        ${links || geschuetz ? `<use href="#u-${u.t}" x="${links ? 8 : 166}" y="12" width="28" height="28" style="color:${farbe}"/>`
+          : `<g transform="translate(194,12) scale(-1,1)"><use href="#u-${u.t}" width="28" height="28" style="color:${farbe}"/></g>`}
         <text x="${links ? 42 : 158}" y="20" text-anchor="${links ? 'start' : 'end'}" fill="#E6ECF8" font-size="14" font-weight="600">${E[u.t].name}<tspan fill="#9AA8C4" font-size="11" font-weight="400"> ${E[u.t].art.replace(/^(Leichtes|Mittleres|Schweres) /, '')}</tspan></text>
         <text x="${links ? 42 : 158}" y="42" text-anchor="${links ? 'start' : 'end'}" font-size="13" font-family="Space Grotesk, sans-serif"><tspan fill="${farbe}" font-weight="700" font-size="16">${zahl(nach)}</tspan><tspan fill="${u.verlust ? '#FF6B6B' : '#9AA8C4'}"> ${u.verlust ? '−' + zahl(u.verlust) + ' in diesem Tick' : 'keine Verluste'}</tspan></text></g>`;
     };
