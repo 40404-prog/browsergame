@@ -293,3 +293,41 @@ button.link { background: none; border: none; padding: 0; color: var(--hell); te
 .welle-kopf { display: flex; align-items: center; gap: 6px; font-size: 13px; flex-wrap: wrap; }
 .welle-kopf .eta2 { margin-left: auto; font-family: var(--titel); color: #FFC58A; }
 .sf-slots { font-size: 12px; color: var(--leise); } .sf-slots b { color: var(--text); }
+
+/* Planetenseite */
+.planet-rechts { display: flex; flex-direction: column; gap: 12px; }
+.robkauf { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 10px; background: rgba(201,184,245,.07); border: 1px solid rgba(201,184,245,.3); }
+button.rob { background: var(--roboter); color: #1B1030; font-weight: 700; border-color: var(--roboter); }
+.resleiste { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.res { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 10px; background: var(--panel); border: 1px solid var(--rand); }
+.res > span svg.ic { width: 26px; height: 26px; }
+.res small { display: block; font-size: 11px; color: var(--leise); } .res b { font-family: var(--titel); font-size: 19px; } .res em { font-style: normal; font-size: 12px; color: var(--gut); margin-left: 6px; }
+.baulauf { display: flex; gap: 10px; align-items: center; text-align: left; width: 100%; padding: 8px 10px; background: #0E1528; }
+.baulauf > svg.ic { width: 22px; height: 22px; color: #A8E0C8; }
+.baulauf span { flex: 1; display: flex; flex-direction: column; gap: 3px; } .baulauf small { font-size: 11px; color: var(--leise); }
+.baulauf.leer { border-style: dashed; border-color: #6B5A26; } .baulauf.leer > svg.ic, .baulauf.leer small { color: var(--warn); }
+.fortschritt { display: block; height: 6px; border-radius: 3px; background: #1A2540; overflow: hidden; } .fortschritt i { display: block; height: 100%; background: linear-gradient(90deg, #4CC9F0, #A8E0C8); }
+.einheiten-raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.ekachel { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 10px; border-radius: 10px; background: #0E1528; border: 1px solid var(--rand); }
+.ekachel svg.ic { width: 24px; height: 24px; } .ekachel b { font-family: var(--titel); font-size: 18px; } .ekachel span { font-size: 12px; color: var(--leise); }
+.ekachel.geschuetz { border-radius: 4px; } .ekachel.geschuetz svg.ic { color: #A8E0C8; } .ekachel.schiff svg.ic { color: var(--hell); }
+details.karte-box summary { font-size: 13px; }
+@media (max-width: 700px) { .resleiste { grid-template-columns: 1fr; } }
+button { white-space: nowrap; } button svg.ic { margin-right: 2px; }
+
+/* Aufklärung */
+.scan-held { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 18px; padding: 16px; border-radius: 14px; border: 1px solid #2A5A50; background: radial-gradient(ellipse at 20% 50%, rgba(168,224,200,.08), transparent 60%), var(--kopf); }
+.radar { display: flex; flex-direction: column; gap: 6px; }
+.radar svg { width: 100%; height: auto; }
+.radar .sweep { animation: spin 4s linear infinite; transform-origin: 140px 140px; transform-box: view-box; }
+.radar .blip { animation: blink 2.4s ease-in-out infinite; }
+.genau { display: flex; flex-direction: column; gap: 10px; justify-content: center; }
+.genau-zahl { font-family: var(--titel); font-size: 64px; font-weight: 700; line-height: 1; color: #A8E0C8; }
+.genau-balken { height: 14px; border-radius: 7px; background: #1A2540; overflow: hidden; border: 1px solid #2A5A50; }
+.genau-balken i { display: block; height: 100%; background: linear-gradient(90deg, #FF6B6B, #F0B44C 40%, #A8E0C8); transition: width .2s; }
+.auf-karte.verst { border-color: #2A5A50; } .auf-karte.block { border-color: #2A5A70; }
+button.scan { background: #A8E0C8; color: #0B2018; font-weight: 600; border-color: #A8E0C8; }
+@media (max-width: 800px) { .scan-held { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .radar .sweep, .radar .blip { animation: none !important; } }
+body.ohne-anim .radar .sweep, body.ohne-anim .radar .blip { animation: none !important; }
+.bereich-inhalt { display: flex; flex-direction: column; gap: 14px; } .bereich-inhalt > .panel { margin: 0; }

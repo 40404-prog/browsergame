@@ -7,7 +7,7 @@
   const ersterBesuch = !s || s.version !== 2;
   if (ersterBesuch) s = S.neuesSpiel({ seed: Date.now(), galaxien: 5, npcs: 0, auffuellen: C.GALAXIE_MAX_SPIELER, npcAlleEinheiten: true, testKommandant: true, testAngriffe: true });
   let ich = Object.values(s.spieler).find((p) => !p.npc).id;
-  let reiter = ersterBesuch ? 'hilfe' : 'meinegalaxie';
+  let reiter = 'meinegalaxie'; // [N] gleich ins laufende Spiel
   let tempo = 0;
   let galAnsicht = null;
   let suchText = '';
@@ -16,6 +16,7 @@
   let briefAnsicht = 'alle';
   let briefFilter = 'alle';
   let scanAnsicht = null;
+  let aufSchaetzung = 0;
   let chatOffen = false;
   let chatKanal = 'alle';
   let uhr = null;
@@ -188,65 +189,103 @@
   function planet() {
     const p = s.spieler[ich];
     const ek = S.einkommen(p, s);
-    const preis1 = S.roboterPreis(s, ich);
-    const gebaeude = Object.keys(T).filter((k) => T[k].art === 'gebaeude' && p.tech[k]).map((k) => T[k].name);
-    const forschungen = Object.keys(T).filter((k) => T[k].art === 'forschung' && p.tech[k]).length;
-    const forschungenAlle = Object.keys(T).filter((k) => T[k].art === 'forschung' && !T[k].aus).length;
-    const lauf = (slot, wort) => {
-      const a = p[slot];
-      return a ? `${wort}: <b>${T[a.key].name}</b>, fertig Tick ${a.fertig} (noch ${a.fertig - s.tick})` : `${wort}: <span class="leise">keine</span>`;
-    };
-    const einh = (liste) => liste.filter((t) => p.einheiten[t]).map((t) => `<tr><td>${E[t].name} <span class="leise">${E[t].art}</span></td><td class="z">${zahl(p.einheiten[t])}</td></tr>`).join('')
-      || '<tr><td class="leise">keine</td></tr>';
-    const imBau = p.bau.map((b) => `${b.anzahl} ${E[b.typ].name} (Tick ${b.fertig})`).join(', ') || 'nichts';
-    const fl = s.flotten.filter((f) => f.besitzer === ich).map((f) => {
-      const st = f.status === 'hinflug' ? 'Hinflug, Ankunft Tick ' + f.ankunft : f.status === 'im_ziel' ? 'im Ziel bis Tick ' + f.opEnde : 'Rückflug, zurück Tick ' + f.rueckkehr;
-      return `<tr><td class="${f.auftrag === 'angriff' ? 'schlecht' : 'gut'}">${f.auftrag === 'angriff' ? 'Angriff' : 'Verteidigung'}</td><td>${esc(s.spieler[f.ziel].name)}</td><td>${einheitenText(f.einheiten)}</td><td>${st}</td></tr>`;
-    }).join('');
-    const eingehend = s.flotten.filter((f) => f.ziel === ich && f.status !== 'rueckflug').map((f) =>
-      `<tr><td class="${f.auftrag === 'angriff' ? 'schlecht' : 'gut'}">${f.auftrag === 'angriff' ? 'Angriff' : 'Verteidigung'}</td><td>${esc(s.spieler[f.besitzer].name)}</td><td>${f.status === 'im_ziel' ? 'im Orbit bis Tick ' + f.opEnde : 'Ankunft Tick ' + f.ankunft + ' (noch ' + (f.ankunft - s.tick) + ')'}</td></tr>`).join('');
-    const nachr = p.nachrichten.slice(0, 15).map((n) => `<tr><td class="leise">${n.tick}</td><td>${esc(n.text)}</td></tr>`).join('')
-      || '<tr><td class="leise">Noch keine Nachrichten.</td></tr>';
     const g = S.galaxieVon(s, p);
-    return `<div class="raster">
-      <div class="panel"><h2>${esc(p.name)} <span class="leise">· Koordinate ${p.galaxie}:${p.platz} · ${esc(g.name)}</span></h2>
-        <table>
-          <tr><td>Metall</td><td class="z"><b>${zahl(p.metall)}</b></td></tr>
-          <tr><td>Kristall</td><td class="z"><b>${zahl(p.kristall)}</b></td></tr>
-          <tr><td>Ehre <span class="leise">(Kampfwährung)</span></td><td class="z"><b>${zahl(p.ehre || 0)}</b></td></tr>
-          <tr><td>Punkte</td><td class="z">${zahl(S.punkte(s, ich))}</td></tr>
-          <tr><td>Macht (Wert der Flotte)</td><td class="z">${zahl(S.macht(s, ich))}</td></tr>
-        </table></div>
-      <div class="panel"><h2>Produktion je Tick</h2>
-        <table><tr><th></th><th class="z">Metall</th><th class="z">Kristall</th></tr>
-          <tr><td>Minen <span class="leise">(${esc(ek.metall.mineName)} / ${esc(ek.kristall.mineName)})</span></td><td class="z">${zahl(ek.metall.mine)}</td><td class="z">${zahl(ek.kristall.mine)}</td></tr>
-          <tr><td>Bergbauroboter <span class="leise">(${p.roboter.metall} / ${p.roboter.kristall} × ${C.ERTRAG_JE_ROBOTER})</span></td><td class="z">${zahl(ek.metall.roboter)}</td><td class="z">${zahl(ek.kristall.roboter)}</td></tr>
-          <tr><td>Galaxiesteuer <span class="leise">(${S.galaxieVon(s, p).steuer || 0} %, legt der Kommandant fest)</span></td><td class="z">− ${zahl(ek.metall.steuer)}</td><td class="z">− ${zahl(ek.kristall.steuer)}</td></tr>
-          <tr><th>Summe</th><th class="z">${zahl(ek.metall.summe)}</th><th class="z">${zahl(ek.kristall.summe)}</th></tr>
-          <tr><td class="leise">Pro Tag (96 Ticks)</td><td class="z leise">${zahl(ek.metall.summe * 96)}</td><td class="z leise">${zahl(ek.kristall.summe * 96)}</td></tr>
-        </table></div>
-      <div class="panel"><h2>Bergbauroboter</h2>
-        <p>Metall-Roboter: <b>${p.roboter.metall}</b> · Kristall-Roboter: <b>${p.roboter.kristall}</b></p>
-        ${S.erfuellt(p, 'extraktoren') ? `<p>Nächster Roboter kostet <b>${zahl(preis1)}</b> Metall <span class="platz">Platzhalter-Formel</span>
-          ${S.istNeuling(s, p) ? '<span class="gut"> · Neulingsrabatt aktiv</span>' : ''}</p>
-        <div class="zeile">
-          <input type="number" id="robAnz" min="1" value="1">
-          <select id="robSorte"><option value="metall">Metall</option><option value="kristall">Kristall</option></select>
-          <button data-a="roboter">Kaufen</button> <span class="leise" id="robPreis"></span></div>
-        <p class="leise">Ab ${zahl(C.EHRE_AB_ROBOTER)} Robotern kostet jeder weitere zusätzlich ${C.EHRE_JE_ROBOTER} Ehre <span class="platz">Platzhalter</span>.
-          Globaler Durchschnitt: ${S.globalerDurchschnitt(s).toFixed(1)} Roboter je Spieler.</p>`
-        : '<p class="leise">Kaufen erst, wenn Extraktoren frei sind (Bergbaulaser und Observatorium).</p>'}</div>
-      <div class="panel"><h2>Konstruktion und Forschung</h2>
-        <p>${lauf('konstruktion', 'Konstruktion')}</p><p>${lauf('forschung', 'Forschung')}</p>
-        <p>Gebäude (${gebaeude.length}): ${gebaeude.join(', ')}</p>
-        <p class="leise">Forschungen: ${forschungen} von ${forschungenAlle}</p></div>
-      <div class="panel"><h2>Geschütze</h2><table>${einh(C.GESCHUETZE)}</table></div>
-      <div class="panel"><h2>Schiffe im Orbit</h2><table>${einh(C.SCHIFFE)}</table>
-        <p class="leise">Im Bau: ${imBau}</p></div>
-      <div class="panel"><h2>Flotten unterwegs</h2>${fl ? `<div class="overflow"><table>${fl}</table></div>` : '<p class="leise">Keine.</p>'}</div>
-      <div class="panel"><h2>Anflüge auf dich</h2>${eingehend ? `<table>${eingehend}</table>` : '<p class="leise">Keine.</p>'}</div>
-      <div class="panel"><h2>Nachrichten</h2><table>${nachr}</table></div>
-    </div>`;
+    const rm = p.roboter.metall, rk = p.roboter.kristall, rob = rm + rk;
+    const geschuetzt = Math.min(rob, C.GESCHUETZTE_ROBOTER);
+    // Roboter als Symbole auf zwei Ringen: innen Metall (Quadrate), außen Kristall (Rauten).
+    // Zahl der Symbole wächst mit der Roboterzahl, höchstens 48 bzw. 64 (nur Bild, die Zahl steht darunter).
+    const anz = (n, max) => (n <= 0 ? 0 : Math.max(1, Math.min(max, Math.round(Math.sqrt(n) * 2.2))));
+    const ring = (n, r, form, farbe, cls) => {
+      let out = '';
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2, x = 200 + Math.cos(a) * r, y = 200 + Math.sin(a) * r, d = (a * 180) / Math.PI;
+        out += form === 'q' ? `<rect x="${(x - 4).toFixed(1)}" y="${(y - 4).toFixed(1)}" width="8" height="8" rx="1.5" fill="${farbe}" transform="rotate(${d.toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})"/>`
+          : `<path d="M${x.toFixed(1)} ${(y - 6).toFixed(1)} l5 6 -5 6 -5 -6z" fill="${farbe}"/>`;
+      }
+      return `<g class="${cls}">${out}</g>`;
+    };
+    const angriffe = s.flotten.filter((f) => f.ziel === ich && f.auftrag === 'angriff' && f.status !== 'rueckflug');
+    const bild = `<svg viewBox="0 0 400 400" role="img" aria-label="Dein Planet mit ${rob} Bergbaurobotern">
+      <defs><radialGradient id="pgross" cx="35%" cy="30%"><stop offset="0" stop-color="#9FDDF5"/><stop offset=".55" stop-color="#2E5C8A"/><stop offset="1" stop-color="#0E1F3A"/></radialGradient>
+        <radialGradient id="patmo"><stop offset=".75" stop-color="#4CC9F0" stop-opacity="0"/><stop offset="1" stop-color="#4CC9F0" stop-opacity=".25"/></radialGradient></defs>
+      <circle cx="200" cy="200" r="150" fill="none" stroke="#C9B8F5" stroke-opacity=".12" stroke-dasharray="2 6"/>
+      <circle cx="200" cy="200" r="118" fill="none" stroke="#9FB4D6" stroke-opacity=".12" stroke-dasharray="2 6"/>
+      ${angriffe.length ? `<circle cx="200" cy="200" r="96" fill="none" stroke="#FF9F43" stroke-width="2" opacity=".7"><animate attributeName="r" values="92;112;92" dur="1.8s" repeatCount="indefinite"/><animate attributeName="opacity" values=".8;0;.8" dur="1.8s" repeatCount="indefinite"/></circle>` : ''}
+      <circle cx="200" cy="200" r="96" fill="url(#patmo)"/>
+      <circle cx="200" cy="200" r="84" fill="url(#pgross)"/>
+      <path d="M130 170 q70 -24 140 0 M122 214 q78 22 156 0" stroke="#FFFFFF" stroke-opacity=".08" stroke-width="7" fill="none"/>
+      ${ring(anz(rm, 48), 118, 'q', '#9FB4D6', 'ring-m')}
+      ${ring(anz(rk, 64), 150, 'r', '#C9B8F5', 'ring-k')}
+      <text x="200" y="196" text-anchor="middle" fill="#E6ECF8" font-family="Space Grotesk, sans-serif" font-size="30" font-weight="700">${zahl(rob)}</text>
+      <text x="200" y="218" text-anchor="middle" fill="#C9D3E8" font-size="12">Bergbauroboter</text></svg>`;
+    const kauf = S.erfuellt(p, 'extraktoren') ? `<div class="robkauf">
+        <div class="zeile"><input type="number" id="robAnz" min="1" value="1" style="width:80px">
+          <select id="robSorte"><option value="metall">Metallroboter</option><option value="kristall">Kristallroboter</option></select>
+          <button data-a="roboter" class="rob">${ic('roboter')} Kaufen</button></div>
+        <span class="leise klein">Nächster kostet <b>${zahl(S.roboterPreis(s, ich))}</b> Metall <span class="platz">Platzhalter</span>${S.istNeuling(s, p) ? ' · <span class="gut">Neulingsrabatt</span>' : ''} <span id="robPreis"></span></span></div>`
+      : `<div class="robkauf leise klein">${ic('roboter')} Kaufen kannst du, sobald Bergbaulaser und Observatorium fertig sind. <button class="mini" data-a="reiter" data-w="forschung">Zur Forschung</button></div>`;
+    // Rechte Seite
+    const lauf = (slot, wort, symbol, ziel) => {
+      const a = p[slot];
+      if (!a) return `<button class="baulauf leer" data-a="reiter" data-w="${ziel}">${ic(symbol)} <span><b>${wort}</b><small>läuft nichts, jetzt starten</small></span></button>`;
+      const dauerT = T[a.key].dauer || 1, rest = a.fertig - s.tick, anteil = Math.max(0, Math.min(1, 1 - rest / dauerT));
+      const schlange = schlangeVon(p, slot).length;
+      return `<button class="baulauf" data-a="reiter" data-w="${ziel}">${ic(symbol)} <span><b>${T[a.key].name}</b><small>${wort} · noch ${tickText(rest)}${schlange ? ' · ' + schlange + ' vorgemerkt' : ''}</small>
+        <i class="fortschritt"><i style="width:${Math.round(anteil * 100)}%"></i></i></span></button>`;
+    };
+    const kacheln = (liste, leer) => {
+      const da = liste.filter((t) => p.einheiten[t] > 0);
+      if (!da.length) return `<p class="leise klein">${leer}</p>`;
+      return `<div class="einheiten-raster">${da.map((t) => `<div class="ekachel ${E[t].geschuetz ? 'geschuetz' : 'schiff'}" title="${esc(E[t].art + ' · ' + zielText(t))}">${uic(t)}<b>${zahl(p.einheiten[t])}</b><span>${E[t].name}</span></div>`).join('')}</div>`;
+    };
+    const imBau = p.bau.length ? `<p class="leise klein">${ic('bau')} Im Bau: ${p.bau.map((b) => `${b.anzahl} ${E[b.typ].name} (noch ${b.fertig - s.tick} T)`).join(', ')}</p>` : '';
+    const anflug = s.flotten.filter((f) => f.ziel === ich && f.status !== 'rueckflug').map((f) => {
+      const angr = f.auftrag === 'angriff';
+      return `<div class="flotte ${angr ? 'angriff' : 'vert'}">${ic(angr ? 'angriff' : 'vert')} ${angr ? 'Angriff' : 'Verteidigung'} von ${esc(s.spieler[f.besitzer].name)} · <b>${f.status === 'im_ziel' ? 'im Orbit' : (f.ankunft - s.tick) + ' T'}</b></div>`;
+    }).join('');
+    const eigene = s.flotten.filter((f) => f.besitzer === ich).map((f) => {
+      const angr = f.auftrag === 'angriff';
+      const st = f.status === 'hinflug' ? 'Ankunft in ' + (f.ankunft - s.tick) + ' T' : f.status === 'im_ziel' ? 'im Ziel' : 'zurück in ' + (f.rueckkehr - s.tick) + ' T';
+      return `<div class="flotte ${angr ? 'angriff' : 'vert'}">${ic('flotte')} ${angr ? 'greift' : 'verteidigt'} ${esc(s.spieler[f.ziel].name)} · <b>${st}</b> ${rueckrufKnopf(f)}</div>`;
+    }).join('');
+    const nachr = p.nachrichten.slice(0, 15).map((n) => `<tr><td class="leise">${n.tick}</td><td>${esc(n.text)}</td></tr>`).join('') || '<tr><td class="leise">Noch keine Nachrichten.</td></tr>';
+    const res = (symbol, cls, name, wert, plus) => `<div class="res"><span class="${cls}">${ic(symbol)}</span><div><small>${name}</small><b>${zahl(wert)}</b>${plus !== undefined ? `<em>+${zahl(plus)}/T</em>` : ''}</div></div>`;
+    return `<div class="bereich" style="--farbe:#A8E0C8">
+      ${bereichKopf('planet', esc(p.name), `Koordinate ${p.galaxie}:${p.platz} · ${esc(g.name)} · ${zahl(S.punkte(s, ich))} Punkte`)}
+      <div class="planet2d">
+        <div class="planetbild">${bild}
+          <div class="robzahlen">
+            <div><small><span class="c-metall">${ic('metall')}</span> Metallroboter</small><b class="c-metall">${zahl(rm)}</b></div>
+            <div><small><span class="c-kristall">${ic('kristall')}</span> Kristallroboter</small><b class="c-kristall">${zahl(rk)}</b></div>
+            <div class="schutz"><small>${ic('vert')} die ersten ${zahl(C.GESCHUETZTE_ROBOTER)} geschützt</small><b>${zahl(geschuetzt)}</b><small>${zahl(Math.max(0, rob - C.GESCHUETZTE_ROBOTER))} kaperbar</small></div>
+          </div>
+          <p class="klein" style="margin:8px 0 4px">Deine Roboter bringen <b class="roboter-text">+${zahl(ek.metall.roboter + ek.kristall.roboter)}</b> Rohstoffe je Tick.</p>
+          ${kauf}
+        </div>
+        <div class="planet-rechts">
+          ${angriffe.length ? `<div class="alarm2d"><span class="punkt"></span><div><b>${angriffe.length} Angriff(e) auf dich</b><small>Baue Geschütze und Patroklos oder hol dir Hilfe aus der Galaxie.</small></div><button data-a="reiter" data-w="meinegalaxie" class="angr mini">Zur Karte</button></div>` : ''}
+          <div class="resleiste">
+            ${res('metall', 'c-metall', 'Metall', p.metall, ek.metall.summe)}
+            ${res('kristall', 'c-kristall', 'Kristall', p.kristall, ek.kristall.summe)}
+            ${res('ehre', 'c-ehre', 'Ehre', p.ehre || 0)}
+          </div>
+          <div class="karte-box"><span class="etikett">${ic('bau')} Bau und Forschung</span>
+            ${lauf('konstruktion', 'Konstruktion', 'bau', 'konstruktion')}${lauf('forschung', 'Forschung', 'forschung', 'forschung')}</div>
+          <div class="karte-box"><span class="etikett">${ic('u-hektor')} Geschütze <button class="mini" data-a="reiter" data-w="bauen" style="float:right">Bauen</button></span>
+            ${kacheln(C.GESCHUETZE, 'Noch keine Geschütze. Sie schützen deinen Planeten und feuern schon vor Ankunft des Gegners.')}</div>
+          <div class="karte-box"><span class="etikett">${ic('flotte')} Schiffe im Orbit</span>
+            ${kacheln(C.SCHIFFE, 'Keine Schiffe im Orbit.')}${imBau}</div>
+          ${anflug || eigene ? `<div class="karte-box"><span class="etikett">${ic('galaxie')} Flotten</span>${anflug}${eigene}</div>` : ''}
+          <details class="karte-box"><summary>Produktion je Tick im Detail</summary>
+            <table><tr><th></th><th class="z">Metall</th><th class="z">Kristall</th></tr>
+              <tr><td>Minen <span class="leise">(${esc(ek.metall.mineName)} / ${esc(ek.kristall.mineName)})</span></td><td class="z">${zahl(ek.metall.mine)}</td><td class="z">${zahl(ek.kristall.mine)}</td></tr>
+              <tr><td>Bergbauroboter <span class="leise">(${rm} / ${rk} × ${C.ERTRAG_JE_ROBOTER})</span></td><td class="z">${zahl(ek.metall.roboter)}</td><td class="z">${zahl(ek.kristall.roboter)}</td></tr>
+              <tr><td>Galaxiesteuer <span class="leise">(${g.steuer || 0} %)</span></td><td class="z">− ${zahl(ek.metall.steuer)}</td><td class="z">− ${zahl(ek.kristall.steuer)}</td></tr>
+              <tr><th>Summe</th><th class="z">${zahl(ek.metall.summe)}</th><th class="z">${zahl(ek.kristall.summe)}</th></tr>
+              <tr><td class="leise">Pro Tag (96 Ticks)</td><td class="z leise">${zahl(ek.metall.summe * 96)}</td><td class="z leise">${zahl(ek.kristall.summe * 96)}</td></tr></table>
+            <p class="leise klein">Ab ${zahl(C.EHRE_AB_ROBOTER)} Robotern kostet jeder weitere zusätzlich ${C.EHRE_JE_ROBOTER} Ehre <span class="platz">Platzhalter</span>. Globaler Durchschnitt: ${S.globalerDurchschnitt(s).toFixed(1)} Roboter je Spieler. Macht (Wert der Flotte): ${zahl(S.macht(s, ich))}.</p></details>
+          <details class="karte-box"><summary>Ereignisse auf deinem Planeten</summary><table>${nachr}</table></details>
+        </div></div></div>`;
   }
 
   // Was will das Spiel von mir? Ziel, Roboter auf einen Blick, Weg in Schritten
@@ -572,29 +611,58 @@
       }).join('');
       return `<tr><td><b>${esc(zp ? zp.name : '?')}</b> <span class="leise">${zp ? zp.galaxie + ':' + zp.platz : ''}</span></td>${zellen}</tr>`;
     }).join('');
-    return `<div class="panel abschnitt hinweis"><h2>🔭 Aufklärung: sieh, was der Gegner hat, und verstecke, was du hast</h2>
-        <p>Mit <b>Scanverstärkern</b> scannst du andere Spieler. Mit <b>Scanblockern</b> schützt du dich. Genauigkeit = (Verstärker − Blocker) ÷ Verstärker.
-        Hat das Ziel so viele Blocker wie du Verstärker, scheitert der Scan, und das Ziel erfährt, dass du es warst.</p></div>
+    const V = p.verstaerker || 0, B = S.blockerVon(s, ich);
+    const schaetz = Math.min(aufSchaetzung, Math.max(V * 2, 10));
+    const gen = V > 0 ? Math.max(0, (V - schaetz) / V) : 0;
+    // Radar: jeder gescannte Spieler ist ein Punkt, je neuer der Scan, desto näher an der Mitte
+    const punkte = Object.entries(db).slice(0, 24).map(([ziel, zu], i) => {
+      const letzte = Math.max(...Object.values(zu).map((l) => (l[0] ? l[0].tick : 0)));
+      const alter = Math.min(1, (s.tick - letzte) / 96);
+      const a = (i * 137.5 * Math.PI) / 180, r = 30 + alter * 95;
+      const ok = Object.values(zu).some((l) => l[0] && l[0].erfolg);
+      return `<circle cx="${(140 + Math.cos(a) * r).toFixed(1)}" cy="${(140 + Math.sin(a) * r).toFixed(1)}" r="4" fill="${ok ? '#A8E0C8' : '#FF6B6B'}" class="blip"><title>${esc((s.spieler[ziel] || {}).name || '?')}</title></circle>`;
+    }).join('');
+    return `<div class="bereich" style="--farbe:#A8E0C8">
+      ${bereichKopf('scan', 'Aufklärung', 'Sieh, was der Gegner hat, und verstecke, was du hast')}
+      <div class="scan-held">
+        <div class="radar"><svg viewBox="0 0 280 280" role="img" aria-label="Radar">
+          <defs><linearGradient id="sweepG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#A8E0C8" stop-opacity="0"/><stop offset="1" stop-color="#A8E0C8" stop-opacity=".45"/></linearGradient></defs>
+          <circle cx="140" cy="140" r="130" fill="#0A1A1C" stroke="#2A5A50"/>
+          ${[95, 62, 30].map((r) => `<circle cx="140" cy="140" r="${r}" fill="none" stroke="#2A5A50" stroke-dasharray="3 5"/>`).join('')}
+          <path d="M140 10 V270 M10 140 H270" stroke="#2A5A50" stroke-width=".8"/>
+          <g class="sweep"><path d="M140 140 L140 10 A130 130 0 0 1 252.6 75 Z" fill="url(#sweepG)"/></g>
+          ${punkte}
+          <circle cx="140" cy="140" r="6" fill="#4CC9F0"/></svg>
+          <span class="leise klein">Punkte = gescannte Spieler (grün geglückt, rot gescheitert), nahe der Mitte = frischer Scan</span></div>
+        <div class="genau">
+          <span class="etikett">So genau wird dein Scan</span>
+          <div class="genau-zahl ${V && gen > 0 ? '' : 'schlecht'}">${V ? Math.round(gen * 100) + ' %' : '–'}</div>
+          <div class="genau-balken"><i style="width:${Math.round(gen * 100)}%"></i></div>
+          <label class="klein">Geschätzte Blocker des Ziels: <b id="aufSchaetzWert">${zahl(schaetz)}</b>
+            <input type="range" id="aufSchaetz" min="0" max="${Math.max(V * 2, 10)}" value="${schaetz}" style="width:100%"></label>
+          <p class="klein" style="margin:0">Genauigkeit = (Verstärker − Blocker) ÷ Verstärker. Mit <b>${zahl(V)}</b> Verstärkern ${V ? `scheitert dein Scan ab <b>${zahl(V)}</b> Blockern beim Ziel, und das Ziel erfährt, dass du es warst.` : 'kannst du noch nicht scannen.'}</p>
+        </div>
+      </div>
       <div class="raster">
-        <div class="panel abschnitt"><h2>Scanverstärker</h2>
-          <b class="gross-wert">${zahl(p.verstaerker || 0)}</b>
-          ${p.tech.sektorscan ? `<div class="zeile"><input type="number" id="aufV" min="1" value="10"><button data-a="aufbau" data-w="verstaerker">Bauen</button></div>
+        <div class="karte-box auf-karte verst"><span class="etikett">${ic('scan')} Scanverstärker</span>
+          <b class="gross-wert c-scan">${zahl(V)}</b>
+          ${p.tech.sektorscan ? `<div class="zeile"><input type="number" id="aufV" min="1" value="10"><button data-a="aufbau" data-w="verstaerker" class="scan">${ic('scan')} Bauen</button></div>
             <p class="leise klein">Je ${zahl(vk.metall)} Metall und ${zahl(vk.kristall)} Kristall, sofort fertig. <span class="platz">Platzhalter</span></p>`
             : '<p class="warn">Braucht die Forschung Sektorscan. <button data-a="reiter" data-w="forschung">Zur Forschung</button></p>'}</div>
-        <div class="panel abschnitt"><h2>Scanblocker</h2>
-          <b class="gross-wert">${zahl(S.blockerVon(s, ich))}</b><span class="leise klein">${zahl(p.blocker || 0)} eigene${anteil ? ' + ' + zahl(anteil) + ' Anteil der Galaxie' : ''}</span>
-          ${p.tech.stoerfelder ? `<div class="zeile"><input type="number" id="aufB" min="1" value="10"><button data-a="aufbau" data-w="blocker">Bauen</button></div>`
+        <div class="karte-box auf-karte block"><span class="etikett">${ic('blocker')} Scanblocker (dein Scanschutz)</span>
+          <b class="gross-wert c-vert">${zahl(B)}</b><span class="leise klein">${zahl(p.blocker || 0)} eigene${anteil ? ' + ' + zahl(anteil) + ' Anteil der Galaxie' : ''}</span>
+          ${p.tech.stoerfelder ? `<div class="zeile"><input type="number" id="aufB" min="1" value="10"><button data-a="aufbau" data-w="blocker" class="vert">${ic('blocker')} Bauen</button></div>`
             : '<p class="warn">Braucht die Forschung Optoelektrische Störfelder. <button data-a="reiter" data-w="forschung">Zur Forschung</button></p>'}
           <p class="leise klein">Je ${zahl(bk.metall)} Metall und ${zahl(bk.kristall)} Kristall, sofort fertig. <span class="platz">Platzhalter</span> Die Galaxie kann aus der Kasse Blocker für alle bauen (${zahl(g.blocker || 0)} gebaut).</p></div>
       </div>
-      <div class="panel abschnitt"><h2>Scannen</h2>
+      <div class="karte-box"><h2 style="margin:0">${ic('scan', 'c-scan')} Scannen</h2>
         <div class="zeile"><label>Ziel <select id="scZiel">${spielerOptionen()}</select></label></div>
         <div class="zeile" style="margin-top:8px">${scanZeilen}</div>
         <p class="leise klein">Schneller: in jeder Galaxieansicht stehen hinter jedem Spieler die Buchstaben S E G M N. Ein Klick scannt sofort.
           Kosten [GN]: Sektor 2.000, Einheiten und Geschütz 4.000, Militär und Nachrichten 8.000 Kristall.</p></div>
-      ${offen ? `<div class="panel abschnitt" id="scanBericht">${scanBerichtHtml(offen)}</div>` : ''}
-      <div class="panel abschnitt"><h2>Scan-Datenbank <span class="leise">(automatisch gespeichert, je Ziel und Scanart die letzten ${C.SCAN_HISTORIE})</span></h2>
-        ${dbZeilen ? `<div class="overflow"><table><tr><th>Ziel</th>${typen.map((t) => `<th>${S.SCANS[t].name}</th>`).join('')}</tr>${dbZeilen}</table></div>` : '<p class="leise">Noch keine Scans.</p>'}</div>`;
+      ${offen ? `<div class="karte-box" id="scanBericht">${scanBerichtHtml(offen)}</div>` : ''}
+      <div class="karte-box"><h2 style="margin:0">Scan-Datenbank <span class="leise">(automatisch gespeichert, je Ziel und Scanart die letzten ${C.SCAN_HISTORIE})</span></h2>
+        ${dbZeilen ? `<div class="overflow"><table><tr><th>Ziel</th>${typen.map((t) => `<th>${S.SCANS[t].name}</th>`).join('')}</tr>${dbZeilen}</table></div>` : '<p class="leise">Noch keine Scans.</p>'}</div></div>`;
   }
 
   // Spielerauswahl für Briefe, Blockliste und Privatchat
@@ -1401,7 +1469,7 @@
         <li><b>Aufbauen.</b> Unter „Konstruktion“ baust du Gebäude (Minen bringen Rohstoffe), unter „Forschung“ schaltest du Neues frei. Je eines läuft gleichzeitig. Die Übersicht zeigt dir unter „Was als Nächstes?“ passende Vorschläge.</li>
         <li><b>Bergbauroboter kaufen.</b> Sobald „Extraktoren“ frei sind, kaufst du in der Übersicht Metall- oder Kristallroboter. Jeder bringt ${C.ERTRAG_JE_ROBOTER} je Tick. Sie sind die Beute im Spiel.</li>
         <li><b>Einheiten bauen.</b> Geschütze verteidigen deinen Planeten, Schiffe verteidigen im Orbit und fliegen mit der Flotte.</li>
-        <li><b>Angreifen.</b> Mit der Marineakademie schickst du unter „Flotte“ Schiffe los. Autolykos (Kaperschiffe) kapern Roboter. Patroklos (Schutzschiffe) des Gegners halten je eines davon ab.</li>
+        <li><b>Angreifen und Verteidigen.</b> Mit der Marineakademie klickst du auf der Galaxiekarte einen Planeten an und dann auf „Angreifen“ oder „Verteidigen“: Schiffe wählen, Ankunft und Kampfvorschau sehen, losschicken. Laufende Angriffe stehen rechts gebündelt als Wellen, ein Klick auf „Mitfliegen“ oder „Mitverteidigen“ reicht. Autolykos (Kaperschiffe) kapern Roboter, Patroklos (Schutzschiffe) halten je eines davon ab.</li>
         <li><b>Alle Seiten spielen.</b> Oben bei 👤 wechselst du den Spieler. So greifst du mit einem an und verteidigst mit dem anderen.</li>
         <li><b>Schnell testen.</b> Unter „Testwerkzeuge“ schaltest du alles frei und schenkst dir Rohstoffe oder Einheiten.</li>
       </ol></div>
@@ -1502,7 +1570,25 @@
     document.getElementById('kopf').innerHTML = kopf();
     document.getElementById('reiter').innerHTML = menue();
     const seiten = { hilfe: hilfeSeite, planet, konstruktion: () => techSeite('gebaeude'), forschung: () => techSeite('forschung'), meinegalaxie: meineGalaxie, aufklaerung: aufklaerungSeite, briefe: briefeSeite, verwaltung: verwaltungSeite, forum: forumSeite, bauen, flotte, galaxien, berichte, kampf: kampfSeite, rechner: rechnerSeite, test: testSeite, werte: werteSeite, neu: neuSeite };
-    document.getElementById('inhalt').innerHTML = seiten[reiter]();
+    // Jeder Bereich bekommt seinen eigenen Kopf mit Symbol und Farbe
+    const KOEPFE = {
+      verwaltung: ['wahl', '#E8E3B0', 'Galaxie verwalten', 'Kommandant wählen, Steuer, Kasse und Galaxiegebäude'],
+      forum: ['forum', '#4CC9F0', 'Galaxieforum', 'Absprachen in deiner Galaxie: schreiben, antworten, lesen'],
+      briefe: ['brief', '#E8E3B0', 'Nachrichtenfach', 'Briefe, Kampfberichte Tick für Tick und Abschlussberichte'],
+      konstruktion: ['bau', '#A8E0C8', 'Konstruktion', 'Gebäude bauen, eins nach dem anderen'],
+      forschung: ['forschung', '#A8E0C8', 'Forschung', 'Neue Technik freischalten'],
+      bauen: ['u-hektor', '#A8E0C8', 'Einheiten bauen', 'Geschütze schützen deinen Planeten, Schiffe fliegen los'],
+      flotte: ['flotte', '#FF9F43', 'Flottenflug', 'Alle Flotten und das große Formular (schneller geht es direkt auf der Galaxiekarte)'],
+      berichte: ['kampf', '#FF6B6B', 'Kampfberichte', 'Jeder Kampf mit Bilanz, Einzelheiten aufklappbar'],
+      rechner: ['kampf', '#FF6B6B', 'Kampfrechner', 'Einen Kampftick durchrechnen'],
+      galaxien: ['galaxie', '#9AA8C4', 'Alle Galaxien', 'Liste zum Nachschlagen'],
+      test: ['werkzeug', '#9AA8C4', 'Testwerkzeuge', 'Nur zum Ausprobieren, nicht im echten Spiel'],
+      werte: ['werkzeug', '#9AA8C4', 'Werte', 'Alle Zahlen des Prototyps mit Herkunft'],
+      neu: ['werkzeug', '#9AA8C4', 'Neues Spiel', 'Neuen Spielstand anlegen'],
+      hilfe: ['werkzeug', '#9AA8C4', 'Hilfe', 'So funktioniert das Spiel'],
+    };
+    const kk = KOEPFE[reiter];
+    document.getElementById('inhalt').innerHTML = kk ? `<div class="bereich" style="--farbe:${kk[1]}">${bereichKopf(kk[0], kk[2], kk[3])}<div class="bereich-inhalt">${seiten[reiter]()}</div></div>` : seiten[reiter]();
     zeichneChat();
     for (const [id, v] of Object.entries(merk)) { const el = document.getElementById(id); if (el) el.value = v; }
     if (fokus) { const el = document.getElementById(fokus); if (el) { el.focus(); if (el.tagName === 'TEXTAREA' || el.type === 'text') { const n = el.value.length; el.setSelectionRange(n, n); } } }
@@ -1721,7 +1807,7 @@
 
   // Der Rechner soll seine Eingaben aus "rechner" zeigen, nicht die gemerkten.
   function zeichneRechner() {
-    document.getElementById('inhalt').innerHTML = rechnerSeite();
+    (document.querySelector('#inhalt .bereich-inhalt') || document.getElementById('inhalt')).innerHTML = rechnerSeite();
   }
 
   document.addEventListener('click', (ev) => {
@@ -1735,6 +1821,13 @@
   });
   document.addEventListener('input', (ev) => {
     if (ev.target.id === 'robAnz') zeigeRoboterPreis();
+    if (ev.target.id === 'aufSchaetz') {
+      aufSchaetzung = Number(ev.target.value) || 0;
+      const V = s.spieler[ich].verstaerker || 0, gen = V > 0 ? Math.max(0, (V - aufSchaetzung) / V) : 0;
+      document.getElementById('aufSchaetzWert').textContent = zahl(aufSchaetzung);
+      const z = document.querySelector('.genau-zahl'); z.textContent = V ? Math.round(gen * 100) + ' %' : '–'; z.classList.toggle('schlecht', !(V && gen > 0));
+      document.querySelector('.genau-balken i').style.width = Math.round(gen * 100) + '%';
+    }
     if (ev.target.id === 'galSuche') { suchText = ev.target.value; zeichne(false); const el = document.getElementById('galSuche'); el.focus(); el.setSelectionRange(suchText.length, suchText.length); }
     if (ev.target.dataset.kosten) zeigeBauKosten(ev.target);
     if (ev.target.id === 'flDauer') ev.target.dataset.selbst = '1';
