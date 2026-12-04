@@ -274,16 +274,13 @@ Umgesetzt nach GN:
 
 Bewusst NICHT wie GN, weil du schon anders entschieden hast:
 - Ausschluss: offen, ohne Zeitlimit (GN: anonym, 24 Stunden).
-- Steuer: 0 bis 40 % (GN: bis 50 %), ein Satz für beide Rohstoffe (GN: Metall und Kristall getrennt).
+- Steuer: 0 bis 40 % (GN: bis 50 %). Metall und Kristall jetzt getrennt einstellbar (entschieden 04.12.2026).
 - Rohstofftransfer des Kommodore an Mitglieder: entfällt (Entscheidung: keine freien Auszahlungen,
   nur über eingereichte Kampfberichte).
 
-Offen (noch nicht entschieden, darum noch nicht gebaut):
-- Steuer getrennt für Metall und Kristall?
-- Galaxie verlassen / Umzug mit Kosten je nach Größe und Bedingungsliste?
-- Galaxiename, Galaxiebild und Beitrittspasswort durch den Kommodore?
-- Eingehende Angriffe auf der Galaxiekarte: heute für alle sichtbar. Sollen sie für die eigene
-  Galaxie erst mit der Operationszentrale erscheinen (wie im GN-Taktikschirm)?
+Inzwischen entschieden und gebaut (04.12.2026): Steuer getrennt, Umzug (erster frei, danach Metall
+und Ehre), Name und Bild der Galaxie durch den Kommandanten, eingehende Angriffe auf Mitglieder nur mit
+der Operationszentrale sichtbar.
 
 ## E. Bewusst noch nicht im Prototyp
 
@@ -291,3 +288,56 @@ Austritt und Ausschluss aus der Allianz, Verträge und Krieg, Allianzflotten, Sp
 Urlaubsmodus, echte Inaktivität, Ionensturm, Rundenende,
 1/6-Grenze für mehrere Angreifer (bisher nur bei den Test-Angriffen der Bots geprüft) und Kriegsgrenze, Flotte 1/2/Orbit-Aufteilung, „Erneuern“ der NPCs,
 Handyansicht.
+
+
+## F. Runde 8 (04.12.2026): Lesarten und Platzhalter
+
+Bitte prüfen. Alles hier ist gebaut, aber so von mir ausgelegt oder mit Platzhalter-Zahlen.
+
+**Umzug**
+- Kosten ab dem zweiten Umzug: Metall = Gebäudeanzahl × 4.000 (wie GN) plus 100 Ehre [PLATZHALTER].
+- Bedingungen [Lesart]: nicht angegriffen, keine Flotte unterwegs, keine Konstruktion läuft.
+
+**Bauquests**
+- 21 Quests in drei Abschnitten (Anfang, Ausbau, Meilenstein), viele am Anfang [Lesart: Auswahl].
+- Belohnung 50 % der Bausumme, große Meilensteine zusätzlich 50 Ehre [PLATZHALTER].
+- Abholen direkt bei Konstruktion bzw. Einheiten bauen.
+
+**Expeditionen und Sternentor**
+- Sternentor: 2 bis 12 Ticks nach der ersten Metallmine [PLATZHALTER]. Auch nach „alles fertig“ und bei alten Spielständen.
+- Dauer 1, 6, 12 Std (entschieden). Wert der Funde 30.000 / 150.000 / 400.000 [PLATZHALTER].
+- Alle Schiffstypen findbar, teure seltener [Lesart: Chance ∝ (1 / Preis) hoch „Seltenheit“ je Ziel].
+- Risiko: Verlust bis 50 % × Fundwert / Wert der Begleitflotte, höchstens 50 % [Lesart + PLATZHALTER].
+- Team kostet eine Tagesproduktion (entschieden), höchstens 3 Teams.
+- Ertrag steigt mit den eigenen Punkten: Faktor 1 + Punkte / 5 Mio, höchstens 3 [PLATZHALTER, Grenze noch offen].
+- Fundorte 2 Std sichtbar (entschieden), Flug dorthin 1 Std [PLATZHALTER]. Gleichzeitige Ankunft: ein Kampftick, die größte Flotte verteidigt [Lesart].
+
+**Sabotage** (die 7 gewählten Aktionen)
+- Grundchance 60 %, Störfelder senken sie um bis zu 30 Punkte, mindestens 10 % [PLATZHALTER].
+- 8 Ticks Pause zwischen zwei Sabotagen [PLATZHALTER]. Gescheitert = das Opfer erfährt den Täter [Lesart].
+
+**Roboterpreis und 5 Wochen**
+- Jeder eigene Roboter 0,2 % teurer (entschieden 04.12.2026).
+- Damit man trotzdem nach etwa 5 Wochen fertig ist: Technik kostet 40.000 je Stufe, Faktor 1,5 [PLATZHALTER].
+  Ein aktiver Spieler ist laut Rechenwerkzeug nach 32,8 Tagen mit allem fertig.
+
+**Voll laufendes Spiel beim Start**
+- Die Runde läuft schon 14 Tage [PLATZHALTER]. Alle Testspieler (auch du) haben in der Zeit mit einer
+  einfachen Automatik gespielt: billigstes Gebäude und billigste Forschung zuerst, Roboter solange sie
+  sich in 2 Tagen bezahlt machen, Einheiten vom Überschuss, Angriffe, Scans, Expeditionen, ein paar
+  Zeilen in Chat und Forum [Lesart]. Danach spielen die anderen Testspieler weiter, du nicht.
+
+**Testwerkzeuge: Situationen auf Klick** [Lesart: Auswahl]
+- Angriff auf mich (1 oder 3 Gegner, Ankunft in 1 Std), Angriff auf ein Mitglied, gemeinsamer Angriff
+  mit Einsatzplan, Großangriff auf die Galaxie (als Ersatz für Allianzkrieg, den es als Regel noch nicht gibt),
+  Bonusgalaxie, umkämpfter Fundort, Sternentor finden, Sabotage gegen mich, Artefakt, Scanergebnis,
+  Bauquest abholbar, Vorspulen 1 / 10 / 100 Ticks.
+
+**Pixelbilder**
+- Jedes Gebäude, jede Forschung, jedes Schiff und Geschütz hat ein eigenes kleines animiertes Pixelbild.
+  Die Bilder werden aus dem Namen erzeugt (Thema nach Art, Form und Farben je Item) [Lesart].
+  Handgezeichnete Bilder können sie später ersetzen.
+
+**Startfehler**
+- Bei mir nicht nachstellbar (Chrome). Der Start ist jetzt robuster, und jeder Fehler erscheint als
+  roter Kasten oben. Offen: Welcher Browser, und was passiert genau?

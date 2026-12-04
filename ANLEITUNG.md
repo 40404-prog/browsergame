@@ -24,8 +24,13 @@ Beim Öffnen fragt das Spiel, wie du spielen möchtest:
 - **Weiter**: dein bisheriger Spielstand.
 - **Neues Spiel von vorne**: du startest bei null, NPCs füllen die Galaxien, keine
   Testangriffe, keine Allianz.
-- **Laufendes Testspiel**: alles läuft schon (Angriffswellen der Bots, eine Allianz,
-  eine Bonusgalaxie, du bist Kommandant).
+- **Voll laufendes Spiel**: die Runde läuft schon 14 Tage. Alle Testspieler haben gebaut,
+  geforscht, gekämpft und geschrieben. Die anderen Testspieler spielen weiter, Bots greifen
+  in Wellen an, es gibt eine Allianz und eine Bonusgalaxie, du bist Kommandant.
+  Der Start dauert etwa eine Sekunde, weil die 14 Tage erst berechnet werden.
+
+Falls etwas schiefgeht, erscheint oben ein **roter Kasten** mit dem Fehlertext. Den bitte
+so wie er ist an mich schicken.
 
 Mit **⟲ Neu starten** oben in der Testleiste kommst du jederzeit zu dieser Auswahl.
 Zum Beenden einfach den Tab schließen.
@@ -138,6 +143,23 @@ Oben siehst du deine Bergbauroboter (Gold), deinen Scanschutz, die Rohstoffe und
   Allianzkasse. „Kampfbericht einreichen“, der Kassenchef gibt frei, dann hebst du ab.
 - **Werkzeuge**: Hilfe, alle Galaxien als Liste, Testwerkzeuge, Werte, Neues Spiel.
 
+### Neu in dieser Runde
+
+- **Flotten → Einsatzplaner**: gemeinsame Angriffe und Verteidigungen planen. Ziel und
+  Ankunftszeit festlegen, die anderen sagen Schiffe zu, auf Wunsch startet die Flotte
+  automatisch zur richtigen Zeit.
+- **Flotten → Expeditionen**: kurz nach der ersten Metallmine findest du das Sternentor.
+  Teams fliegen 1, 6 oder 12 Std und bringen Schiffe mit (teure seltener). Die Begleitflotte
+  kann Schiffe verlieren, je wertvoller der Fund, desto eher. Bis zu 3 Teams, jedes weitere
+  kostet eine Tagesproduktion. Manchmal entdeckt ein Team einen Fundort: 2 Std für alle sichtbar,
+  wer zuerst da ist, holt ihn.
+- **Aufklärung → Sabotage**: 7 Aktionen gegen Spieler, Galaxien und Allianzen. Gelingt sie
+  nicht, erfährt das Opfer, wer es war.
+- **Bauquests**: bei Konstruktion und Einheiten bauen steht, welche Belohnung als Nächstes
+  wartet. Fertige Quests holst du dort direkt ab.
+- **Galaxie → Verwaltung**: Steuer für Metall und Kristall getrennt, Name und Bild der Galaxie,
+  Umzug in eine andere Galaxie (der erste ist frei).
+
 ### Testbetrieb
 
 Das laufende Testspiel hat 5 Galaxien mit je 8 Mitgliedern (mit NPCs aufgefüllt).
@@ -146,6 +168,17 @@ Testspieler 1 ist automatisch Kommandant. Zwei NPC-Galaxien bilden schon die All
 (alle 3 Std eine neue Welle, beim Start sind schon drei unterwegs). Das gibt es nur im
 Testbetrieb, im echten Spiel greifen NPCs nie an. Abschalten: **Testwerkzeuge** →
 „Bot-Angriffe“, oder beim **Neuen Spiel**. „Bot-Angriffswelle jetzt“ startet sofort eine.
+
+**Situationen auf Klick** (Menü Werkzeuge → Testwerkzeuge, ganz oben): ein Klick erzeugt
+eine Lage im laufenden Spiel, zum Beispiel „Ich werde angegriffen“, „Mehrere greifen mich an“,
+„Galaxiemitglied wird angegriffen“, „Gemeinsamer Angriff läuft“, „Großangriff auf meine
+Galaxie“, „Bonusgalaxie taucht auf“, „Umkämpfter Fundort“, „Sternentor finden“, „Sabotage
+gegen mich“, „Artefakt gefunden“, „Scanergebnis da“ und „Bauquest abholbar“. Darunter kannst
+du 1, 10 oder 100 Ticks vorspulen und zusehen, was passiert.
+
+**Pixelbilder:** Jedes Gebäude, jede Forschung, jedes Schiff und Geschütz hat ein eigenes
+kleines animiertes Pixelbild: beim laufenden Bau, auf den Karten, in der Werft und in der
+Fertig-Meldung.
 
 ### Ein erster eigener Angriff
 
