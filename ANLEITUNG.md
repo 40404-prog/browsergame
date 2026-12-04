@@ -74,7 +74,7 @@ Oben siehst du deine Bergbauroboter (Gold), deinen Scanschutz, die Rohstoffe und
 
 ### Testbetrieb
 
-Ein neues Spiel hat 5 Galaxien mit je 12 Mitgliedern (mit NPCs aufgefüllt).
+Ein neues Spiel hat 5 Galaxien mit je 8 Mitgliedern (mit NPCs aufgefüllt).
 Testspieler 1 ist automatisch Kommandant. **Bots greifen in Gruppen gemeinsam an**
 (alle 3 Std eine neue Welle, beim Start sind schon drei unterwegs). Das gibt es nur im
 Testbetrieb, im echten Spiel greifen NPCs nie an. Abschalten: **Testwerkzeuge** →

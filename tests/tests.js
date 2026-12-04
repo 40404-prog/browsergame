@@ -196,7 +196,7 @@ const T = require('../spiel/techbaum.js');
 
 pruefe('[N] Galaxien haben höchstens 12 Spieler; neue Galaxie, wenn alle voll sind', () => {
   const s = S.neuesSpiel({ testspieler: 30, npcs: 0, galaxien: 2, seed: 1 });
-  for (const g of s.galaxien) assert.ok(S.mitglieder(s, g.id).length <= 12);
+  for (const g of s.galaxien) assert.ok(S.mitglieder(s, g.id).length <= C.GALAXIE_MAX_SPIELER);
   assert.ok(s.galaxien.length >= 3);
 });
 
@@ -392,10 +392,10 @@ pruefe('[N] Trümmer: Angegriffener 60 %, helfende Verteidiger teilen sich 40 % 
 
 pruefe('[N] Testbetrieb: Bots greifen gemeinsam an, beim Start schon unterwegs; ohne Schalter nie', () => {
   const C2 = C;
-  const ohne = S.neuesSpiel({ seed: 7, galaxien: 4, testspieler: 1, npcs: 0, auffuellen: 12, npcAlleEinheiten: true });
+  const ohne = S.neuesSpiel({ seed: 7, galaxien: 4, testspieler: 1, npcs: 0, auffuellen: C.GALAXIE_MAX_SPIELER, npcAlleEinheiten: true });
   for (let i = 0; i < C2.TEST_ANGRIFF_INTERVALL * 3; i++) S.tick(ohne);
   assert.ok(!ohne.flotten.some((f) => f.auftrag === 'angriff' && ohne.spieler[f.besitzer].npc), 'NPC greift ohne Schalter an');
-  const s = S.neuesSpiel({ seed: 7, galaxien: 4, testspieler: 1, npcs: 0, auffuellen: 12, npcAlleEinheiten: true, testAngriffe: true });
+  const s = S.neuesSpiel({ seed: 7, galaxien: 4, testspieler: 1, npcs: 0, auffuellen: C.GALAXIE_MAX_SPIELER, npcAlleEinheiten: true, testAngriffe: true });
   const angr = s.flotten.filter((f) => f.auftrag === 'angriff');
   assert.ok(angr.length >= 2, 'keine Start-Wellen');
   // je Ziel: mehrere Angreifer aus einer anderen Galaxie, gleiche Ankunft
@@ -894,14 +894,15 @@ pruefe('[N] Blockieren: keine Briefe, keine Privatchats, Chatnachrichten ausgebl
 });
 
 
-pruefe('[Test] Galaxien mit NPCs auffüllen: jede Galaxie hat danach 12 Mitglieder', () => {
-  const s = S.neuesSpiel({ testspieler: 4, npcs: 0, galaxien: 5, seed: 11, auffuellen: 12, npcAlleEinheiten: true });
-  for (const g of s.galaxien) assert.strictEqual(S.mitglieder(s, g.id).length, 12);
+pruefe('[Test] Galaxien mit NPCs auffüllen: jede Galaxie ist danach voll (8 Mitglieder)', () => {
+  assert.strictEqual(C.GALAXIE_MAX_SPIELER, 8); // [N] höchstens 8 Spieler je Galaxie
+  const s = S.neuesSpiel({ testspieler: 4, npcs: 0, galaxien: 5, seed: 11, auffuellen: C.GALAXIE_MAX_SPIELER, npcAlleEinheiten: true });
+  for (const g of s.galaxien) assert.strictEqual(S.mitglieder(s, g.id).length, C.GALAXIE_MAX_SPIELER);
   assert.strictEqual(Object.values(s.spieler).filter((p) => !p.npc).length, 4);
   // Mit "alle Einheiten" haben NPCs gleich Verteidigung gebaut
   assert.ok(Object.values(s.spieler).some((p) => p.npc && Object.values(p.einheiten).some((n) => n > 0)));
   // Nochmal auffüllen ändert nichts
-  assert.strictEqual(S.auffuellen(s, 12), 0);
+  assert.strictEqual(S.auffuellen(s, C.GALAXIE_MAX_SPIELER), 0);
 });
 
 

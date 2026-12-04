@@ -24,7 +24,7 @@
     START_KRISTALL: 300000, // [PLATZHALTER]
     START_ROBOTER_METALL: 30, // [PLATZHALTER]
     START_ROBOTER_KRISTALL: 30, // [PLATZHALTER]
-    GALAXIE_MAX_SPIELER: 12, // [N] bis zu 12 Spieler je Galaxie
+    GALAXIE_MAX_SPIELER: 8, // [N] bis zu 8 Spieler je Galaxie (vorher 12)
     STEUER_MAX_PROZENT: 40, // [N] Steuersatz 0 bis 40 %, legt der Kommandant fest
 
     // ---------------------------------------------------------------
