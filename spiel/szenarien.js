@@ -72,9 +72,11 @@
         const sp = s.spieler[ich];
         const opfer = normal(s).filter((q) => q.galaxie === sp.galaxie && q.id !== ich);
         if (!opfer.length) fehler('In deiner Galaxie ist sonst niemand.');
-        const o = wahl(opfer), r = angriff(s, o.id, 2, 8);
+        // so, dass eine Verteidigung aus der Galaxie noch rechtzeitig ankommt (Flug + 4 Ticks)
+        const t = S.flugzeit(s, ich, 'verteidigung', true) + 4;
+        const o = wahl(opfer), r = angriff(s, o.id, 2, t);
         const sicht = S.gebaeudeWirkt(s, s.galaxien.find((g) => g.id === sp.galaxie), 'operationszentrale') ? '' : ' Sehen kannst du das nur mit der Operationszentrale (Gebäude & Kasse).';
-        return namen(r.leute) + ' greifen ' + o.name + ' an. Ankunft in 8 Ticks: Zeit zum Verteidigen.' + sicht;
+        return namen(r.leute) + ' greifen ' + o.name + ' an. Ankunft in ' + t + ' Ticks: Zeit zum Verteidigen (dein Flug dauert ' + (t - 4) + ' Ticks).' + sicht;
       } },
     { key: 'gemeinsam', gruppe: 'Kampf', name: 'Gemeinsamer Angriff läuft', text: 'Ein Einsatzplan gegen ein fremdes Ziel, deine Galaxie fliegt schon mit. Du kannst zusagen.',
       los(s, ich) {

@@ -352,3 +352,15 @@ Bitte prüfen. Alles hier ist gebaut, aber so von mir ausgelegt oder mit Platzha
   die Angreifer und Verteidiger (in der eigenen Galaxie mit der Operationszentrale). * = gerade aktiv.
 - Über der Karte: die vier Taktik-Gebäude (✓ oder 🔒) sowie Summe und Durchschnitt von Punkten, Schiffen,
   Geschützen und Robotern. Die Nachricht an die ganze Galaxie steht in der rechten Spalte.
+
+**Verteidigen leichter** [Lesart]
+- In jeder angegriffenen Zeile steht ein Knopf "Verteidigen". Er öffnet das Flugfenster mit dem Verteidigungsrechner.
+- Woher der Rechner die Angreifer kennt, in dieser Reihenfolge: Militärscan des Ziels (nach dem Start der Angreifer),
+  Militärscan des Angreifers (Flotte mit passender Ankunft), sonst Einheitenscan des Angreifers (höchstens so viel).
+  Fehlt alles, steht dort der Scan-Knopf.
+- Gerechnet wird die erste Welle (alle, die gleichzeitig ankommen) mit dem echten Kampfablauf.
+  Kennt man die Roboterzahl des Ziels nicht, rechnet er mit einer Annahme und sagt das.
+- Vorschlag = kleinster gleichmäßiger Teil deiner Schiffe, mit dem kein Roboter verloren geht, plus 10 % Reserve [PLATZHALTER].
+- Rechtzeitig = spätestens 1 Tick vor dem Angriff da. Wer später kommt, kämpft im Rechner erst ab seiner Ankunft mit.
+- "Verteidigung mit der Galaxie planen" legt einen Einsatzplan an (Ankunft 1 Tick vor dem Angriff), alle in der Galaxie sehen ihn.
+- Alle/Keine: kleine Icons ⇈ und ∅, für alle Schiffe und je Schiffstyp (Flugfenster, Flottenseite, Expedition, Einsatzplaner).
