@@ -152,6 +152,41 @@
     SELTEN_GARNISON: { hektor: 150, achilles: 150, theseus: 30 }, // [PLATZHALTER] neutrale Wache am Anfang
     POSTEN_EINHEITEN: ['achilles', 'hektor', 'perseus', 'theseus', 'herakles'], // [Lesart] Posten = Geschütze
 
+    // ---------------------------------------------------------------
+    // Artefakte [N]: nach Kämpfen zu finden, zählen dauerhaft für den Finder.
+    // Fünf Stufen [N], Wirkung kleine dauerhafte Boni wie bei Bonusgalaxien [N].
+    // Alle Zahlen und Namen [PLATZHALTER].
+    // ---------------------------------------------------------------
+    ARTEFAKT_CHANCE: 0.10, // je Beteiligtem und beendetem Angriff [PLATZHALTER]
+    ARTEFAKT_STUFEN: [
+      { key: 'gewoehnlich', name: 'Gewöhnlich', farbe: '#C8D3E8', gewicht: 60, wert: 0.01 },
+      { key: 'ungewoehnlich', name: 'Ungewöhnlich', farbe: '#6FD6A8', gewicht: 25, wert: 0.02 },
+      { key: 'selten', name: 'Selten', farbe: '#4CC9F0', gewicht: 10, wert: 0.04 },
+      { key: 'episch', name: 'Episch', farbe: '#C9B8F5', gewicht: 4, wert: 0.07 },
+      { key: 'superselten', name: 'Super selten', farbe: '#F5C542', gewicht: 1, wert: 0.10 },
+    ],
+    ARTEFAKT_NAMEN: { produktion: 'Erzherz', roboterpreis: 'Zahnrad der Alten', flugzeit: 'Sternenkompass', scan: 'Schleierprisma', reparatur: 'Nanozelle', ehre: 'Heldenmedaille' },
+
+    // ---------------------------------------------------------------
+    // Flottenkommandant [N]: Erfahrung aus Kämpfen (Angriff und Verteidigung, mehr bei Siegen
+    // und gemeinsamen Aktionen), je Level ein Fähigkeitspunkt, drei Zweige, nicht alles erreichbar.
+    // Alle Zahlen [PLATZHALTER].
+    // ---------------------------------------------------------------
+    KOMMANDEUR_XP: { kampf: 10, sieg: 10, gemeinsam: 1.5 }, // je beendetem Angriff; gemeinsam = Faktor
+    KOMMANDEUR_XP_LEVEL: 50, // Level L braucht 50 × L × (L+1) / 2 Erfahrung
+    KOMMANDEUR_MAX_LEVEL: 15, // 15 Punkte, 30 Stufen insgesamt: man muss sich entscheiden
+    KOMMANDEUR_ZWEIGE: {
+      angriff: { name: 'Angriff', farbe: '#FF9F43', faehigkeiten: {
+        feuerkraft: { name: 'Feuerkraft', wert: 0.02, max: 5, text: '+2 % Feuerkraft deiner Angriffsflotten je Stufe' },
+        kapern: { name: 'Kaperung', wert: 0.05, max: 5, text: '+5 % mehr gekaperte Roboter je Stufe' } } },
+      verteidigung: { name: 'Verteidigung', farbe: '#4CC9F0', faehigkeiten: {
+        geschuetze: { name: 'Geschütze', wert: 0.02, max: 5, text: '+2 % Feuerkraft deiner Geschütze je Stufe' },
+        reparatur: { name: 'Reparatur', wert: 0.02, max: 5, text: '+2 Prozentpunkte Reparatur je Stufe' } } },
+      wirtschaft: { name: 'Wirtschaft', farbe: '#6FD6A8', faehigkeiten: {
+        produktion: { name: 'Produktion', wert: 0.01, max: 5, text: '+1 % Ertrag aus Minen und Robotern je Stufe' },
+        roboterpreis: { name: 'Roboterpreis', wert: 0.01, max: 5, text: 'Roboter 1 % billiger je Stufe' } } },
+    },
+
     // Nur Testbetrieb [N]: NPC-Gruppen greifen gemeinsam an (echtes Spiel: NPCs greifen nie an).
     TEST_ANGRIFF_INTERVALL: 12, // [PLATZHALTER] alle 12 Ticks (3 Std) eine neue Angriffswelle
     TEST_ANGRIFF_GRUPPE: [2, 4], // [PLATZHALTER] so viele NPCs fliegen gemeinsam

@@ -178,13 +178,13 @@
     ['G', 'Galaxie', '#9FDDF5', [['meinegalaxie', 'Übersicht'], ['bonusgalaxien', 'Bonusgalaxien'], ['verwaltung', 'Verwaltung & Wahl'], ['forum', 'Forum']]],
     ['A', 'Allianz', '#C9B8F5', [], 'Allianzen kommen später, mit Übersicht und eigenem Forum.'],
     ['P', 'Mein Planet', '#A8E0C8', [['planet', 'Gebäude & Roboter'], ['konstruktion', 'Konstruktion'], ['forschung', 'Forschung'], ['bauen', 'Einheiten bauen']]],
-    ['F', 'Flotten', '#4CC9F0', [['flotte', 'Flottenflug']]],
+    ['F', 'Flotten', '#4CC9F0', [['flotte', 'Flottenflug'], ['kommandeur', 'Flottenkommandant']]],
     ['S', 'Aufklärung', '#9FDDF5', [['aufklaerung', 'Scannen & Scanschutz']]],
     ['N', 'Nachrichten', '#E8E3B0', [['briefe', 'Nachrichtenfach'], ['chat', 'Chat']]],
     ['K', 'Kampf', '#FF9F43', [['kampf', 'Kampf ansehen'], ['berichte', 'Kampfberichte'], ['rechner', 'Kampfrechner']]],
     ['W', 'Werkzeuge', '#9AA8C4', [['hilfe', 'Hilfe'], ['galaxien', 'Alle Galaxien (Liste)'], ['test', 'Testwerkzeuge'], ['werte', 'Werte'], ['neu', 'Neues Spiel']]],
   ];
-  const MSYM = { meinegalaxie: 'galaxie', bonusgalaxien: 't-flagge', verwaltung: 'wahl', forum: 'forum', planet: 'planet', konstruktion: 'bau', forschung: 'forschung', bauen: 'u-hektor', flotte: 'flotte',
+  const MSYM = { kommandeur: 't-kommandeur', meinegalaxie: 'galaxie', bonusgalaxien: 't-flagge', verwaltung: 'wahl', forum: 'forum', planet: 'planet', konstruktion: 'bau', forschung: 'forschung', bauen: 'u-hektor', flotte: 'flotte',
     aufklaerung: 'scan', briefe: 'brief', kampf: 'kampf', berichte: 'kampf', rechner: 'punkte', hilfe: 'werkzeug', galaxien: 'galaxie', test: 'werkzeug', werte: 'punkte', neu: 'werkzeug' };
   const MENUE = 'browsergame-prototyp-menue2';
   let menueZustand = (() => { try { return JSON.parse(localStorage.getItem(MENUE)) || null; } catch (e) { return null; } })() || { offen: true, auf: { G: true, P: true, S: true, N: true, K: true } };
@@ -194,7 +194,8 @@
     const themen = (s.foren && s.foren['galaxie:' + s.spieler[ich].galaxie] || []).length;
     const ungelesen = S.posteingang(s, ich).filter((b) => !b.gelesen).length;
     const nBonus = S.seltenePosten(s).length;
-    const extra = { bonusgalaxien: nBonus ? nBonus + ' offen' : '', briefe: ungelesen ? ungelesen + ' neu' : '', berichte: zahlBerichte || '', forum: themen ? themen + ' Themen' : '' };
+    const kInfo = S.kommandeurInfo(s.spieler[ich]);
+    const extra = { kommandeur: kInfo.frei > 0 ? kInfo.frei + ' Punkt' + (kInfo.frei > 1 ? 'e' : '') : '', bonusgalaxien: nBonus ? nBonus + ' offen' : '', briefe: ungelesen ? ungelesen + ' neu' : '', berichte: zahlBerichte || '', forum: themen ? themen + ' Themen' : '' };
     const offen = menueZustand.offen;
     document.getElementById('reiter').className = offen ? '' : 'zu';
     const punkt = ([k, v]) => k === 'chat'
@@ -302,10 +303,13 @@
           <div class="karte-box"><span class="etikett">${ic('flotte')} Schiffe im Orbit</span>
             ${kacheln(C.SCHIFFE, 'Keine Schiffe im Orbit.')}${imBau}</div>
           ${anflug || eigene ? `<div class="karte-box"><span class="etikett">${ic('galaxie')} Flotten</span>${anflug}${eigene}</div>` : ''}
+          ${artefaktBox(p)}
+          ${kommandeurMini(p)}
           <details class="karte-box"><summary>Produktion je Tick im Detail</summary>
             <table><tr><th></th><th class="z">Metall</th><th class="z">Kristall</th></tr>
               <tr><td>Minen <span class="leise">(${esc(ek.metall.mineName)} / ${esc(ek.kristall.mineName)})</span></td><td class="z">${zahl(ek.metall.mine)}</td><td class="z">${zahl(ek.kristall.mine)}</td></tr>
               <tr><td>Bergbauroboter <span class="leise">(${rm} / ${rk} × ${C.ERTRAG_JE_ROBOTER})</span></td><td class="z">${zahl(ek.metall.roboter)}</td><td class="z">${zahl(ek.kristall.roboter)}</td></tr>
+              ${ek.metall.bonus || ek.kristall.bonus ? `<tr><td>Boni <span class="leise">(Bonusgalaxien, Artefakte, Kommandant: +${Math.round(S.bonusWert(s, p, 'produktion') * 100)} %)</span></td><td class="z">${zahl(ek.metall.bonus)}</td><td class="z">${zahl(ek.kristall.bonus)}</td></tr>` : ''}
               <tr><td>Galaxiesteuer <span class="leise">(${g.steuer || 0} %)</span></td><td class="z">− ${zahl(ek.metall.steuer)}</td><td class="z">− ${zahl(ek.kristall.steuer)}</td></tr>
               <tr><th>Summe</th><th class="z">${zahl(ek.metall.summe)}</th><th class="z">${zahl(ek.kristall.summe)}</th></tr>
               <tr><td class="leise">Pro Tag (96 Ticks)</td><td class="z leise">${zahl(ek.metall.summe * 96)}</td><td class="z leise">${zahl(ek.kristall.summe * 96)}</td></tr></table>
@@ -1070,6 +1074,57 @@
     <div class="panel"><details><summary>Mitgliederliste von ${esc(g.name)} (Tabelle)</summary>${galaxieTabelle(g.id)}</details></div>`;
   }
 
+  // ---------------- Artefakte und Flottenkommandant [N] ----------------
+  function artefaktKachel(a) {
+    const st = C.ARTEFAKT_STUFEN[a.stufe];
+    return `<span class="artefakt" style="--rar:${st.farbe}" title="${esc(C.ARTEFAKT_NAMEN[a.typ])} (${st.name}): ${esc(C.BONI[a.typ].name)} +${Math.round(st.wert * 100)} % dauerhaft. Gefunden Tick ${a.tick}${a.wo ? ' nach ' + esc(a.wo) : ''}.">
+      ${ic('t-artefakt', 'stein')}${ic(BONUS_SYM[a.typ], 'art-typ')}<small>${st.name}</small></span>`;
+  }
+  function artefaktBox(p) {
+    const liste = (p.artefakte || []).slice().sort((a, b) => b.stufe - a.stufe);
+    const summe = {};
+    for (const a of liste) summe[a.typ] = (summe[a.typ] || 0) + C.ARTEFAKT_STUFEN[a.stufe].wert;
+    return `<div class="karte-box"><span class="etikett">${ic('t-artefakt')} Artefakte <span class="leise">(${liste.length})</span></span>
+      ${liste.length ? `<div class="artefakte">${liste.map(artefaktKachel).join('')}</div>
+        <p class="klein leise">Wirkung zusammen: ${Object.entries(summe).map(([t, w]) => esc(C.BONI[t].name) + ' +' + Math.round(w * 100) + ' %').join(' · ')}</p>`
+        : '<p class="leise klein">Noch keine. Nach jedem Kampf kannst du eins finden, als Angreifer und als Verteidiger. Fünf Stufen: ' + C.ARTEFAKT_STUFEN.map((x) => `<b style="color:${x.farbe}">${x.name}</b>`).join(', ') + '.</p>'}</div>`;
+  }
+  function kommandeurMini(p) {
+    const k = S.kommandeurInfo(p);
+    const anteil = k.naechstesXp === null ? 100 : (k.xp - k.abXp) / (k.naechstesXp - k.abXp) * 100;
+    return `<a href="#" data-a="reiter" data-w="kommandeur" class="karte-box kmini">${ic('t-kommandeur', 'portrait')}
+      <div><span class="etikett">Flottenkommandant</span><b>Level ${k.level}</b>${k.frei ? ` <span class="neu">${k.frei} Punkt${k.frei > 1 ? 'e' : ''} frei</span>` : ''}
+      <div class="xpbalken"><span style="width:${anteil}%"></span></div><small class="leise">${zahl(k.xp)} Erfahrung${k.naechstesXp !== null ? ' · nächstes Level bei ' + zahl(k.naechstesXp) : ' · höchstes Level'}</small></div></a>`;
+  }
+  function kommandeurSeite() {
+    const p = s.spieler[ich];
+    const k = S.kommandeurInfo(p);
+    const anteil = k.naechstesXp === null ? 100 : (k.xp - k.abXp) / (k.naechstesXp - k.abXp) * 100;
+    const X = C.KOMMANDEUR_XP;
+    const zweige = Object.entries(C.KOMMANDEUR_ZWEIGE).map(([zk, z]) => {
+      const summe = Object.keys(z.faehigkeiten).reduce((a, fk) => a + (k.faehigkeiten[zk + '.' + fk] || 0), 0);
+      return `<div class="zweig" style="--zf:${z.farbe}"><h2>${ic(zk === 'angriff' ? 'angriff' : zk === 'verteidigung' ? 'vert' : 'kasse')} ${z.name} <span class="leise klein">${summe} Punkte</span></h2>
+        ${Object.entries(z.faehigkeiten).map(([fk, f]) => {
+          const st = k.faehigkeiten[zk + '.' + fk] || 0;
+          const voll = st >= f.max;
+          return `<div class="faehigkeit ${st ? 'hat' : ''}"><div><b>${f.name}</b> <span class="leise klein">Stufe ${st} von ${f.max}</span><br><span class="klein">${esc(f.text)}</span>
+              <div class="pips">${Array.from({ length: f.max }, (_, i) => `<span class="${i < st ? 'an' : ''}"></span>`).join('')}</div>
+              ${st ? `<small class="gut">wirkt jetzt: +${Math.round(st * f.wert * 100)} %</small>` : ''}</div>
+            <button data-a="lernen" data-w="${zk}.${fk}" ${!k.frei || voll ? 'disabled' : ''} title="${voll ? 'Höchste Stufe' : k.frei ? 'Einen Punkt ausgeben' : 'Kein freier Punkt'}">+1</button></div>`;
+        }).join('')}</div>`;
+    }).join('');
+    return `<div class="panel abschnitt kkopf">${ic('t-kommandeur', 'portrait-gross')}
+        <div style="flex:1"><h2 style="margin:0">Dein Flottenkommandant</h2>
+          <div class="bilanz" style="margin-top:6px"><div><span class="etikett">Level</span><b class="gross-wert">${k.level}</b><span class="leise klein">von ${C.KOMMANDEUR_MAX_LEVEL}</span></div>
+            <div><span class="etikett">Erfahrung</span><b class="gross-wert">${zahl(k.xp)}</b><span class="leise klein">${k.naechstesXp !== null ? 'nächstes Level bei ' + zahl(k.naechstesXp) : 'höchstes Level'}</span></div>
+            <div><span class="etikett">Freie Punkte</span><b class="gross-wert ${k.frei ? 'gut' : ''}">${k.frei}</b><span class="leise klein">${k.verteilt} vergeben</span></div></div>
+          <div class="xpbalken gross"><span style="width:${anteil}%"></span></div></div></div>
+      <div class="zweige">${zweige}</div>
+      <div class="panel"><p class="leise klein">Erfahrung gibt es am Ende jedes Angriffs, für Angreifer und Verteidiger: ${X.kampf} je Kampf, +${X.sieg} für den Sieg, ×${String(X.gemeinsam).replace('.', ',')} wenn mehrere Spieler zusammen auf einer Seite waren <span class="platz">PLATZHALTER</span>.
+        Sieg <span class="platz">Lesart</span>: Der Angreifer gewinnt, wenn er Roboter kapert oder der Gegner mehr Rohstoffwert verliert, sonst der Verteidiger.
+        Je Level ein Fähigkeitspunkt, höchstens Level ${C.KOMMANDEUR_MAX_LEVEL}. Alle Fähigkeiten zusammen haben mehr Stufen, du musst dich also entscheiden. Werte <span class="platz">PLATZHALTER</span></p></div>`;
+  }
+
   // ---------------- Bonusgalaxien [N] ----------------
   const BONUS_SYM = { produktion: 't-mine_m', roboterpreis: 't-roboter', flugzeit: 't-antrieb', scan: 't-stoerfeld', reparatur: 't-reparatur', ehre: 't-akademie' };
   function seltenStatus(g) {
@@ -1683,9 +1738,10 @@
     if (!s.spieler[ich]) ich = Object.keys(s.spieler)[0];
     document.getElementById('kopf').innerHTML = kopf();
     document.getElementById('reiter').innerHTML = menue();
-    const seiten = { bonusgalaxien: bonusSeite, hilfe: hilfeSeite, planet, konstruktion: () => techSeite('gebaeude'), forschung: () => techSeite('forschung'), meinegalaxie: meineGalaxie, aufklaerung: aufklaerungSeite, briefe: briefeSeite, verwaltung: verwaltungSeite, forum: forumSeite, bauen, flotte, galaxien, berichte, kampf: kampfSeite, rechner: rechnerSeite, test: testSeite, werte: werteSeite, neu: neuSeite };
+    const seiten = { kommandeur: kommandeurSeite, bonusgalaxien: bonusSeite, hilfe: hilfeSeite, planet, konstruktion: () => techSeite('gebaeude'), forschung: () => techSeite('forschung'), meinegalaxie: meineGalaxie, aufklaerung: aufklaerungSeite, briefe: briefeSeite, verwaltung: verwaltungSeite, forum: forumSeite, bauen, flotte, galaxien, berichte, kampf: kampfSeite, rechner: rechnerSeite, test: testSeite, werte: werteSeite, neu: neuSeite };
     // Jeder Bereich bekommt seinen eigenen Kopf mit Symbol und Farbe
     const KOEPFE = {
+      kommandeur: ['t-kommandeur', '#4CC9F0', 'Flottenkommandant', 'Sammelt Erfahrung in Kämpfen. Je Level ein Fähigkeitspunkt, für alles reicht es nicht'],
       bonusgalaxien: ['t-flagge', '#F5C542', 'Bonusgalaxien', 'Tauchen zufällig auf. Wer sie hält, bekommt mit seiner ganzen Galaxie einen Bonus'],
       verwaltung: ['wahl', '#E8E3B0', 'Galaxie verwalten', 'Kommandant wählen, Steuer, Kasse und Galaxiegebäude'],
       forum: ['forum', '#4CC9F0', 'Galaxieforum', 'Absprachen in deiner Galaxie: schreiben, antworten, lesen'],
@@ -1869,6 +1925,7 @@
     verteidigen: (id) => AKTIONEN.schnell('verteidigung|' + id),
     postenbau: (pid) => versuche(() => { const n = S.postenBauen(s, ich, pid, wert('pbTyp_' + pid), zahlWert('pbAnz_' + pid)); melde(n + ' ' + E[wert('pbTyp_' + pid)].name + ' am Posten gebaut.', true); }),
     vertreter: (id) => versuche(() => { const ja = S.ernenneVertreter(s, ich, id); melde(s.spieler[id].name + (ja ? ' ist jetzt Vertreter.' : ' ist kein Vertreter mehr.'), true); }),
+    lernen: (w) => versuche(() => { const [z, k] = w.split('.'); const n = S.faehigkeitLernen(s, ich, z, k); melde(C.KOMMANDEUR_ZWEIGE[z].faehigkeiten[k].name + ' jetzt Stufe ' + n + '.', true); }),
     bonusneu: () => versuche(() => { const id = S.seltenErscheinen(s); melde(s.spieler[id].name.replace('Posten ', '') + ' ist aufgetaucht.', true); }),
     freischalten: () => versuche(() => S.allesFreischalten(s, ich), 'Alles freigeschaltet.'),
     rueckruf: (id) => versuche(() => S.rueckruf(s, ich, id), 'Flotte kehrt um.'),

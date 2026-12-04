@@ -444,11 +444,11 @@
       const fl = gruppen[phase];
       if (!fl.length) continue;
       if (phase !== 'voll' && ohneVorfeuer) continue;
-      const verteidiger = [{ id: ziel, einheiten: { ...zp.einheiten } }];
+      const verteidiger = [zielGruppe(zp, zp.einheiten)];
       if (gal.troja > 0) verteidiger.push({ id: 'gal' + gal.id, einheiten: { troja: gal.troja } });
       // [N] Verteidigende Flotten vor Ort feuern schon 1 Tick vorher mit.
       if (phase === 'voll' || phase === 'vor1') for (const h of helfer) verteidiger.push({ id: h.id, einheiten: { ...h.einheiten } });
-      const angreifer = fl.map((f) => ({ id: f.id, einheiten: { ...f.einheiten } }));
+      const angreifer = fl.map((f) => angreiferGruppe(s, f));
       const erg = K.kampftick(C, { phase, angreifer, verteidiger, roboter: { ...zp.roboter } });
 
       // [N] Trümmerfelder: Größe [PLATZHALTER, GN] 40 % des Werts der zerstörten Angreiferschiffe.
@@ -517,6 +517,8 @@
         verteidiger: verteidiger.map((g, i) => ({ name: namenVon(s, g.id), vorher: g.einheiten, verluste: erg.verlusteVerteidiger[i] })),
         gekapert: erg.gekapert, kaperInfo: erg.kaperInfo, flottenIds: fl.map((f) => f.id),
         beteiligte: [...new Set([ziel, ...fl.map((f) => f.besitzer), ...(phase === 'voll' || phase === 'vor1' ? helfer.map((h) => h.besitzer) : [])])],
+        seiteA: [...new Set(fl.map((f) => f.besitzer))],
+        seiteV: [...new Set([ziel, ...(phase === 'voll' || phase === 'vor1' ? helfer.map((h) => h.besitzer) : [])])],
       };
       s.berichte.unshift(bericht);
       if (s.berichte.length > 300) s.berichte.length = 300;
@@ -569,9 +571,79 @@
     const g = s.galaxien.find((x) => x.id === gid);
     return g && g.boni ? g.boni.filter((b) => b.bis === null || b.bis > s.tick) : [];
   }
+  // Summe aller Boni eines Spielers: Bonusgalaxien [N] + Artefakte [N] + Flottenkommandant [N].
+  // [Lesart] Alles addiert sich.
   function bonusWert(s, sp, typ) {
     if (!s || !sp || sp.selten) return 0;
-    return aktiveBoni(s, sp.galaxie).filter((b) => b.typ === typ).length * C.BONI[typ].wert;
+    const gal = aktiveBoni(s, sp.galaxie).filter((b) => b.typ === typ).length * C.BONI[typ].wert;
+    const art = (sp.artefakte || []).filter((a) => a.typ === typ).reduce((x, a) => x + C.ARTEFAKT_STUFEN[a.stufe].wert, 0);
+    return gal + art + kommandeurWert(sp, typ);
+  }
+
+  // ---------------- Flottenkommandant [N] ----------------
+  const KZ = () => C.KOMMANDEUR_ZWEIGE;
+  const xpFuerLevel = (L) => C.KOMMANDEUR_XP_LEVEL * L * (L + 1) / 2;
+  function kommandeur(sp) {
+    sp.kommandeur = sp.kommandeur || { xp: 0, faehigkeiten: {} };
+    return sp.kommandeur;
+  }
+  function kommandeurInfo(sp) {
+    const k = kommandeur(sp);
+    let level = 0;
+    while (level < C.KOMMANDEUR_MAX_LEVEL && k.xp >= xpFuerLevel(level + 1)) level++;
+    const verteilt = Object.values(k.faehigkeiten).reduce((a, n) => a + n, 0);
+    return { xp: k.xp, level, frei: level - verteilt, verteilt, max: level >= C.KOMMANDEUR_MAX_LEVEL,
+      abXp: xpFuerLevel(level), naechstesXp: level >= C.KOMMANDEUR_MAX_LEVEL ? null : xpFuerLevel(level + 1), faehigkeiten: k.faehigkeiten };
+  }
+  // Wert einer Fähigkeit (Stufe × Wert je Stufe)
+  function faehigkeit(sp, zweig, key) {
+    if (!sp || !sp.kommandeur) return 0;
+    return (sp.kommandeur.faehigkeiten[zweig + '.' + key] || 0) * KZ()[zweig].faehigkeiten[key].wert;
+  }
+  function kommandeurWert(sp, typ) {
+    if (typ === 'produktion') return faehigkeit(sp, 'wirtschaft', 'produktion');
+    if (typ === 'roboterpreis') return faehigkeit(sp, 'wirtschaft', 'roboterpreis');
+    if (typ === 'reparatur') return faehigkeit(sp, 'verteidigung', 'reparatur');
+    return 0;
+  }
+  function faehigkeitLernen(s, id, zweig, key) {
+    const sp = s.spieler[id];
+    const z = KZ()[zweig], f = z && z.faehigkeiten[key];
+    if (!f) fehler('Unbekannte Fähigkeit.');
+    const info = kommandeurInfo(sp);
+    if (info.frei < 1) fehler('Kein freier Fähigkeitspunkt. Sammle Erfahrung in Kämpfen.');
+    const k = kommandeur(sp), name = zweig + '.' + key;
+    if ((k.faehigkeiten[name] || 0) >= f.max) fehler(f.name + ' ist schon auf der höchsten Stufe.');
+    k.faehigkeiten[name] = (k.faehigkeiten[name] || 0) + 1;
+    return k.faehigkeiten[name];
+  }
+  function erfahrungGeben(s, sp, xp, grund) {
+    if (!sp || sp.npc || xp <= 0) return;
+    const vor = kommandeurInfo(sp).level;
+    kommandeur(sp).xp += xp;
+    const nach = kommandeurInfo(sp).level;
+    if (nach > vor) systemBrief(s, sp.id, 'Flottenkommandant: Level ' + nach, 'Dein Flottenkommandant ist jetzt Level ' + nach + ' (' + grund + '). Du hast einen neuen Fähigkeitspunkt.', { art: 'system' });
+  }
+  // Kampfgruppen mit Stärke aus dem Flottenkommandanten
+  const angreiferGruppe = (s, f) => ({ id: f.id, einheiten: { ...f.einheiten }, staerke: 1 + faehigkeit(s.spieler[f.besitzer], 'angriff', 'feuerkraft'), kaperBonus: faehigkeit(s.spieler[f.besitzer], 'angriff', 'kapern') });
+  const zielGruppe = (zp, einheiten) => ({ id: zp.id, einheiten: { ...einheiten }, staerkeGeschuetz: 1 + faehigkeit(zp, 'verteidigung', 'geschuetze') });
+
+  // ---------------- Artefakte [N] ----------------
+  function artefaktWurf(s, sp, wo) {
+    if (!sp || sp.npc) return null; // [Lesart] nur Spieler finden Artefakte
+    if (zufall(s) >= C.ARTEFAKT_CHANCE) return null;
+    const summe = C.ARTEFAKT_STUFEN.reduce((a, x) => a + x.gewicht, 0);
+    let r = zufall(s) * summe, stufe = 0;
+    while (stufe < C.ARTEFAKT_STUFEN.length - 1 && r >= C.ARTEFAKT_STUFEN[stufe].gewicht) { r -= C.ARTEFAKT_STUFEN[stufe].gewicht; stufe++; }
+    const typen = Object.keys(C.BONI);
+    const typ = typen[Math.floor(zufall(s) * typen.length)];
+    const a = { id: 'a' + s.naechsteId++, typ, stufe, tick: s.tick, wo };
+    sp.artefakte = sp.artefakte || [];
+    sp.artefakte.push(a);
+    const st = C.ARTEFAKT_STUFEN[stufe];
+    systemBrief(s, sp.id, 'Artefakt gefunden: ' + C.ARTEFAKT_NAMEN[typ] + ' (' + st.name + ')',
+      'Nach dem Kampf ' + wo + ' hast du ein Artefakt gefunden: ' + C.ARTEFAKT_NAMEN[typ] + ', ' + st.name + '.\nWirkung dauerhaft: ' + C.BONI[typ].name + ' +' + Math.round(st.wert * 100) + ' %.', { art: 'system' });
+    return a;
   }
   function flugzeit(s, id, auftrag, gleicheGalaxie) {
     const f = auftrag === 'angriff' ? C.FLUG_ANGRIFF : gleicheGalaxie ? C.FLUG_VERT_GALAXIE : C.FLUG_VERT_SONST;
@@ -1247,6 +1319,21 @@
       roboter: { ...f.beute }, uebrig: Object.entries(f.einheiten).filter(([, n]) => n).map(([t, n]) => n + ' ' + E[t].name).join(', ') || 'nichts',
       ticks: teile.length, berichtIds: teile.map((b) => b.id),
     };
+    // [N] Erfahrung für den Flottenkommandanten und Artefaktfund am Ende eines Angriffs.
+    // [Lesart] Sieg Angreifer = Roboter gekapert oder Gegner verlor mehr Rohstoffwert. Je Angriffsflotte
+    //          einmal: Erfahrung und Fundwurf für ihren Besitzer und für alle Verteidiger.
+    const wertL = (liste) => liste.reduce((a, v) => a + Object.entries(v || {}).reduce((b, [ty, n]) => b + n * kosten(ty), 0), 0);
+    const siegA = f.beute.metall + f.beute.kristall > 0 || wertL(verlV) > wertL(verlA);
+    const seiteA = new Set(), seiteV = new Set();
+    for (const b of teile) { (b.seiteA || []).forEach((x) => seiteA.add(x)); (b.seiteV || []).forEach((x) => seiteV.add(x)); }
+    const X = C.KOMMANDEUR_XP;
+    const xpA = Math.round((X.kampf + (siegA ? X.sieg : 0)) * (seiteA.size > 1 ? X.gemeinsam : 1));
+    const xpV = Math.round((X.kampf + (siegA ? 0 : X.sieg)) * (seiteV.size > 1 ? X.gemeinsam : 1));
+    const wo = daten.angreifer + ' → ' + daten.ziel;
+    erfahrungGeben(s, s.spieler[f.besitzer], xpA, 'Angriff ' + wo);
+    artefaktWurf(s, s.spieler[f.besitzer], wo);
+    for (const pid of seiteV) { erfahrungGeben(s, s.spieler[pid], xpV, 'Verteidigung ' + wo); artefaktWurf(s, s.spieler[pid], wo); }
+    daten.xp = { angreifer: xpA, verteidiger: xpV, siegA };
     for (const pid of beteiligte) {
       systemBrief(s, pid, 'Abschlussbericht: ' + daten.angreifer + ' → ' + daten.ziel + ' (Tick ' + daten.von + '–' + daten.bis + ')',
         'Kampfticks: ' + daten.ticks + '\nVerluste Angreifer: ' + daten.verlusteAngreifer + '\nVerluste Verteidiger: ' + daten.verlusteVerteidiger +
@@ -1386,17 +1473,17 @@
     const zp = s.spieler[ziel];
     if (!zp) fehler('Ziel unbekannt.');
     const gal = galaxieVon(s, zp);
-    const ankunft = s.tick + C.FLUG_ANGRIFF;
+    const ankunft = s.tick + flugzeit(s, id, 'angriff', false);
     const helfer = s.flotten.filter((f) => f.ziel === ziel && f.auftrag === 'verteidigung' && f.status !== 'rueckflug')
       .map((f) => ({ id: f.id, ankunft: f.status === 'im_ziel' ? s.tick : f.ankunft, opEnde: f.opEnde, einheiten: { ...f.einheiten } }));
-    const ziel1 = { id: ziel, einheiten: { ...zp.einheiten } };
+    const ziel1 = zielGruppe(zp, zp.einheiten);
     const troja = gal.troja > 0 ? { id: 'gal', einheiten: { troja: gal.troja } } : null;
-    const a = { id: 'a', einheiten: {} };
+    const a = { ...angreiferGruppe(s, { id: 'a', besitzer: id, einheiten: {} }), einheiten: {} };
     for (const [t, n] of Object.entries(einheiten)) if (n > 0) a.einheiten[t] = Math.floor(n);
     const roboter = { ...zp.roboter };
     const schritte = [];
     const phasen = ['vor3', 'vor2', 'vor1'];
-    for (let i = 0; i < C.OP_ANGRIFF; i++) phasen.push('voll');
+    for (let i = 0; i < (zp.selten ? C.OP_ANGRIFF_SELTEN : C.OP_ANGRIFF); i++) phasen.push('voll');
     phasen.forEach((phase, i) => {
       const t = ankunft - 3 + i; // vor3 = Ankunft - 3, voll ab Ankunft
       const verteidiger = [ziel1];
@@ -1435,7 +1522,7 @@
   }
 
   const SPIEL = {
-    neuesSpiel, neuerSpieler, auffuellen, testAngriffsWelle, seltenAnlegen, seltenErscheinen, seltenVerschwinden, seltenTick, seltenEnde, postenLage, seltenePosten, aktiveBoni, bonusWert, flugzeit, eroberungPruefen, darfPostenBauen, ernenneVertreter, postenBauen, tick, punkte, roboterPreis, roboterGesamtpreis, roboterEhre, kaufeRoboter,
+    neuesSpiel, neuerSpieler, auffuellen, testAngriffsWelle, kommandeurInfo, faehigkeitLernen, erfahrungGeben, artefaktWurf, seltenAnlegen, seltenErscheinen, seltenVerschwinden, seltenTick, seltenEnde, postenLage, seltenePosten, aktiveBoni, bonusWert, flugzeit, eroberungPruefen, darfPostenBauen, ernenneVertreter, postenBauen, tick, punkte, roboterPreis, roboterGesamtpreis, roboterEhre, kaufeRoboter,
     baue, sendeFlotte, rueckruf, mitglieder, galaxieVon, globalerDurchschnitt, istNeuling, kosten,
     einkommen, techStatus, erfuellt, starteTech, brichAb, allesFreischalten, einheitForschung, macht,
     vormerken, ausSchlange, kampfVorschau, forum, forumDarf, forumThema, forumAntwort, forumBewerten,

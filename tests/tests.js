@@ -1156,5 +1156,94 @@ pruefe('[N] Häufigkeit: etwa 1 Bonusgalaxie pro Tag je 10 Galaxien', () => {
   assert.ok(n >= 75 && n <= 125, 'erschienen: ' + n); // erwartet 100 in 100 Tagen
 });
 
+console.log('\nArtefakte und Flottenkommandant');
+
+// Ein Angriff bis zum Ende: Angreifer (Galaxie 1) gegen Ziel (Galaxie 2) mit Helfer
+function kampfSpiel() {
+  const s = S.neuesSpiel({ testspieler: 4, npcs: 0, galaxien: 2, seed: 5, selten: false });
+  const ps = Object.values(s.spieler);
+  ps.forEach((p, i) => { p.galaxie = i < 2 ? 1 : 2; S.allesFreischalten(s, p.id); });
+  ps[0].einheiten.odysseus = 200; ps[0].einheiten.autolykos = 300;
+  ps[2].einheiten.hektor = 50;
+  ps[3].einheiten.jason = 50;
+  return { s, ps };
+}
+function angriffBisEnde(s, a, z, helfer) {
+  if (helfer) S.sendeFlotte(s, helfer.id, z.id, 'verteidigung', { jason: 50 }, true);
+  const f = S.sendeFlotte(s, a.id, z.id, 'angriff', { odysseus: 200, autolykos: 300 }, true);
+  for (let i = 0; i < 80 && s.flotten.some((x) => x.id === f.id && x.status !== 'rueckflug'); i++) S.tick(s);
+  return f;
+}
+
+pruefe('[N] Artefakte: nach Kämpfen gefunden, dauerhaft beim Finder, Angreifer wie Verteidiger', () => {
+  assert.deepStrictEqual(C.ARTEFAKT_STUFEN.map((x) => x.name), ['Gewöhnlich', 'Ungewöhnlich', 'Selten', 'Episch', 'Super selten']);
+  const alt = C.ARTEFAKT_CHANCE; C.ARTEFAKT_CHANCE = 1;
+  try {
+    const { s, ps } = kampfSpiel();
+    angriffBisEnde(s, ps[0], ps[2], ps[3]);
+    for (const p of [ps[0], ps[2], ps[3]]) assert.strictEqual((p.artefakte || []).length, 1, p.name);
+    assert.ok(!(ps[1].artefakte || []).length); // nicht beteiligt
+    assert.ok(s.briefe.some((b) => b.an === ps[0].id && /Artefakt gefunden/.test(b.betreff)));
+  } finally { C.ARTEFAKT_CHANCE = alt; }
+});
+
+pruefe('[N] Artefakte: Seltenheit nach Gewicht, Wirkung steigt mit der Seltenheit und zählt im Bonus', () => {
+  const ws = C.ARTEFAKT_STUFEN.map((x) => x.wert);
+  for (let i = 1; i < ws.length; i++) assert.ok(ws[i] > ws[i - 1]);
+  const alt = C.ARTEFAKT_CHANCE; C.ARTEFAKT_CHANCE = 1;
+  try {
+    const { s, ps } = kampfSpiel();
+    const n = [0, 0, 0, 0, 0];
+    for (let i = 0; i < 4000; i++) n[S.artefaktWurf(s, ps[0], 'Test').stufe]++;
+    assert.ok(n[0] > n[1] && n[1] > n[2] && n[2] > n[3] && n[3] > n[4] && n[4] > 0, n.join(','));
+    const p = ps[1];
+    p.artefakte = [{ id: 'x', typ: 'flugzeit', stufe: 4, tick: 0, wo: '' }, { id: 'y', typ: 'flugzeit', stufe: 0, tick: 0, wo: '' }];
+    assert.ok(Math.abs(S.bonusWert(s, p, 'flugzeit') - 0.11) < 1e-9);
+    assert.strictEqual(S.flugzeit(s, p.id, 'angriff', false), Math.round(C.FLUG_ANGRIFF * 0.89));
+  } finally { C.ARTEFAKT_CHANCE = alt; }
+});
+
+pruefe('[N] Flottenkommandant: Erfahrung aus Angriff und Verteidigung, mehr bei Sieg und gemeinsam', () => {
+  const { s, ps } = kampfSpiel();
+  angriffBisEnde(s, ps[0], ps[2], ps[3]);
+  const xa = S.kommandeurInfo(ps[0]).xp, xz = S.kommandeurInfo(ps[2]).xp, xh = S.kommandeurInfo(ps[3]).xp;
+  assert.ok(xa > 0 && xz > 0 && xh > 0);
+  assert.strictEqual(xz, xh);
+  const X = C.KOMMANDEUR_XP;
+  // Verteidiger waren zu zweit → Faktor gemeinsam
+  assert.ok(xz === Math.round((X.kampf) * X.gemeinsam) || xz === Math.round((X.kampf + X.sieg) * X.gemeinsam));
+  // Sieger bekommt den Siegesbonus
+  assert.ok(xa === X.kampf + X.sieg ? xz === Math.round(X.kampf * X.gemeinsam) : xz === Math.round((X.kampf + X.sieg) * X.gemeinsam));
+});
+
+pruefe('[N] Flottenkommandant: je Level ein Punkt, drei Zweige, nicht alles erreichbar', () => {
+  const { s, ps } = kampfSpiel();
+  const p = ps[0];
+  assert.deepStrictEqual(Object.keys(C.KOMMANDEUR_ZWEIGE), ['angriff', 'verteidigung', 'wirtschaft']);
+  assert.throws(() => S.faehigkeitLernen(s, p.id, 'angriff', 'feuerkraft'), /Kein freier/);
+  S.erfahrungGeben(s, p, 10 ** 9, 'Test');
+  const info = S.kommandeurInfo(p);
+  assert.strictEqual(info.level, C.KOMMANDEUR_MAX_LEVEL);
+  const alle = Object.values(C.KOMMANDEUR_ZWEIGE).reduce((a, z) => a + Object.values(z.faehigkeiten).reduce((b, f) => b + f.max, 0), 0);
+  assert.ok(alle > info.level, 'es darf nicht für alles reichen');
+  for (let i = 0; i < 5; i++) S.faehigkeitLernen(s, p.id, 'angriff', 'feuerkraft');
+  assert.throws(() => S.faehigkeitLernen(s, p.id, 'angriff', 'feuerkraft'), /höchsten Stufe/);
+  const ohne = S.einkommen(p, s).metall.summe;
+  for (let i = 0; i < 5; i++) S.faehigkeitLernen(s, p.id, 'wirtschaft', 'produktion');
+  assert.ok(S.einkommen(p, s).metall.summe > ohne);
+  for (let i = 0; i < 5; i++) S.faehigkeitLernen(s, p.id, 'verteidigung', 'geschuetze');
+  assert.strictEqual(S.kommandeurInfo(p).frei, 0);
+  assert.throws(() => S.faehigkeitLernen(s, p.id, 'angriff', 'kapern'), /Kein freier/);
+});
+
+pruefe('[N] Flottenkommandant: Feuerkraft wirkt im Kampf (mehr Abschüsse)', () => {
+  const g = (staerke) => K.kampftick(C, { phase: 'voll', angreifer: [{ id: 'a', einheiten: { jason: 1000 }, staerke }], verteidiger: [{ id: 'v', einheiten: { achilles: 100000 } }] });
+  const ohne = Object.values(g(1).verlusteVerteidiger[0]).reduce((a, b) => a + b, 0);
+  const mit = Object.values(g(1.1).verlusteVerteidiger[0]).reduce((a, b) => a + b, 0);
+  assert.ok(mit > ohne, mit + ' > ' + ohne);
+  const gs = (sg) => K.kampftick(C, { phase: 'voll', angreifer: [{ id: 'a', einheiten: { autolykos: 100000 } }], verteidiger: [{ id: 'v', einheiten: { hektor: 1000 }, staerkeGeschuetz: sg }] });
+  assert.ok(Object.values(gs(1.1).verlusteAngreifer[0]).reduce((a, b) => a + b, 0) > Object.values(gs(1).verlusteAngreifer[0]).reduce((a, b) => a + b, 0));
+});
+
 console.log('\n' + ok + ' bestanden, ' + fail + ' fehlgeschlagen.');
 process.exit(fail ? 1 : 0);

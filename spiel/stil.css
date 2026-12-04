@@ -438,3 +438,27 @@ svg.ic.riesig { width: 44px; height: 44px; }
 .bonusstatus { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .bonusstatus > svg.ic { color: #FFE08A; width: 20px; height: 20px; }
 .postenbau select { max-width: 220px; }
+
+/* ---------- Artefakte [N] ---------- */
+.artefakte { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+.artefakt { position: relative; display: inline-flex; flex-direction: column; align-items: center; width: 76px; padding: 6px 2px 4px; border: 1px solid var(--rar); border-radius: 8px; background: color-mix(in srgb, var(--rar) 10%, #0F1628); box-shadow: 0 0 8px -2px var(--rar); }
+.artefakt svg.ic.stein { width: 26px; height: 26px; color: var(--rar); }
+.artefakt svg.ic.art-typ { position: absolute; right: 4px; top: 4px; width: 14px; height: 14px; color: #fff; opacity: .85; }
+.artefakt small { font-size: 10px; color: var(--rar); white-space: nowrap; }
+/* ---------- Flottenkommandant [N] ---------- */
+.kmini { display: flex; flex-direction: row; justify-content: flex-start; gap: 12px; align-items: center; text-decoration: none; color: var(--text); }
+.kmini:hover { border-color: #4CC9F0; }
+svg.ic.portrait { width: 44px; height: 44px; color: #9FB4D6; }
+svg.ic.portrait-gross { width: 96px; height: 96px; color: #9FB4D6; background: #0B1222; border: 1px solid #2A5A70; border-radius: 10px; padding: 6px; }
+.kkopf { display: flex; gap: 16px; align-items: center; }
+.xpbalken { height: 6px; background: #1C2742; border-radius: 3px; overflow: hidden; margin: 4px 0 2px; min-width: 140px; }
+.xpbalken.gross { height: 10px; margin-top: 10px; }
+.xpbalken > span { display: block; height: 100%; background: linear-gradient(90deg, #4CC9F0, #6FD6A8); }
+.zweige { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin: 12px 0; }
+.zweig { background: #0F1628; border: 1px solid #1C2742; border-top: 3px solid var(--zf); border-radius: 12px; padding: 12px 14px; }
+.zweig h2 { margin: 0 0 8px; font-size: 17px; color: var(--zf); display: flex; gap: 6px; align-items: center; }
+.faehigkeit { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 8px 0; border-top: 1px solid #1C2742; }
+.faehigkeit.hat b { color: var(--zf); }
+.pips { display: flex; gap: 4px; margin: 5px 0 2px; }
+.pips span { width: 14px; height: 6px; border-radius: 2px; background: #1C2742; }
+.pips span.an { background: var(--zf); box-shadow: 0 0 6px var(--zf); }

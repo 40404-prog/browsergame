@@ -60,6 +60,17 @@
     return s;
   }
 
+  // Feuerkraft einer Seite: wie summe, aber je Gruppe mit Stärke-Faktor [N Flottenkommandant].
+  //   g.staerke: alle Einheiten der Gruppe, g.staerkeGeschuetz: nur Geschütze.
+  function summeFeuer(C, gruppen) {
+    const s = {};
+    for (const g of gruppen) for (const [t, n] of Object.entries(g.einheiten)) if (n > 0) {
+      const f = (g.staerke || 1) * (C.EINHEITEN[t].geschuetz ? g.staerkeGeschuetz || 1 : 1);
+      s[t] = (s[t] || 0) + n * f;
+    }
+    return s;
+  }
+
   // Verteilt "anzahl" ganzzahlig nach Gewichten (Methode des größten Rests).
   function verteile(anzahl, gewichte) {
     const total = gewichte.reduce((a, b) => a + b, 0);
@@ -119,19 +130,20 @@
     const { phase, angreifer, verteidiger } = eingabe;
     const A = summe(angreifer);
     const V = summe(verteidiger);
+    const AF = summeFeuer(C, angreifer), VF = summeFeuer(C, verteidiger);
 
     let verlusteA, verlusteV;
     if (phase === 'voll') {
       // Bei Ankunft: volle Wirkung aller Geschütze und Flotten, beide Seiten.
-      verlusteA = seiteFeuert(C, V, A, () => 1);
-      verlusteV = seiteFeuert(C, A, V, () => 1);
+      verlusteA = seiteFeuert(C, VF, A, () => 1);
+      verlusteV = seiteFeuert(C, AF, V, () => 1);
     } else {
       // Vorfeuer (erste Salve der Verteidiger, Angreifer schießen nicht zurück):
       // - Geschütze mit vorfeuer-Wert [GN-Zuordnung; N: bis 3 Ticks vorher möglich]
       // - [N] die verteidigende Flotte 1 Tick vorher
       // [GN] Jäger und Bomber des Angreifers sind in den Trägern und werden nicht getroffen.
       const idx = { vor3: 0, vor2: 1, vor1: 2 }[phase];
-      verlusteA = seiteFeuert(C, V, A,
+      verlusteA = seiteFeuert(C, VF, A,
         (t) => {
           const e = C.EINHEITEN[t];
           if (e.geschuetz) return e.vorfeuer ? e.vorfeuer[idx] : 0;
@@ -160,11 +172,14 @@
       // [Lesart] Es können höchstens so viele Roboter gekapert werden, wie Kaperschiffe
       //          nicht abgehalten wurden (Kaperschiffe minus Schutzschiffe).
       const frei = Math.max(0, kaperGesamt - schutzUeberlebt);
+      // [N Flottenkommandant] Bessere Kaperung: mehr Roboter je Tick.
+      // [Lesart] Bei gemeinsamen Angreifern gewichtet nach überlebenden Kaperschiffen.
+      const kaperFaktor = kaperGesamt > 0 ? angreifer.reduce((a, g, i) => a + (g.kaperBonus || 0) * kaperUeberlebt[i], 0) / kaperGesamt + 1 : 1;
       const r = eingabe.roboter || { metall: 0, kristall: 0 };
       const wunsch = {};
       for (const s of ['metall', 'kristall']) {
         const bestand = r[s] || 0;
-        wunsch[s] = Math.floor((bestand * C.KAPER_PROZENT_JE_TICK) / 100 + EPS);
+        wunsch[s] = Math.floor((bestand * C.KAPER_PROZENT_JE_TICK * kaperFaktor) / 100 + EPS);
       }
       // [N] Die ersten GESCHUETZTE_ROBOTER (insgesamt, beide Sorten zusammen) sind geschützt.
       // [Lesart] Wird die Beute dadurch gekürzt, wird sie anteilig auf beide Sorten verteilt.
