@@ -365,3 +365,40 @@ body.ohne-anim { animation: none; }
 #tipp { position: fixed; z-index: 40; pointer-events: none; max-width: 280px; background: #0E1528; border: 1px solid #2C3B60; border-radius: 12px; padding: 10px 12px; box-shadow: 0 8px 24px rgba(0,0,0,.5); font-size: 12px; }
 #tipp .tk { display: flex; gap: 10px; align-items: center; } #tipp .tk svg { width: 48px; height: 48px; color: var(--hell); }
 #tipp b { font-size: 14px; } #tipp ul { margin: 6px 0 0; padding-left: 16px; } #tipp li { margin: 2px 0; }
+
+/* Galaxie als kompakte Liste */
+.karte2d { min-height: 0; }
+.gliste { display: flex; flex-direction: column; gap: 3px; padding: 8px 10px; }
+.gkopf { display: grid; grid-template-columns: 1fr 330px 1fr; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--leise); padding: 2px 4px 4px; }
+.gkopf > span:nth-child(2) { text-align: center; } .gkopf > span:nth-child(3) { text-align: right; }
+.gzeile { display: grid; grid-template-columns: 1fr 330px 1fr; align-items: center; height: 40px; border-radius: 8px; cursor: pointer; border: 1px solid transparent; }
+.gzeile:nth-child(odd) { background: rgba(255,255,255,.02); }
+.gzeile:hover { background: #16213D; }
+.gzeile.ich { background: #11241D; border-color: #2F6B55; }
+.gzeile.gewaehlt { background: #1C2A4A; border-color: rgba(255,255,255,.45); }
+.gzeile.bedroht .ginfo { box-shadow: inset 0 0 0 1.5px #FF6B6B; animation: rotpuls 2s ease-in-out infinite; }
+.gzeile.kampf .ginfo { animation-duration: .9s; }
+@keyframes rotpuls { 0%,100% { box-shadow: inset 0 0 0 1.5px rgba(255,107,107,.9); } 50% { box-shadow: inset 0 0 0 1.5px rgba(255,107,107,.2), 0 0 12px rgba(255,107,107,.35); } }
+.ginfo { display: grid; grid-template-columns: 16px 20px minmax(0, 1fr) 64px 52px auto; align-items: center; gap: 6px; height: 34px; padding: 0 8px; border-radius: 8px; background: #0E1528; }
+.gdot { width: 14px; height: 14px; border-radius: 50%; box-shadow: 0 0 0 2px rgba(245,197,66,.55); }
+.gplatz { font-size: 11px; color: var(--leise); text-align: right; }
+.gname { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gzeile.ich .gname { color: var(--eigen); } .gname small { font-weight: 400; color: var(--leise); }
+.grob { color: var(--roboter); font-family: var(--titel); font-weight: 700; font-size: 13px; white-space: nowrap; }
+.grob svg.ic { width: 13px; height: 13px; margin-right: 3px; }
+.gpunkte { font-size: 11px; color: var(--leise); text-align: right; }
+.gstatus { display: flex; gap: 4px; align-items: center; font-size: 11px; white-space: nowrap; }
+.gstatus .raus { display: inline-flex; align-items: center; gap: 1px; }
+.bahn { position: relative; height: 40px; }
+.bahn::before { content: ''; position: absolute; top: 19px; left: 6px; right: 6px; border-top: 1px dashed #22304F; }
+.bahn.links::before { border-color: #3A2A1A; } .bahn.rechts::before { border-color: #1A2E44; }
+.wchip { position: absolute; display: inline-flex; align-items: center; gap: 3px; height: 22px; padding: 0 7px; border-radius: 11px; background: #0B1020; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.wchip.a { border: 1.5px solid var(--angriff); color: var(--angriff); } .wchip.v { border: 1.5px solid var(--vert); color: var(--vert); }
+.wchip.orbit.a { background: #3A1A10; border-color: #FF6B6B; color: #FFB4A0; }
+.wchip.eigen { box-shadow: 0 0 0 2px rgba(111,214,168,.6); }
+.wchip svg.schiff { width: 18px; height: 18px; } .wchip i { font-style: normal; opacity: .85; }
+@media (prefers-reduced-motion: reduce) { .gzeile.bedroht .ginfo { animation: none; } }
+body.ohne-anim .gzeile.bedroht .ginfo { animation: none; }
+@media (max-width: 1300px) { .gzeile, .gkopf { grid-template-columns: 1fr 300px 1fr; } }
+.wchip { height: 20px; padding: 0 6px; font-size: 10.5px; } .wchip svg.schiff { width: 16px; height: 16px; }
+.gkopf > span { white-space: nowrap; }
