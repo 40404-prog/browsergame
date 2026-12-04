@@ -1530,6 +1530,8 @@
   }
   function expeditionTick(s) {
     const t = s.tick;
+    // Auch wenn die Metallmine anders fertig wurde (Testwerkzeug „alles fertig“, alter Spielstand): Fund einplanen.
+    for (const sp of Object.values(s.spieler)) if (!sp.npc && !sp.selten && sp.tech && sp.tech.metallmine && !sp.sternentor && sp.sternentorFund == null) sp.sternentorFund = t + zufallInt(s, C.STERNENTOR_FUND_TICKS[0], C.STERNENTOR_FUND_TICKS[1]);
     for (const sp of Object.values(s.spieler)) if (sp.sternentorFund != null && !sp.sternentor && t >= sp.sternentorFund) {
       sp.sternentor = { gefunden: t }; sp.expTeams = 1;
       systemBrief(s, sp.id, 'Artefakt gefunden: Sternentor', 'Beim Graben für deine Metallmine sind deine Arbeiter auf ein uraltes Tor gestoßen: das Sternentor.\nDurch das Tor kannst du Expeditionen schicken, die Schiffe mitbringen (Menü Flotten → Expeditionen). Team ' + C.EXP_TEAMS[0] + ' steht bereit.', { art: 'fertig' });

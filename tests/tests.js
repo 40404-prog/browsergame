@@ -1867,5 +1867,13 @@ pruefe('[N] Testwerkzeuge: jede Situation lässt sich auf Klick erzeugen und das
   for (let i = 0; i < 40; i++) SIMU.schritt(s, ich);
   assert.ok(s.berichte.some((b) => b.tick >= s.tick - 40), 'Kämpfe ausgetragen');
 });
+pruefe('[N] Sternentor auch nach „alles fertig“ oder mit altem Spielstand', () => {
+  const { s, a } = zweiGalaxien();
+  S.allesFreischalten(s, a.id);
+  assert.ok(a.tech.metallmine && !a.sternentor);
+  for (let i = 0; i <= C.STERNENTOR_FUND_TICKS[1] + 1; i++) S.tick(s);
+  assert.ok(a.sternentor, 'Sternentor gefunden');
+  assert.ok(s.briefe.some((b) => b.an === a.id && /Sternentor/.test(b.betreff)));
+});
 console.log('\n' + ok + ' bestanden, ' + fail + ' fehlgeschlagen.');
 process.exit(fail ? 1 : 0);

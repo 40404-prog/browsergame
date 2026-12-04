@@ -262,7 +262,7 @@
     const nFund = (s.fundorte || []).filter((f) => !f.weg).length;
     const nQuestT = qAb.filter((q) => q.art === 'tech').length, nQuestE = qAb.length - nQuestT;
     const kInfo = S.kommandeurInfo(s.spieler[ich]);
-    const extra = { kommandeur: kInfo.frei > 0 ? kInfo.frei + ' Punkt' + (kInfo.frei > 1 ? 'e' : '') : '', bonusgalaxien: nBonus ? nBonus + ' offen' : '', briefe: ungelesen ? ungelesen + ' neu' : '', berichte: zahlBerichte || '', forum: themen ? themen + (themen === 1 ? ' Thema' : ' Themen') : '', sabotage: nSab ? nSab + ' gegen dich' : '', expeditionen: nFund ? nFund + ' Fundort' + (nFund > 1 ? 'e' : '') : '', konstruktion: nQuestT ? 'Belohnung' : '', bauen: nQuestE ? 'Belohnung' : '' };
+    const extra = { kommandeur: kInfo.frei > 0 ? kInfo.frei + ' Punkt' + (kInfo.frei > 1 ? 'e' : '') : '', bonusgalaxien: nBonus ? nBonus + ' offen' : '', briefe: ungelesen ? ungelesen + ' neu' : '', berichte: zahlBerichte || '', forum: themen ? themen + (themen === 1 ? ' Thema' : ' Themen') : '', sabotage: nSab ? nSab + ' gegen dich' : '', expeditionen: nFund ? nFund + ' Fundort' + (nFund > 1 ? 'e' : '') : (s.spieler[ich].sternentor && !(s.expBestenliste || []).some((x) => x.spieler === ich) && !S.expeditionenVon(s, ich).length ? 'neu' : ''), konstruktion: nQuestT ? 'Belohnung' : '', bauen: nQuestE ? 'Belohnung' : '' };
     const neu = neuigkeiten();
     if (ungelesen) neu.briefe = { text: ungelesen + ' neu', art: 'info' };
     if (kInfo.frei > 0) neu.kommandeur = { text: extra.kommandeur, art: 'gold' };

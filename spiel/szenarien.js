@@ -114,6 +114,13 @@
         if (!C.SCHIFFE.some((t) => sp.einheiten[t] > 0)) ruesten(sp, MIN_WERT / 2);
         return fo.name + ' (' + E[typ].name + ') ist offen. ' + g.name + ' fliegt schon hin. Flotten → Expeditionen.';
       } },
+    { key: 'sternentor', gruppe: 'Welt', name: 'Sternentor finden', text: 'Du findest sofort das Sternentor (sonst kurz nach der ersten Metallmine).',
+      los(s, ich) {
+        const sp = s.spieler[ich];
+        if (sp.sternentor) return 'Du hast das Sternentor schon (gefunden Tick ' + sp.sternentor.gefunden + '). Flotten → Expeditionen.';
+        sp.sternentorFund = s.tick + 1;
+        return 'Beim nächsten Tick findest du das Sternentor. Danach: Flotten → Expeditionen.';
+      } },
     { key: 'sabotage', gruppe: 'Aufklärung', name: 'Sabotage gegen mich', text: 'Ein fremder Spieler legt deine Metallmine lahm.',
       los(s, ich) {
         const sp = s.spieler[ich];
