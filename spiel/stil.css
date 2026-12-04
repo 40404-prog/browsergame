@@ -960,3 +960,51 @@ svg.gb.gb-gross { width: 40px; height: 40px; vertical-align: middle; margin-righ
 .sz-knopf { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; white-space: normal; padding: 10px 12px; border-radius: 10px; background: #111A30; border: 1px solid #22304F; color: var(--text); cursor: pointer; }
 .sz-knopf:hover { border-color: #4CC9F0; background: #14203A; }
 .sz-knopf small { color: var(--leise, #8A96B3); font-size: 12px; line-height: 1.35; }
+
+/* Animierte Pixelbilder je Item [N] */
+.pxbild { image-rendering: pixelated; overflow: visible; flex: none; display: inline-block; vertical-align: middle; }
+.pxbild g, .pxbild rect { transform-box: fill-box; }
+.pxrahmen { display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; background: radial-gradient(circle at 50% 40%, #1A2440 0%, #0D1326 75%); border: 1px solid var(--rand); padding: 6px; }
+.px-bohr { animation: px-bohr .6s steps(2) infinite; }
+@keyframes px-bohr { 50% { transform: translateY(1px); } }
+.px-funkel { animation: px-funkel 1.6s steps(2) infinite; }
+@keyframes px-funkel { 50% { opacity: .2; } }
+.px-blink { animation: px-blink 1.2s steps(1) infinite; }
+@keyframes px-blink { 50% { opacity: .15; } }
+.px-fenster { animation: px-fenster 4s steps(1) infinite; }
+@keyframes px-fenster { 60% { opacity: .2; } }
+.px-hoch { animation: px-hoch 1.4s steps(2) infinite; }
+@keyframes px-hoch { 50% { transform: translateY(-1px); } }
+.px-schweb { animation: px-schweb 1.8s steps(2) infinite; }
+@keyframes px-schweb { 50% { transform: translateY(-1px); } }
+.px-flamme { animation: px-flamme .25s steps(2) infinite; }
+@keyframes px-flamme { 50% { opacity: .45; transform: translateX(1px); } }
+.px-schwing { animation: px-schwing 2.4s steps(4) infinite alternate; transform-origin: 1px 14px; }
+@keyframes px-schwing { to { transform: translateX(2px); } }
+.px-rauch { animation: px-rauch 1.8s steps(4) infinite; }
+@keyframes px-rauch { from { transform: translateY(0); opacity: .9; } to { transform: translateY(-4px); opacity: 0; } }
+.px-puls { animation: px-puls 1.6s steps(3) infinite; }
+@keyframes px-puls { 50% { opacity: .25; } }
+.px-dreh { animation: px-dreh 2s steps(8) infinite; transform-box: view-box !important; }
+.px-dreh-langsam { animation: px-dreh 6s steps(6) infinite alternate; transform-box: view-box !important; }
+@keyframes px-dreh { to { transform: rotate(360deg); } }
+.px-funke { animation: px-funkel .4s steps(2) infinite; }
+.px-flagge { animation: px-flagge 1s steps(2) infinite; }
+@keyframes px-flagge { 50% { transform: translateX(1px); } }
+.px-tor { animation: px-tor 3s steps(3) infinite alternate; transform-origin: top; }
+@keyframes px-tor { to { transform: scaleY(.34); } }
+.px-schuss { animation: px-schuss .9s steps(4) infinite; }
+@keyframes px-schuss { from { transform: translateX(0); opacity: 1; } to { transform: translateX(4px); opacity: 0; } }
+.px-strahl { animation: px-funkel .5s steps(2) infinite; }
+.px-hin { animation: px-hin 1.6s steps(4) infinite alternate; }
+@keyframes px-hin { from { transform: translateX(-3px); } to { transform: translateX(3px); } }
+.px-blase { animation: px-blase 1.5s steps(4) infinite; }
+@keyframes px-blase { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-5px); opacity: 0; } }
+.px-rueckstoss { animation: px-rueckstoss 1.2s steps(1) infinite; }
+@keyframes px-rueckstoss { 90% { transform: translateX(-1px); } }
+.px-muendung { opacity: 0; animation: px-muendung 1.2s steps(1) infinite; }
+@keyframes px-muendung { 90% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .pxbild * { animation: none !important; } }
+.mit-px { display: flex; align-items: center; gap: 10px; }
+.laufend .pxrahmen { margin-right: 4px; }
+#fertigToast .pxbild { margin-right: 2px; }

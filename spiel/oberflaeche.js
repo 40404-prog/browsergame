@@ -101,9 +101,9 @@
     zeichne();
     // Bau-Feedback: kurz aufleuchten, was fertig geworden ist
     const fertig = [];
-    for (const k of [vorher.k, vorher.f]) if (k && p.tech[k]) fertig.push([techSymbol(k), T[k].name]);
-    for (const b of vorher.bau) if (!p.bau.includes(b)) fertig.push(['u-' + b.typ, b.anzahl + ' ' + E[b.typ].name]);
-    for (const b of s.briefe || []) if (b.an === ich && b.art === 'fertig' && b.gebaeude && !vorher.briefe.has(b.id)) fertig.push([null, b.betreff.replace(/ fertig:/, ':'), tic(b.gebaeude)]);
+    for (const k of [vorher.k, vorher.f]) if (k && p.tech[k]) fertig.push([techSymbol(k), T[k].name, pxb(k, 36)]);
+    for (const b of vorher.bau) if (!p.bau.includes(b)) fertig.push(['u-' + b.typ, b.anzahl + ' ' + E[b.typ].name, pxb(b.typ, 36)]);
+    for (const b of s.briefe || []) if (b.an === ich && b.art === 'fertig' && b.gebaeude && !vorher.briefe.has(b.id)) fertig.push([null, b.betreff.replace(/ fertig:/, ':'), pxb(b.gebaeude, 36)]);
     if (fertig.length) zeigeFertig(fertig);
   }
   function zeigeFertig(liste) {
@@ -590,7 +590,7 @@
     }).join('');
     const wartet = !laufend && q.length ? `<p class="warn">${wartetText(p, q[0])}</p>` : '';
     const oben = `<div class="panel abschnitt"><h2>${wort}: läuft und geplant</h2>
-      ${laufend ? `<div class="laufend"><div><span class="etikett">Läuft gerade</span><br><b class="gross-wert">${T[laufend.key].name}</b></div>
+      ${laufend ? `<div class="laufend"><span class="pxrahmen">${pxb(laufend.key, 64)}</span><div><span class="etikett">Läuft gerade</span><br><b class="gross-wert">${T[laufend.key].name}</b></div>
         <div>${fortschritt(laufend.start, laufend.fertig)} fertig in <b>${tickText(laufend.fertig - s.tick)}</b> <span class="leise">(Tick ${laufend.fertig})</span></div>
         <button data-a="abbruch" data-w="${slot}" title="Nicht Verbautes zurück plus 20 % des Verbauten (GN). Was darauf aufbaut, fliegt aus der Warteschlange.">Abbrechen</button></div>`
         : `<p class="leise">Gerade läuft keine ${wort}.</p>`}
@@ -602,7 +602,7 @@
       const b = T[k];
       const jetzt = !laufend && !q.length && S.techStatus(p, k) === 'moeglich' && !fehltText(p, b.kosten.metall, b.kosten.kristall);
       const offen = b.braucht.filter((x) => !S.erfuellt(p, x)).map((x) => T[x].name);
-      return `<div class="karte"><h3>${tic(k)} ${b.name}${b.oder ? ' <span class="warn" title="Du kannst nur eines aus dieser Gruppe wählen">oder</span>' : ''}</h3>
+      return `<div class="karte"><h3 class="mit-px">${pxb(k, 36)} ${b.name}${b.oder ? ' <span class="warn" title="Du kannst nur eines aus dieser Gruppe wählen">oder</span>' : ''}</h3>
         <p class="leise klein">${esc(b.wirkung || 'noch ohne Wirkung im Prototyp')}</p>
         <p class="werte"><b>${zahl(b.kosten.metall)}</b> Metall · <b>${zahl(b.kosten.kristall)}</b> Kristall<br><span class="leise">Dauer ${tickText(b.dauer)}</span></p>
         ${art === 'gebaeude' ? questChip(questsFuer('tech').find((x) => x.key === k || (x.oder || []).includes(k))) : ''}
@@ -1560,7 +1560,7 @@
         : darf ? `<button data-a="${aktion}" data-w="${key}" class="mini" ${bau || fehlt ? 'disabled' : ''} title="${fehlt ? 'Erst ' + esc(liste[b.braucht].name) : bau ? 'Es wird schon gebaut' : kosten}">${st ? 'Ausbauen' : 'Bauen'} (${kosten})</button>` : '';
       const wirkt = st ? gebaeudeWirkung(key, st) : '';
       const frisch = ebene.gebaeudeFertig && ebene.gebaeudeFertig.key === key && s.tick - ebene.gebaeudeFertig.tick <= 4;
-      return `<div class="gebaeude ${st ? 'hat' : ''} ${fehlt ? 'gesperrt' : ''}${frisch ? ' frisch' : ''}">${tic(key)}<div><b>${esc(b.name)}</b>${b.stufen > 1 ? ` <span class="leise klein">Stufe ${st} von ${b.stufen}</span>` : st ? ' <span class="gut klein">gebaut</span>' : ''}${frisch ? ' <span class="nmarke n-gut">gerade fertig</span>' : ''}
+      return `<div class="gebaeude ${st ? 'hat' : ''} ${fehlt ? 'gesperrt' : ''}${frisch ? ' frisch' : ''}">${pxb(key, 40)}<div><b>${esc(b.name)}</b>${b.stufen > 1 ? ` <span class="leise klein">Stufe ${st} von ${b.stufen}</span>` : st ? ' <span class="gut klein">gebaut</span>' : ''}${frisch ? ' <span class="nmarke n-gut">gerade fertig</span>' : ''}
         <br><span class="klein">${esc(b.text)}</span>${fehlt ? `<br><span class="leise klein">braucht ${esc(liste[b.braucht].name)}</span>` : ''}${wirkt ? `<div class="wirkt">${ic('vert')} <b>Wirkt jetzt:</b> ${wirkt}</div>` : ''}</div><span style="flex:1"></span>${knopf}</div>`;
     }).join('') + `<p class="leise klein">Kosten und Bauzeiten <span class="platz">PLATZHALTER</span>. Eines nach dem anderen <span class="platz">Lesart</span>.</p>`;
   }
@@ -1936,7 +1936,7 @@
         : `<span class="leise">${e.kaper ? 'Kapert Bergbauroboter' : e.schutz ? 'Hält Kaperschiffe ab' : '–'}</span>`;
       const imBau = p.bau.filter((x) => x.typ === t).reduce((a, x) => a + x.anzahl, 0);
       return `<div class="ekarte ${e.geschuetz ? 'geschuetz' : 'schiff'}" data-einheit="${t}">
-        <div class="ek-kopf">${uic(t, 'gross')}<div class="ek-name"><b>${e.name}</b><small>${e.art}</small></div>
+        <div class="ek-kopf">${pxb(t, 44)}<div class="ek-name"><b>${e.name}</b><small>${e.art}</small></div>
           <div class="ek-hat" title="Vorhanden${imBau ? ', dazu ' + imBau + ' im Bau' : ''}"><b>${zahl(p.einheiten[t])}</b><small>${imBau ? '+' + zahl(imBau) + ' im Bau' : 'vorhanden'}</small></div></div>
         <div class="ek-werte"><span title="Metall je Stück">${ic('metall')} ${zahl(e.kosten.metall)}</span><span title="Kristall je Stück">${ic('kristall')} ${zahl(e.kosten.kristall)}</span><span title="Bauzeit, egal wie viele">${ic('uhr')} ${dauer(e.bauzeit)}</span></div>
         <div class="ek-ziele" title="${esc(zielText(t))}"><small>${e.ziele.length ? 'Schießt auf' : 'Aufgabe'}</small>${ziele}</div>
@@ -1954,7 +1954,7 @@
     const g = karten(C.GESCHUETZE), sch = karten(C.SCHIFFE);
     const auftraege = p.bau.map((x) => {
       const anteil = Math.max(0, Math.min(1, 1 - (x.fertig - s.tick) / Math.max(1, E[x.typ].bauzeit)));
-      return `<div class="ek-auftrag">${uic(x.typ)}<b>${zahl(x.anzahl)} × ${E[x.typ].name}</b><div class="ek-balken"><i style="width:${Math.round(anteil * 100)}%"></i></div><span class="leise klein">fertig in ${tickText(x.fertig - s.tick)}</span></div>`;
+      return `<div class="ek-auftrag">${pxb(x.typ, 32)}<b>${zahl(x.anzahl)} × ${E[x.typ].name}</b><div class="ek-balken"><i style="width:${Math.round(anteil * 100)}%"></i></div><span class="leise klein">fertig in ${tickText(x.fertig - s.tick)}</span></div>`;
     }).join('');
     return `${baustelle('einheiten')}${questLeiste('einheit')}
       ${auftraege ? `<div class="panel"><h2>${ic('bau')} Im Bau <span class="leise">(${p.bau.length} Aufträge, laufen gleichzeitig)</span></h2><div class="ek-auftraege">${auftraege}</div></div>` : ''}
@@ -2593,7 +2593,7 @@
       ${st === 'gesperrt' ? `<button data-a="wegvormerken" data-w="${k}" class="an">Ganzen Weg vormerken (${planbar.length + 1})</button>` : ''}`;
     const oderGruppe = b.oder ? Object.keys(T).filter((o) => o !== k && T[o].oder === b.oder) : [];
     return `<div class="panel abschnitt tdetail" style="--art:${ART_FARBE[b.art]}">
-      <h2>${tic(k)} ${b.name} <span class="tag">${ART_WORT[b.art]}</span> <span class="tag st-${st}">${STATUS[st][0]}</span></h2>
+      <h2 class="mit-px"><span class="pxrahmen">${pxb(k, 56)}</span> ${b.name} <span class="tag">${ART_WORT[b.art]}</span> <span class="tag st-${st}">${STATUS[st][0]}</span></h2>
       <p>${esc(b.wirkung || 'Noch ohne Wirkung im Prototyp.')}</p>
       ${b.art !== 'einheit' ? `<p class="werte"><b>${zahl(b.kosten.metall)}</b> Metall · <b>${zahl(b.kosten.kristall)}</b> Kristall · Dauer ${tickText(b.dauer)} <span class="platz">PLATZHALTER</span></p>` : ''}
       ${oderGruppe.length ? `<p class="warn">„oder“: Wer das nimmt, kann ${oderGruppe.map((o) => T[o].name).join(', ')} nicht mehr nehmen.</p>` : ''}
@@ -2623,6 +2623,8 @@
     return T[k] && T[k].art === 'forschung' ? 't-labor' : 't-kolonie';
   }
   const tic = (k, cls = '') => ic(techSymbol(k), 'pixel ' + cls);
+  // [N] animiertes Pixelbild je Item (spiel/pixelbilder.js); ohne die Datei das alte Symbol
+  const pxb = (k, px = 40) => (window.PIXEL ? window.PIXEL.bild(k, px) : E[k] ? uic(k) : tic(k));
 
   // Kopf einer Seite: farbiges Symbol, Titel, Unterzeile, rechts optional Bedienelemente
   function bereichKopf(symbol, titel, unter, rechts = '') {
