@@ -9,7 +9,8 @@
   // [N] Zwei Startarten: frisch von vorne oder ein schon laufendes Testspiel.
   const START = {
     vorne: () => S.neuesSpiel({ seed: Date.now(), galaxien: 5, npcs: 0, auffuellen: C.GALAXIE_MAX_SPIELER, ohneVorsprung: true }),
-    laufend: () => S.neuesSpiel({ seed: Date.now(), galaxien: 5, npcs: 0, auffuellen: C.GALAXIE_MAX_SPIELER, npcAlleEinheiten: true, testKommandant: true, testAngriffe: true, testAllianz: true }),
+    // [N] „voll laufendes simuliertes Spiel“: die Runde läuft schon einige Tage, alle Testspieler haben mit der Automatik gespielt.
+    laufend: () => window.SIMULATION.vorlauf(S.neuesSpiel({ seed: Date.now(), galaxien: 5, npcs: 0, auffuellen: C.GALAXIE_MAX_SPIELER, npcAlleEinheiten: true, testKommandant: true, testAngriffe: true, testAllianz: true })),
   };
   if (ersterBesuch) s = START.laufend();
   if (!ersterBesuch && !s.seltenZaehler) S.seltenAnlegen(s); // alte Spielstände bekommen eine Bonusgalaxie
@@ -94,7 +95,8 @@
   function ticks(n) {
     const p = s.spieler[ich];
     const vorher = { k: p.konstruktion && p.konstruktion.key, f: p.forschung && p.forschung.key, bau: p.bau.map((b) => b), briefe: new Set((s.briefe || []).map((b) => b.id)) };
-    for (let i = 0; i < n; i++) S.tick(s);
+    // Im simulierten Spiel spielen die anderen Testspieler mit der Automatik weiter.
+    for (let i = 0; i < n; i++) { if (s.simuliert && window.SIMULATION) window.SIMULATION.schritt(s, ich); else S.tick(s); }
     speichern();
     zeichne();
     // Bau-Feedback: kurz aufleuchten, was fertig geworden ist
@@ -3489,12 +3491,20 @@
     el.innerHTML = `<div class="startkarte"><h1>[SPIELNAME]</h1><p class="leise">Wie möchtest du spielen?</p>
       ${weiter ? `<button data-a="startweiter" class="startknopf weiter">${ic('zurueck')}<span><b>Weiter</b><small>Dein Spielstand: Tick ${weiter.tick}, ${spielzeit(weiter.tick)}</small></span></button>` : ''}
       <button data-a="startneu" data-w="vorne" class="startknopf">${ic('planet')}<span><b>Neues Spiel von vorne</b><small>Du startest bei null. NPCs füllen die Galaxien, keine Testangriffe, keine Allianz.</small></span></button>
-      <button data-a="startneu" data-w="laufend" class="startknopf">${ic('kampf')}<span><b>Laufendes Testspiel</b><small>Alles läuft schon: Angriffswellen, eine Allianz, eine Bonusgalaxie, du bist Kommandant.</small></span></button>
+      <button data-a="startneu" data-w="laufend" class="startknopf">${ic('kampf')}<span><b>Voll laufendes Spiel</b><small>Die Runde läuft schon ${window.SIMULATION.SIM.VORLAUF_TAGE} Tage: alle haben gebaut, geforscht, gekämpft und geschrieben. Die anderen Testspieler spielen weiter, NPCs greifen in Wellen an, du bist Kommandant.</small></span></button>
       <p class="leise klein">„Neu starten“ oben in der Testleiste bringt dich jederzeit hierher. Der alte Stand wird dabei überschrieben.</p></div>`;
   }
   AKTIONEN.startwahl = () => startwahl(false);
   AKTIONEN.startweiter = () => { document.getElementById('startwahl').hidden = true; };
   AKTIONEN.startneu = (art) => {
+    // Der Vorlauf dauert etwa eine Sekunde: erst Hinweis zeigen, dann rechnen.
+    const karte = document.querySelector('#startwahl .startkarte');
+    if (art === 'laufend' && karte && !karte.dataset.rechnet) {
+      karte.dataset.rechnet = '1';
+      karte.insertAdjacentHTML('beforeend', '<p class="start-rechnet">Die Runde wird simuliert …</p>');
+      setTimeout(() => { try { AKTIONEN.startneu(art); } finally { if (karte) delete karte.dataset.rechnet; } }, 30);
+      return;
+    }
     s = START[art]();
     ich = Object.values(s.spieler).find((p) => !p.npc).id;
     reiter = art === 'vorne' ? 'planet' : 'meinegalaxie';
@@ -3503,7 +3513,7 @@
     document.getElementById('startwahl').hidden = true;
     speichern();
     zeichne(false);
-    melde(art === 'vorne' ? 'Neues Spiel von vorne gestartet.' : 'Laufendes Testspiel gestartet.', true);
+    melde(art === 'vorne' ? 'Neues Spiel von vorne gestartet.' : 'Die Runde läuft schon ' + Math.round(s.tick / 96) + ' Tage. Viel Spaß!', true);
   };
 
   // Beim Laden: ein alter Spielstand, der nicht mehr passt, darf den Start nicht blockieren.

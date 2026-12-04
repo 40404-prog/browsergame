@@ -1832,5 +1832,21 @@ pruefe('[GN] Mit der Interstellaren Datenbank zählen die Scans der Galaxiemitgl
   assert.strictEqual(S.bekannteScans(s, ps[0].id, ps[2].id).geschuetz.quelle, 'datenbank');
 });
 
+pruefe('[N] Voll laufendes Spiel: Vorlauf mit Automatik, du spielst danach selbst', () => {
+  const SIMU = require('../spiel/simulation.js');
+  const s = S.neuesSpiel({ seed: 11, galaxien: 5, npcs: 0, auffuellen: C.GALAXIE_MAX_SPIELER, npcAlleEinheiten: true, testKommandant: true, testAngriffe: true, testAllianz: true });
+  SIMU.vorlauf(s, 4);
+  assert.strictEqual(s.tick, 4 * 96);
+  const ich = Object.values(s.spieler).find((p) => !p.npc);
+  assert.ok(Object.values(ich.tech).filter(Boolean).length > 5, 'hat gebaut und geforscht');
+  assert.ok(Object.values(s.spieler).filter((p) => !p.npc).every((p) => S.punkte(s, p.id) > 0));
+  assert.ok(s.berichte.length > 0, 'es wurde gekämpft');
+  assert.ok(s.briefe.every((b) => b.gelesen || b.tick >= s.tick - 96), 'alte Briefe gelesen');
+  // danach: ich spiele selbst, die Automatik lässt meinen Spieler in Ruhe
+  ich.konstruktion = null; ich.forschung = null; const m = ich.metall;
+  SIMU.schritt(s, ich.id);
+  assert.ok(!ich.konstruktion && !ich.forschung, 'meine Bauplätze bleiben leer');
+  assert.ok(ich.metall >= m, 'mein Geld wird nicht ausgegeben');
+});
 console.log('\n' + ok + ' bestanden, ' + fail + ' fehlgeschlagen.');
 process.exit(fail ? 1 : 0);

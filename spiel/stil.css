@@ -954,3 +954,5 @@ svg.gb.gb-gross { width: 40px; height: 40px; vertical-align: middle; margin-righ
 .sab-art.an { border-color: #9FDDF5; background: rgba(159,221,245,.12); color: #E6EDF7; }
 .sab-art.an .klein { color: #C9D6E8; }
 .sab-alarm { border-color: rgba(255,107,107,.6); }
+.start-rechnet { margin: 8px 0 0; color: #4CC9F0; font-weight: 600; animation: blinken 1s ease-in-out infinite alternate; }
+@keyframes blinken { from { opacity: .45; } to { opacity: 1; } }
