@@ -2715,6 +2715,94 @@
     };
   }
 
+  // ---------------- Verteidigungsrechner [N] ----------------
+  // [N] (Nuter, 04.12.2026) „automatische Berechnung, mit wie viel die Angreifer kommen, falls Scans vorhanden sind,
+  //     damit ich weiß, wie viele Schiffe verteidigen sollen“.
+  // [Lesart] Angreiferstärke je anfliegender Flotte, in dieser Reihenfolge:
+  //   1. Militärscan des Ziels (zeigt, wer es anfliegt, mit Schiffen), gemacht nach dem Start der Flotte,
+  //   2. Militärscan des Angreifers (seine Flotte unterwegs mit gleicher Ankunft), nach dem Start,
+  //   3. Einheitenscan des Angreifers: alle seine Schiffe (höchstens so viel),
+  //   sonst unbekannt. Verteidiger: was du über das Ziel weißt (wie die Kampfvorschau) plus deine eigenen
+  //   Verteidigungsflotten dort. Vorschlag: der kleinste Anteil deiner Schiffe im Orbit, mit dem kein Roboter verloren geht.
+  function angreiferBekannt(s, id, f) {
+    const v = s.spieler[f.besitzer];
+    if (f.besitzer === id) return { einheiten: { ...f.einheiten }, quelle: 'deine Flotte' };
+    const zs = bekannteScans(s, id, f.ziel).militaer;
+    if (zs && zs.bericht.tick >= f.start && zs.bericht.daten.anflug) {
+      const e = zs.bericht.daten.anflug.find((x) => x.von === v.name && x.ankunft === f.ankunft && x.auftrag === 'angriff');
+      if (e) return { einheiten: e.einheiten, quelle: 'Militärscan des Ziels', tick: zs.bericht.tick };
+    }
+    const as = bekannteScans(s, id, f.besitzer);
+    if (as.militaer && as.militaer.bericht.tick >= f.start && as.militaer.bericht.daten.raus) {
+      const e = as.militaer.bericht.daten.raus.find((x) => x.ankunft === f.ankunft);
+      if (e) return { einheiten: e.einheiten, quelle: 'Militärscan des Angreifers', tick: as.militaer.bericht.tick };
+    }
+    if (as.einheiten) return { einheiten: as.einheiten.bericht.daten.einheiten || {}, quelle: 'Einheitenscan des Angreifers (alle seine Schiffe, höchstens)', tick: as.einheiten.bericht.tick, hoechstens: true };
+    return null;
+  }
+  function simuliereAbwehr(s, zp, angreifer, verteidigerE, eigene, roboter, neu = {}, ab = 2) {
+    // neu = Schiffe, die man jetzt losschickt; ab = Phase (0 = vor3, 2 = vor1), ab der sie mitkämpfen (zu spät = später)
+    const gal = galaxieVon(s, zp);
+    const a = angreifer.map((x, i) => ({ id: 'a' + i, einheiten: { ...x } }));
+    const v = [{ id: 'v', einheiten: { ...verteidigerE }, staerkeGeschuetz: 1 }];
+    if (gal.troja > 0) v.push({ id: 'gal', einheiten: { troja: gal.troja } });
+    const hilfe = { id: 'h', einheiten: { ...eigene } };
+    const nachzug = { id: 'n', einheiten: { ...neu } };
+    const rob = { metall: roboter.metall || 0, kristall: roboter.kristall || 0 };
+    const start = rob.metall + rob.kristall;
+    const phasen = ['vor3', 'vor2', 'vor1'];
+    for (let i = 0; i < (zp.selten ? C.OP_ANGRIFF_SELTEN : C.OP_ANGRIFF); i++) phasen.push('voll');
+    phasen.forEach((phase, i) => {
+      const vert = phase === 'vor3' || phase === 'vor2' ? [...v] : [...v, hilfe];
+      if (i >= ab) vert.push(nachzug);
+      const erg = K.kampftick(C, { phase, angreifer: a, verteidiger: vert, roboter: { ...rob }, schutzProzent: roboterSchutzProzent(s, zp) });
+      a.forEach((g, i) => verlustAbziehen(g.einheiten, erg.verlusteAngreifer[i]));
+      vert.forEach((g, j) => verlustAbziehen(g.einheiten, erg.verlusteVerteidiger[j]));
+      rob.metall -= erg.gekapert.metall; rob.kristall -= erg.gekapert.kristall;
+    });
+    return { verloren: start - rob.metall - rob.kristall, eigeneRest: nachzug.einheiten };
+  }
+  function verteidigungsRechnung(s, id, ziel) {
+    const sp = s.spieler[id], zp = s.spieler[ziel];
+    if (!zp) fehler('Ziel unbekannt.');
+    const angriffe = s.flotten.filter((f) => f.ziel === ziel && f.auftrag === 'angriff' && f.status !== 'rueckflug' && flotteSichtbar(s, id, f));
+    if (!angriffe.length) return { angriffe: 0 };
+    // die nächste Welle: alle, die als Erste ankommen (oder schon im Orbit sind)
+    const erste = Math.min(...angriffe.map((f) => (f.status === 'im_ziel' ? s.tick : f.ankunft)));
+    const welle = angriffe.filter((f) => (f.status === 'im_ziel' ? s.tick : f.ankunft) === erste);
+    const bekannt = welle.map((f) => ({ f, b: angreiferBekannt(s, id, f) }));
+    const unbekannt = bekannt.filter((x) => !x.b).map((x) => ({ id: x.f.besitzer, name: s.spieler[x.f.besitzer].name }));
+    const an = id === ziel ? { einheiten: { ...zp.einheiten }, roboter: { ...zp.roboter } } : vorschauAnnahme(s, id, ziel);
+    const verteidigerE = {};
+    for (const [t, n] of Object.entries(an.einheiten || {})) if (E[t] && !E[t].nurGalaxie && n > 0) verteidigerE[t] = Math.floor(n);
+    // [Lesart] Roboterzahl unbekannt: gerechnet wird mit ROBOTER_ANNAHME, damit man sieht, ob Kaperschiffe durchkommen.
+    const roboterUnbekannt = id !== ziel && !(an.quellen && an.quellen.roboter);
+    const roboter = roboterUnbekannt ? { metall: C.GESCHUETZTE_ROBOTER + 1000, kristall: 1000 } : an.roboter || { metall: 0, kristall: 0 };
+    const schonDa = {};
+    for (const f of s.flotten.filter((x) => x.besitzer === id && x.ziel === ziel && x.auftrag === 'verteidigung' && x.status !== 'rueckflug')) for (const [t, n] of Object.entries(f.einheiten)) schonDa[t] = (schonDa[t] || 0) + n;
+    const flug = flugzeit(s, id, 'verteidigung', zp.galaxie === sp.galaxie);
+    const rechtzeitig = id === ziel || s.tick + flug <= erste - 1; // [Lesart] spätestens 1 Tick vorher, wie das Vorfeuer der Flotte
+    // Phase, ab der neu losgeschickte Schiffe mitkämpfen: Phase i entspricht Tick (erste - 3 + i)
+    const ab = Math.max(2, s.tick + flug - erste + 3);
+    const ergebnis = { angriffe: angriffe.length, welle: welle.length, ankunft: erste, bekannt: bekannt.filter((x) => x.b).map((x) => ({ id: x.f.besitzer, name: s.spieler[x.f.besitzer].name, einheiten: x.b.einheiten, quelle: x.b.quelle, tick: x.b.tick, hoechstens: !!x.b.hoechstens })), unbekannt, rechtzeitig, flug, roboter: (roboter.metall || 0) + (roboter.kristall || 0), roboterUnbekannt, quellen: an.quellen || {} };
+    if (!ergebnis.bekannt.length) return ergebnis;
+    const angreifer = ergebnis.bekannt.map((x) => x.einheiten);
+    const orbit = {};
+    if (id !== ziel) for (const t of C.SCHIFFE) if (sp.einheiten[t] > 0 && !E[t].nurGalaxie) orbit[t] = sp.einheiten[t];
+    const teil = (x) => { const o = {}; for (const [t, n] of Object.entries(orbit)) { const m = Math.ceil(n * x); if (m > 0) o[t] = m; } return o; };
+    ergebnis.ohne = simuliereAbwehr(s, zp, angreifer, verteidigerE, schonDa, roboter).verloren;
+    if (id === ziel) return ergebnis;
+    ergebnis.mitAllen = simuliereAbwehr(s, zp, angreifer, verteidigerE, schonDa, roboter, orbit, ab).verloren;
+    if (ergebnis.ohne === 0) ergebnis.vorschlag = {};
+    else if (ergebnis.mitAllen > 0) ergebnis.vorschlag = null;
+    else {
+      let lo = 0, hi = 1;
+      for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (simuliereAbwehr(s, zp, angreifer, verteidigerE, schonDa, roboter, teil(m), ab).verloren === 0) hi = m; else lo = m; }
+      ergebnis.vorschlag = teil(Math.min(1, hi * 1.1)); // [Lesart] 10 % Sicherheitsaufschlag
+    }
+    return ergebnis;
+  }
+
   // [N] Ehre für erfolgreiche Verteidigung.
   // [Lesart] Erfolgreich = der Angreifer hat keinen einzigen Roboter gekapert
   //          (Flotte zieht ab oder wurde ganz vernichtet).
@@ -2736,7 +2824,7 @@
     einkommen, techStatus, erfuellt, starteTech, brichAb, allesFreischalten, einheitForschung, macht,
     vormerken, ausSchlange, kampfVorschau, vorschauAnnahme, verlauf, ranglisten, allianzPraesentation, allianzInfo, SCANRICHTUNG, allianzScannerErnennen, allianzScannerEntfernen, allianzSVBauen, allianzSVVerteilen, allianzSVFuer, forum, forumDarf, forumThema, forumModerator, forumAendern, forumLoeschen, forumThemaLoeschen, forumLogbuch, forumAntwort, forumBewerten,
     SCANS, kannScan, blockerVon, genauigkeit, baueAufklaerung, scanne, letzterScan, scanLink, scanNachId, offenSichtbar, GEBAEUDE_SICHT, scanEinfuegen, bekannteScans,
-    sendeBrief, berichtNachId, posteingang, postausgang, briefLesen, briefLoeschen, briefeLoeschen, briefSpeichern, briefKategorie,
+    verteidigungsRechnung, angreiferBekannt, sendeBrief, berichtNachId, posteingang, postausgang, briefLesen, briefLoeschen, briefeLoeschen, briefSpeichern, briefKategorie,
     blockieren, blockiert, privatKanal, chatDarf, chatLesen, chatSchreiben, privatChats,
     waehle, kommandantErmitteln, istKommandant, setzeTestKommandant, setzeSteuer, steuerSatz, steuerText, flotteSichtbar, galaxieGestalten, umzugKosten, umzugBedingungen, umziehen, sabotieren, sabotageChance, sabotageAktiv, sabotageGegen, gebaeudeWirkt, expFaktor, expChancen, expRisiko, teamKosten, expTeams, expeditionenVon, teamEinstellen, expeditionStarten, fundortAnfliegen, planAnlegen, planZusagen, planAbsagen, planStarten, planLoeschen, planeFuer, planAbflug, planMitglieder, bauquestSumme, bauquestBelohnung, bauquestsPruefen, bauquests, bauquestAbholen, galaxieBaut, stimmeAusschluss, setzeInaktiv,
   };

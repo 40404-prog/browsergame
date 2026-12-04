@@ -278,10 +278,10 @@ body.ohne-anim svg.kampf2d .blitz, body.ohne-anim svg.kampf2d .beam { animation:
 .sf-ankunft { font-size: 13px; } .sf-ankunft b { font-family: var(--titel); font-size: 18px; }
 .sf-hinweis { font-size: 12px; padding: 8px 10px; border-radius: 8px; background: #1A2440; border: 1px dashed #3A4A70; }
 .sf-liste { display: flex; flex-direction: column; gap: 4px; max-height: 300px; overflow-y: auto; }
-.sf-zeile { display: grid; grid-template-columns: 22px 1fr 84px auto; align-items: center; gap: 8px; color: var(--text); font-size: 13px; padding: 3px 0; border-bottom: 1px solid #1A2540; }
+.sf-zeile { display: grid; grid-template-columns: 22px 1fr 72px auto auto; align-items: center; gap: 8px; color: var(--text); font-size: 13px; padding: 3px 0; border-bottom: 1px solid #1A2540; }
 .sf-zeile small { display: block; font-size: 11px; color: var(--leise); }
 .sf-zeile svg.ic { width: 20px; height: 20px; }
-.sf-zeile input { width: 84px; }
+.sf-zeile input { width: 72px; }
 .sf-vorschau { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .sf-vorschau > div { background: #0E1528; border: 1px solid var(--rand); border-radius: 8px; padding: 6px 8px; }
 .sf-vorschau small { display: block; font-size: 11px; color: var(--leise); }
@@ -1033,3 +1033,10 @@ svg.gb.gb-gross { width: 40px; height: 40px; vertical-align: middle; margin-righ
 .ds-flug.vert .ds-balken i { background: var(--vert); }
 .ds-stand { display: inline-block; margin: 2px 0 6px; padding: 3px 8px; border-radius: 8px; background: #14203A; border: 1px solid #2A5A70; font-size: 12px; font-weight: 600; color: var(--hell); }
 .ds-stand.alt { border-color: var(--warn); color: var(--warn); }
+/* Verteidigungsrechner und Alle/Keine-Icons [N] */
+.vr-box { border: 1px solid #2A5A70; background: #0F1E33; border-radius: 10px; padding: 8px 10px; margin: 6px 0; font-size: 13px; }
+.vr-box p { margin: 4px 0; }
+.vr-liste { margin: 4px 0; padding-left: 18px; font-size: 12px; }
+.ikon { padding: 2px 7px; font-size: 12px; min-width: 0; border-radius: 6px; line-height: 1.4; }
+.typwahl { display: inline-flex; gap: 2px; margin-left: 4px; }
+.typwahl .ikon { padding: 0 5px; font-size: 11px; }

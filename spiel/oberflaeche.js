@@ -1138,6 +1138,7 @@
         ...raus.map((f) => { const z = s.spieler[f.ziel], wann = f.status === 'im_ziel' ? 'Orbit' : (f.ankunft - s.tick) + ' T';
           return `<span class="raus ${f.auftrag === 'angriff' ? 'c-angr' : 'c-vert'}" title="${esc((f.auftrag === 'angriff' ? 'Greift an: ' : 'Verteidigt: ') + z.name + ' (' + z.galaxie + ':' + z.platz + ') · ' + (f.status === 'im_ziel' ? 'im Orbit' : 'Ankunft in ' + tickText(f.ankunft - s.tick)))}">${ic(f.auftrag === 'angriff' ? 'angriff' : 'vert')}${z.galaxie}:${z.platz} <b>${wann}</b></span>`; }),
         !tzSicht ? `<span class="leise" title="Wohin seine Flotten fliegen, zeigt das Taktikzentrum">🔒</span>` : '',
+        bedroht && q.id !== ich ? `<button class="ikon vert" data-a="verteidigen" data-w="${q.id}" title="${esc(q.name)} verteidigen: Fenster mit Rechner öffnen">${ic('vert')} Verteidigen</button>` : '',
       ].join('');
       return `<div class="gzeile${gewaehlt ? ' gewaehlt' : ''}${ichSelbst ? ' ich' : ''}${bedroht ? ' bedroht' : ''}${kampf ? ' kampf' : ''}" data-a="galwahl" data-w="${q.id}" role="button" tabindex="0">
         <div class="bahn links">${chips(q.id, 'angriff')}</div>
@@ -1228,6 +1229,29 @@
     return `<div class="karte-box wellen"><span class="etikett">${ic('kampf')} Angriffe und Verteidigung in dieser Galaxie</span>${zeilen}
       <span class="leise klein">Gleiches Ziel und gleiche Ankunft = eine Welle. Ein Angriffsflug dauert ${tickText(C.FLUG_ANGRIFF)}, wer jetzt mitfliegt, kommt in ${C.FLUG_ANGRIFF} T an.</span></div>`;
   }
+  // [N] Verteidigungsrechner im Verteidigungsfenster: mit wie viel die Angreifer kommen (laut Scans), was nötig ist, Schnellknopf.
+  function verteidigungsBox(z) {
+    let r;
+    try { r = S.verteidigungsRechnung(s, ich, z.id); } catch (e) { return ''; }
+    if (!r.angriffe) return '<div class="vr-box"><b>Verteidigungsrechner</b><p class="leise klein">Gerade greift niemand an, den du siehst.</p></div>';
+    const wann = r.ankunft <= s.tick ? 'kämpft schon im Orbit' : 'kommt in ' + tickText(r.ankunft - s.tick);
+    const bek = r.bekannt.map((x) => `<li><b>${esc(x.name)}</b>: ${einheitenText(x.einheiten)} <span class="leise klein">(${esc(x.quelle)}${x.tick != null ? ', Tick ' + x.tick : ''})</span></li>`).join('');
+    const unb = r.unbekannt.map((x) => `<li><b>${esc(x.name)}</b>: unbekannt <button class="mini" data-a="blurscan" data-w="${x.id}|militaer">${ic('scan')} Militärscan</button> <button class="mini" data-a="blurscan" data-w="${x.id}|einheiten">${ic('scan')} Einheitenscan</button></li>`).join('');
+    let urteil = '';
+    if (r.bekannt.length) {
+      const rob = r.roboterUnbekannt ? ' <span class="leise">(Roboterzahl unbekannt, gerechnet mit einer Annahme)</span>' : '';
+      if (r.vorschlag && !Object.keys(r.vorschlag).length) urteil = `<p class="gut">Ohne deine Hilfe geht nach Rechnung kein Roboter verloren.${rob}</p>`;
+      else if (r.vorschlag) urteil = `<p>Ohne Hilfe: <b class="schlecht">${zahl(r.ohne)} Roboter verloren</b>.${rob}<br>Das reicht, damit keiner verloren geht: <b>${einheitenText(r.vorschlag)}</b> <span class="leise klein">(mit 10 % Reserve)</span></p>
+        <div class="zeile"><button class="mini" data-a="vrvorschlag">Vorschlag eintragen</button><button class="vert" data-a="vrsenden">${ic('vert')} Vorschlag sofort losschicken</button></div>`;
+      else urteil = `<p>Ohne Hilfe: <b class="schlecht">${zahl(r.ohne)} Roboter verloren</b>, mit allen deinen Schiffen noch <b class="schlecht">${zahl(r.mitAllen)}</b>.${rob} Allein reicht es nicht: plane die Verteidigung mit der Galaxie.</p>`;
+    }
+    return `<div class="vr-box"><b>${ic('kampf')} Verteidigungsrechner</b> <span class="leise klein">Angriff ${wann}${r.welle > 1 ? ', ' + r.welle + ' Flotten gemeinsam' : ''}</span>
+      <p class="klein ${r.rechtzeitig ? 'gut' : 'schlecht'}">${r.rechtzeitig ? 'Du schaffst es rechtzeitig' : 'Du kommst zu spät'} (Flug ${tickText(r.flug)}).</p>
+      <ul class="vr-liste">${bek}${unb}</ul>
+      ${r.bekannt.length ? '' : '<p class="leise klein">Ohne Scan der Angreifer kann nichts berechnet werden.</p>'}${urteil}
+      <div class="zeile"><button class="mini" data-a="vrplanen" data-w="${z.id}" title="Einsatzplan für die Galaxie: alle sehen, wer was schickt">${ic('uhr')} Verteidigung mit der Galaxie planen</button></div>
+      <p class="leise klein">Angreifer laut Militärscan des Ziels oder der Angreifer (nach ihrem Start), sonst Einheitenscan. Vorschlag = kleinster Teil deiner Schiffe, mit dem kein Roboter verloren geht. <span class="platz">Lesart</span></p></div>`;
+  }
   function schnellPanel() {
     if (!schnell) return '';
     const p = s.spieler[ich], z = s.spieler[schnell.ziel];
@@ -1249,7 +1273,8 @@
     if (gesperrt) return `<div class="karte-box schnellflug ${angr ? 'angr' : 'vert'}">${kopf}${slots}<p class="klein schlecht">${gesperrt}</p><button data-a="reiter" data-w="flotte">${ic('flotte')} Zu meinen Flotten</button></div>`;
     const v = schnell.werte || {};
     const zeilen = schiffe.map((t) => `<label class="sf-zeile" data-einheit="${t}">${uic(t, angr ? 'c-angr' : 'c-vert')}<span>${E[t].name}<small>${E[t].art}</small></span>
-      <input type="number" id="sf_${t}" data-schnell="1" min="0" max="${p.einheiten[t]}" value="${v[t] ?? p.einheiten[t]}"><small class="leise">/ ${zahl(p.einheiten[t])}</small></label>`).join('');
+      <input type="number" id="sf_${t}" data-schnell="1" min="0" max="${p.einheiten[t]}" value="${v[t] ?? p.einheiten[t]}"><small class="leise">/ ${zahl(p.einheiten[t])}</small>
+      <span class="typwahl"><button type="button" class="ikon" data-a="sftyp" data-w="${t}|1" title="Alle ${esc(E[t].name)}">⇈</button><button type="button" class="ikon" data-a="sftyp" data-w="${t}|0" title="Keine ${esc(E[t].name)}">∅</button></span></label>`).join('');
     // Mitflieger: gleiche Ankunft?
     let mit = '';
     if (angr) {
@@ -1273,8 +1298,9 @@
     return `<div class="karte-box schnellflug ${angr ? 'angr' : 'vert'}">${kopf}
       ${slots}<div class="sf-ankunft">${ic('uhr')} Ankunft in <b>${flug} T</b> <span class="leise">(${dauer(flug)}, Tick ${s.tick + flug})</span></div>
       ${mit}
+      ${angr ? '' : verteidigungsBox(z)}
       <div class="sf-liste">${zeilen}</div>
-      <div class="zeile"><button class="mini" data-a="schnellmenge" data-w="1">Alle</button><button class="mini" data-a="schnellmenge" data-w="0.5">Hälfte</button><button class="mini" data-a="schnellmenge" data-w="0">Keine</button></div>
+      <div class="zeile"><button class="ikon" data-a="schnellmenge" data-w="1" title="Alle Schiffe">⇈ alle</button><button class="ikon" data-a="schnellmenge" data-w="0.5" title="Die Hälfte">½</button><button class="ikon" data-a="schnellmenge" data-w="0" title="Keine Schiffe">∅ keine</button></div>
       ${angr ? '' : `<label class="klein">Wie lange verteidigen? <input type="number" id="sfDauer" min="0.25" max="24" step="0.25" value="${dauerStd}" style="width:70px"> Std <span class="leise">(bis 24)</span></label>`}
       ${angr ? `${annahmeBox('sf', z.id)}<button data-a="schnellvorschau">${ic('kampf')} Kampfvorschau</button>` : ''}
       <div id="sfVorschau">${schnell.vorschau || ''}</div>
@@ -1548,7 +1574,8 @@
     const angriffe = s.flotten.filter((f) => f.ziel === ich && f.auftrag === 'angriff' && f.status !== 'rueckflug');
     const alarm = angriffe.map((f) => `<div class="alarm2d"><span class="punkt"></span><div><b>Angriffsalarm: ${esc(p.name)}</b>
       <small>${esc(s.spieler[f.besitzer].name)} aus Galaxie ${s.spieler[f.besitzer].galaxie} · ${f.status === 'im_ziel' ? 'kämpft im Orbit' : 'Ankunft in ' + tickText(f.ankunft - s.tick)}</small></div>
-      <span class="eta">${f.status === 'im_ziel' ? 'Orbit' : (f.ankunft - s.tick) + ' T'}</span></div>`).join('');
+      <span class="eta">${f.status === 'im_ziel' ? 'Orbit' : (f.ankunft - s.tick) + ' T'}</span></div>`).join('')
+      + (angriffe.length ? `<div class="zeile alarm-knoepfe"><button class="mini vert" data-a="vrplanen" data-w="${ich}" title="Einsatzplan: deine Galaxie sieht, wer was schickt">${ic('uhr')} Verteidigung mit der Galaxie planen</button><button class="mini" data-a="reiter" data-w="bauen">${ic('bau')} Geschütze bauen</button></div>` : '');
     // Gewählter Planet
     const q = s.spieler[galWahl];
     let karteWahl = '';
@@ -2170,7 +2197,7 @@
       return opts ? `<optgroup label="${esc(g.name)}${g.id === p.galaxie ? ' (deine Galaxie)' : ''}">${opts}</optgroup>` : '';
     }).join('');
     const schiffe = C.SCHIFFE.filter((t) => p.einheiten[t] > 0).map((t) => `<tr><td>${E[t].name} <span class="leise">${E[t].art}</span></td><td class="z">${zahl(p.einheiten[t])}</td>
-      <td><div class="zeile"><input type="number" id="fl_${t}" min="0" max="${p.einheiten[t]}" value="0" data-flotte="1"> <button data-a="alle" data-w="${t}">alle</button></div></td></tr>`).join('');
+      <td><div class="zeile"><input type="number" id="fl_${t}" min="0" max="${p.einheiten[t]}" value="0" data-flotte="1"> <span class="typwahl"><button type="button" class="ikon" data-a="fuellen" data-w="#fl_${t}|1" title="Alle">⇈</button><button type="button" class="ikon" data-a="fuellen" data-w="#fl_${t}|0" title="Keine">∅</button></span></div></td></tr>`).join('');
     const meine = s.flotten.filter((f) => f.besitzer === ich).map((f) => {
       const st = f.status === 'hinflug' ? 'Hinflug, Ankunft in ' + tickText(f.ankunft - s.tick) : f.status === 'im_ziel' ? 'im Ziel bis Tick ' + f.opEnde + ' (noch ' + tickText(f.opEnde - s.tick + 1) + ')' : 'Rückflug, zurück in ' + tickText(f.rueckkehr - s.tick);
       const beute = f.beute.metall + f.beute.kristall ? ` · Beute ${f.beute.metall}/${f.beute.kristall} Roboter` : '';
@@ -2184,7 +2211,7 @@
         ${schiffe ? `<p><label>Ziel<br><select id="flZiel" data-flotte="1">${gruppen}</select></label></p>
         <p><label>Auftrag<br><select id="flAuftrag" data-flotte="1"><option value="angriff">Angriff – Roboter kapern</option><option value="verteidigung">Verteidigung – Ziel beschützen</option></select></label></p>
         <p id="flDauerZeile" hidden><label>Wie lange verteidigen? (Stunden, bis 24)<br><input type="number" id="flDauer" data-flotte="1" min="0.25" max="24" step="0.25" value=""></label></p>
-        <table><tr><th>Schiff</th><th class="z">Im Orbit</th><th>Mitschicken</th></tr>${schiffe}</table>
+        <table><tr><th>Schiff</th><th class="z">Im Orbit</th><th>Mitschicken <span class="typwahl"><button type="button" class="ikon" data-a="fuellen" data-w="[id^=fl_]|1" title="Alle Schiffe">⇈</button><button type="button" class="ikon" data-a="fuellen" data-w="[id^=fl_]|0" title="Keine Schiffe">∅</button></span></th></tr>${schiffe}</table>
         <p><button data-a="allesschiffe">Alle Schiffe auswählen</button></p>
         <p id="flInfo" class="hinweistext"></p>
         <div id="flAnnahme"></div>
@@ -2464,7 +2491,7 @@
       <p class="klein">Fund: Schiffe im Wert von etwa <b>${zahl(Math.floor(z.wert * f))}</b><br><span class="leise">${chancenText(k)}</span></p>
       <p class="klein">Fundort-Chance ${Math.round(z.fundChance * 100)} %</p>
       <button data-a="exstart" data-w="${k}" ${freiT && schiffe.length ? '' : 'disabled'}>${esc(z.name)} starten</button></div>`;
-    const begleit = schiffe.length ? `<div class="pl-schiffe">${schiffe.map((t) => `<label>${uic(t)} ${esc(E[t].name)} <input type="number" min="0" max="${p.einheiten[t]}" value="0" data-exbegleit="${t}"> <span class="leise klein">/ ${zahl(p.einheiten[t])}</span></label>`).join('')}</div>`
+    const begleit = schiffe.length ? `<div class="pl-schiffe">${schiffe.map((t) => `<label>${uic(t)} ${esc(E[t].name)} <input type="number" min="0" max="${p.einheiten[t]}" value="0" data-exbegleit="${t}"> <span class="leise klein">/ ${zahl(p.einheiten[t])}</span> <span class="typwahl"><button type="button" class="ikon" data-a="fuellen" data-w="[data-exbegleit=${t}]|1" title="Alle">⇈</button><button type="button" class="ikon" data-a="fuellen" data-w="[data-exbegleit=${t}]|0" title="Keine">∅</button></span></label>`).join('')}<span class="typwahl gesamt">alle Schiffe <span class="typwahl"><button type="button" class="ikon" data-a="fuellen" data-w="[data-exbegleit]|1" title="Alle">⇈</button><button type="button" class="ikon" data-a="fuellen" data-w="[data-exbegleit]|0" title="Keine">∅</button></span></span></div>`
       : '<p class="schlecht klein">Keine Schiffe im Orbit. Jede Expedition braucht eine Begleitflotte.</p>';
     const bergungen = meine.filter((x) => x.art === 'bergung');
     const fundHtml = fundorte.map((fo) => {
@@ -2519,7 +2546,7 @@
       else if (!meine || meine.status === 'zugesagt') {
         const vor = meine ? meine.einheiten : {};
         eigen = schiffe.length ? `<div class="pl-zusage"><span class="etikett">${meine ? 'Deine Zusage ändern' : 'Mitmachen'} · dein Abflug ${meinAb >= s.tick ? (meinAb === s.tick ? 'jetzt' : 'in ' + tickText(meinAb - s.tick)) : '<span class="schlecht">zu spät</span>'}</span>
-          <div class="pl-schiffe">${schiffe.map((t) => `<label>${uic(t)} ${esc(E[t].name)} <input type="number" min="0" max="${p.einheiten[t]}" value="${vor[t] || 0}" data-plan="${pl.id}" data-typ="${t}"> <span class="leise klein">/ ${zahl(p.einheiten[t])}</span></label>`).join('')}</div>
+          <div class="pl-schiffe">${schiffe.map((t) => `<label>${uic(t)} ${esc(E[t].name)} <input type="number" min="0" max="${p.einheiten[t]}" value="${vor[t] || 0}" data-plan="${pl.id}" data-typ="${t}"> <span class="leise klein">/ ${zahl(p.einheiten[t])}</span> <span class="typwahl"><button type="button" class="ikon" data-a="fuellen" data-w="[data-plan=${pl.id}][data-typ=${t}]|1" title="Alle">⇈</button><button type="button" class="ikon" data-a="fuellen" data-w="[data-plan=${pl.id}][data-typ=${t}]|0" title="Keine">∅</button></span></label>`).join('')}<span class="typwahl gesamt">alle Schiffe <span class="typwahl"><button type="button" class="ikon" data-a="fuellen" data-w="[data-plan=${pl.id}]|1" title="Alle">⇈</button><button type="button" class="ikon" data-a="fuellen" data-w="[data-plan=${pl.id}]|0" title="Keine">∅</button></span></span></div>
           <div class="zeile"><label class="klein"><input type="checkbox" id="plAuto_${pl.id}" ${!meine || meine.auto ? 'checked' : ''}> automatisch starten</label>
             <button data-a="planzusagen" data-w="${pl.id}">${meine ? 'Ändern' : 'Zusagen'}</button>
             ${meine ? `<button data-a="planabsagen" data-w="${pl.id}">Absagen</button>` : ''}
@@ -3267,6 +3294,23 @@
       const ab = document.getElementById('flAnnahme'); if (ab) ab.dataset.ziel = '';
       zeichne(false);
     },
+    sftyp: (w) => { const [typ, x] = w.split('|'); const p = s.spieler[ich]; schnell.werte = schnell.werte || {}; for (const t of C.SCHIFFE) { const el = document.getElementById('sf_' + t); if (el) schnell.werte[t] = Number(el.value) || 0; } schnell.werte[typ] = x === '1' ? p.einheiten[typ] : 0; schnell.vorschau = ''; zeichne(false); },
+    vrvorschlag: () => { const r = S.verteidigungsRechnung(s, ich, schnell.ziel); if (!r.vorschlag) return melde('Kein Vorschlag möglich.'); schnell.werte = {}; for (const t of C.SCHIFFE) if (s.spieler[ich].einheiten[t] > 0) schnell.werte[t] = Math.min(s.spieler[ich].einheiten[t], r.vorschlag[t] || 0); zeichne(false); },
+    vrsenden: () => versuche(() => {
+      const r = S.verteidigungsRechnung(s, ich, schnell.ziel);
+      if (!r.vorschlag || !Object.keys(r.vorschlag).length) throw Object.assign(new Error('Kein Vorschlag zum Losschicken.'), { spielFehler: true });
+      const einh = {}; for (const [t, n] of Object.entries(r.vorschlag)) einh[t] = Math.min(n, s.spieler[ich].einheiten[t] || 0);
+      const f = S.sendeFlotte(s, ich, schnell.ziel, 'verteidigung', einh);
+      schnell = null;
+      melde('Verteidigung unterwegs: ' + einheitenText(einh) + '. Ankunft in ' + tickText(f.ankunft - s.tick) + '.', true);
+    }),
+    vrplanen: (id) => versuche(() => {
+      const r = S.verteidigungsRechnung(s, ich, id);
+      const ankunft = Math.max(s.tick + 1, (r.ankunft || s.tick + 2) - 1);
+      S.planAnlegen(s, ich, { art: 'verteidigung', ziel: id, ankunft, bereich: 'galaxie:' + s.spieler[ich].galaxie, notiz: 'Angriff kommt Tick ' + r.ankunft + '. Bitte Verteidigung zusagen!' });
+      schnell = null; reiter = 'einsatzplaner';
+      melde('Verteidigungsplan angelegt: Ankunft 1 Tick vor dem Angriff. Alle in deiner Galaxie wurden benachrichtigt.', true);
+    }),
     schnellmenge: (w) => { const p = s.spieler[ich]; schnell.werte = {}; for (const t of C.SCHIFFE) if (p.einheiten[t] > 0) schnell.werte[t] = Math.floor(p.einheiten[t] * Number(w)); schnell.vorschau = ''; zeichne(false); },
     schnellvorschau: () => {
       const einh = schnellEinheiten();
@@ -3294,6 +3338,8 @@
       const n = zahlWert('bau_' + t);
       versuche(() => { S.baue(s, ich, t, n); document.getElementById('bau_' + t).value = 0; }, n + ' ' + E[t].name + ' in Auftrag, fertig in ' + tickText(E[t].bauzeit) + '.');
     },
+    // [N] Alle / keine, auch je Schiffstyp (kleine Icons). Setzt Eingabefelder auf ihr Maximum oder 0.
+    fuellen: (w) => { const i = w.lastIndexOf('|'); const sel = w.slice(0, i), an = w.slice(i + 1) === '1'; document.querySelectorAll(sel).forEach((el) => { if (el.tagName === 'INPUT') el.value = an ? (el.max || 0) : 0; }); if (sel.includes('fl_')) zeigeFlottenInfo(); },
     alle: (t) => { document.getElementById('fl_' + t).value = s.spieler[ich].einheiten[t]; zeigeFlottenInfo(); },
     vorschau: () => {
       const ziel = wert('flZiel');

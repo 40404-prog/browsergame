@@ -1882,5 +1882,35 @@ pruefe('[N] Sternentor auch nach „alles fertig“ oder mit altem Spielstand', 
   assert.ok(a.sternentor, 'Sternentor gefunden');
   assert.ok(s.briefe.some((b) => b.an === a.id && /Sternentor/.test(b.betreff)));
 });
+pruefe('[N] Verteidigungsrechner: Angreifer laut Scan, Vorschlag reicht, ohne Scan unbekannt', () => {
+  const { s, a, b } = zweiGalaxien();
+  // c ist in b's Galaxie und will b verteidigen
+  const c = Object.values(s.spieler).find((p) => p.galaxie === b.galaxie && p.id !== b.id && !p.selten);
+  a.einheiten.odysseus = 300; a.einheiten.autolykos = 400;
+  b.einheiten = Object.fromEntries(Object.keys(b.einheiten).map((t) => [t, 0]));
+  c.einheiten.jason = 3000; c.einheiten.patroklos = 1000; c.einheiten.leonidas = 300;
+  s.galaxien.find((g) => g.id === b.galaxie).gebaeude = { operationszentrale: 1 };
+  S.sendeFlotte(s, a.id, b.id, 'angriff', { odysseus: 300, autolykos: 400 }, true);
+  S.tick(s);
+  const r0 = S.verteidigungsRechnung(s, c.id, b.id);
+  assert.strictEqual(r0.angriffe, 1);
+  assert.strictEqual(r0.unbekannt.length, 1, 'ohne Scan unbekannt');
+  // Militärscan des Ziels nach dem Start
+  c.tech.militaerscan = true; c.verstaerker = 1e6; c.kristall = 1e7;
+  S.scanne(s, c.id, b.id, 'militaer');
+  const r = S.verteidigungsRechnung(s, c.id, b.id);
+  assert.strictEqual(r.bekannt.length, 1);
+  assert.ok(r.ohne > 0, 'ohne Hilfe gehen Roboter verloren');
+  assert.ok(r.vorschlag && Object.keys(r.vorschlag).length, 'Vorschlag');
+  const ziel = S.verteidigungsRechnung(s, c.id, b.id);
+  assert.deepStrictEqual(ziel.vorschlag, r.vorschlag);
+  assert.ok(r.rechtzeitig);
+  // Wer zu spät kommt, kämpft erst ab seiner Ankunft mit: mit allen Schiffen wird es nicht besser
+  const f = s.flotten.find((x) => x.besitzer === a.id);
+  f.ankunft = s.tick + 1; S.tick(s); S.scanne(s, c.id, b.id, 'militaer');
+  const spaet = S.verteidigungsRechnung(s, c.id, b.id);
+  assert.strictEqual(spaet.rechtzeitig, false); assert.strictEqual(spaet.bekannt.length, 1, JSON.stringify(spaet.unbekannt));
+  assert.ok(spaet.mitAllen >= r.mitAllen, 'zu spät hilft nicht mehr als rechtzeitig');
+});
 console.log('\n' + ok + ' bestanden, ' + fail + ' fehlgeschlagen.');
 process.exit(fail ? 1 : 0);
