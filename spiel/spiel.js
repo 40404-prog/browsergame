@@ -66,6 +66,7 @@
     // Nur zum Testen [N]: der Haupttestspieler (Testspieler 1) ist immer Kommandant seiner Galaxie.
     s.testKommandant = opt.testKommandant ? (Object.values(s.spieler).find((p) => !p.npc) || {}).id || null : null;
     if (s.testKommandant) kommandantErmitteln(s, s.spieler[s.testKommandant].galaxie);
+    if (opt.selten !== false) seltenAnlegen(s);
     // Nur Testbetrieb [N]: Bots greifen gemeinsam an; beim Start sind schon Wellen unterwegs.
     s.testAngriffe = !!opt.testAngriffe;
     if (s.testAngriffe) for (const n of C.TEST_ANGRIFF_START_WELLEN) testAngriffsWelle(s, n);
@@ -79,6 +80,7 @@
     let nr = Object.values(s.spieler).filter((p) => p.npc).length;
     const neu = [];
     for (const g of s.galaxien) {
+      if (g.selten) continue;
       while (mitglieder(s, g.id).length < ziel) neu.push(neuerSpieler(s, 'NPC ' + ++nr, true, g.id));
     }
     for (const sp of neu) {
@@ -95,10 +97,11 @@
   // [N] Neue Spieler werden zufällig einer offenen Galaxie zugewiesen.
   // Prototyp: alle Galaxien gelten als offen (Allianzen gibt es noch nicht).
   function neuerSpieler(s, name, npc, galaxieId) {
-    const frei = s.galaxien.filter((g) => mitglieder(s, g.id).length < C.GALAXIE_MAX_SPIELER);
+    const frei = s.galaxien.filter((g) => !g.selten && mitglieder(s, g.id).length < C.GALAXIE_MAX_SPIELER);
     let gal = galaxieId ? frei.find((g) => g.id === galaxieId) || null : frei.length ? frei[Math.floor(zufall(s) * frei.length)] : null;
     if (!gal) {
-      gal = { id: s.galaxien.length + 1, name: 'Galaxie ' + (s.galaxien.length + 1), troja: 0 };
+      const nr = neueGalaxieNr(s);
+      gal = { id: nr, name: 'Galaxie ' + nr, troja: 0 };
       s.galaxien.push(gal);
     }
     const id = 'p' + s.naechsteId++;
@@ -123,6 +126,7 @@
   }
 
   const mitglieder = (s, gid) => Object.values(s.spieler).filter((p) => p.galaxie === gid);
+  const neueGalaxieNr = (s) => Math.max(0, ...s.galaxien.filter((g) => !g.selten).map((g) => g.id)) + 1;
   const galaxieVon = (s, sp) => s.galaxien.find((g) => g.id === sp.galaxie);
 
   // ---------------- Punkte [GN] ----------------
@@ -152,6 +156,7 @@
     let preis = C.ROBOTER_GRUNDPREIS * (1 + C.ROBOTER_GLOBAL_FAKTOR * globalerDurchschnitt(s));
     preis *= Math.pow(1 + C.ROBOTER_EIGEN_PROZENT / 100, eigene);
     if (istNeuling(s, sp)) preis *= 1 - C.NEULING_RABATT_PROZENT / 100;
+    preis *= Math.max(0, 1 - bonusWert(s, sp, 'roboterpreis')); // [N] Bonus „Billigere Roboter“
     return Math.ceil(preis);
   }
 
@@ -231,6 +236,8 @@
     if ((einh.agamemnon || 0) > 1) fehler('Höchstens ein Agamemnon je Flotte.');
     if (!traegerOk(einh)) fehler('Zu wenig Träger (Atlas): je Träger ' + C.TRAEGER_KAPAZITAET + ' Jäger/Bomber.');
     const gleicheGalaxie = sp.galaxie === zp.galaxie;
+    if (zp.weg) fehler('Diese Bonusgalaxie ist verschwunden.');
+    if (zp.selten && auftrag === 'verteidigung' && !((seltenGalaxie(s, zp).besitzer || []).includes(sp.galaxie))) fehler('Verteidigen können nur die Halter dieser Bonusgalaxie.'); // [Lesart]
     if (!ohnePruefung) {
       // [GN] Ohne Marineakademie keine Flotte.
       if (!sp.tech.marineakademie) fehler('Du brauchst die Marineakademie, um Schiffe loszuschicken.');
@@ -243,15 +250,16 @@
       if (auftrag === 'angriff') {
         // [Lesart] Angriffe nur auf andere Galaxien (GN: "Angriffsflug zwischen Galaxien").
         if (gleicheGalaxie) fehler('Angriffe auf die eigene Galaxie sind nicht möglich.');
-        if (punkte(s, ziel) < punkte(s, id) * C.ANGRIFFSGRENZE) fehler('Angriffsgrenze: Ziel hat weniger als 1/4 deiner Punkte.');
+        if (!zp.selten && punkte(s, ziel) < punkte(s, id) * C.ANGRIFFSGRENZE) fehler('Angriffsgrenze: Ziel hat weniger als 1/4 deiner Punkte.');
       } else if (auftrag === 'verteidigung') {
-        if (!gleicheGalaxie && punkte(s, ziel) < punkte(s, id) * C.VERTEIDIGUNGSGRENZE) fehler('Verteidigungsgrenze: Ziel hat weniger als 1/12 deiner Punkte.');
+        if (!gleicheGalaxie && !zp.selten && punkte(s, ziel) < punkte(s, id) * C.VERTEIDIGUNGSGRENZE) fehler('Verteidigungsgrenze: Ziel hat weniger als 1/12 deiner Punkte.');
       } else fehler('Unbekannter Auftrag.');
     }
     let flug, op;
     if (auftrag === 'angriff') { flug = C.FLUG_ANGRIFF; op = C.OP_ANGRIFF; }
     else if (gleicheGalaxie) { flug = C.FLUG_VERT_GALAXIE; op = C.OP_VERT_GALAXIE; }
     else { flug = C.FLUG_VERT_SONST; op = C.OP_VERT_SONST; }
+    flug = flugzeit(s, id, auftrag, gleicheGalaxie);
     if (auftrag === 'verteidigung' && dauer !== undefined && dauer !== null) {
       dauer = Math.floor(Number(dauer));
       if (!(dauer >= 1 && dauer <= C.VERT_DAUER_MAX)) fehler('Verteidigungsdauer: 15 Minuten bis 24 Stunden.');
@@ -333,7 +341,7 @@
   //          Alle starten im selben Tick und kommen deshalb gleichzeitig an.
   //          ankunftIn: nur beim Spielstart, damit schon Wellen unterwegs sind.
   function testAngriffsWelle(s, ankunftIn) {
-    const npcs = Object.values(s.spieler).filter((p) => p.npc && C.SCHIFFE.some((t) => p.einheiten[t] > 0));
+    const npcs = Object.values(s.spieler).filter((p) => p.npc && !p.selten && C.SCHIFFE.some((t) => p.einheiten[t] > 0));
     const galIds = [...new Set(npcs.map((p) => p.galaxie))];
     if (galIds.length < 1 || s.galaxien.length < 2) return null;
     for (let versuch = 0; versuch < 20; versuch++) {
@@ -365,6 +373,7 @@
   }
 
   function npcBaut(s, sp) {
+    if (sp.selten) return; // Posten seltener Galaxien bauen nicht selbst
     // [GN] Nur wenn keine angreifende Flotte im Orbit ist.
     if (s.flotten.some((f) => f.ziel === sp.id && f.auftrag === 'angriff' && f.status === 'im_ziel')) return;
     const v = C.NPC_VORLAGEN[sp.vorlage] || C.NPC_VORLAGEN[0];
@@ -496,7 +505,7 @@
         const menge = Math.floor(zerstoert.reduce((a, v) => a + wert(v), 0) * C.EHRE_JE_ZERSTOERT);
         if (!menge) return;
         const anteile = K.verteile(menge, gruppen.map((g) => (besitzerVon(g) ? wert(g.einheiten) : 0)));
-        gruppen.forEach((g, i) => { const b = besitzerVon(g); if (b && anteile[i]) b.ehre = (b.ehre || 0) + anteile[i]; });
+        gruppen.forEach((g, i) => { const b = besitzerVon(g); if (b && anteile[i]) b.ehre = (b.ehre || 0) + Math.floor(anteile[i] * (1 + bonusWert(s, b, 'ehre'))); });
       };
       ehreVerteilen(erg.verlusteVerteidiger, angreifer, (g) => s.spieler[fl.find((f) => f.id === g.id).besitzer]);
       ehreVerteilen(erg.verlusteAngreifer, verteidiger, (g) => (g.id === ziel ? zp : g.id.startsWith('gal') ? null : s.spieler[helfer.find((h) => h.id === g.id).besitzer]));
@@ -519,6 +528,165 @@
           { art: 'kampf', berichtId: bericht.id });
       }
     }
+  }
+
+  // ---------------- Seltene Galaxien (Bonusgalaxien) [N] ----------------
+  // [N] Bonusgalaxien tauchen zufällig auf, werden allen gemeldet und zeigen ihren Bonus.
+  // [N] Sie bleiben bis zu 24 Std offen. Erobert hat, wer 8 Ticks ohne Gegner im Orbit steht;
+  //     solange am Posten noch gekämpft wird (Wache oder Verteidiger da), steht der Zähler.
+  // [N] Nach der Eroberung läuft der Bonus 24 Std, danach verschwindet die Galaxie.
+  //     Erobern andere sie vorher, beginnt der Zähler für die neuen Halter bei 0.
+  // [Lesart] Jede Bonusgalaxie hat einen Posten (ein besonderes Mitglied ohne Roboter) mit einer
+  //          Wache aus Geschützen. Angegriffen wird der Posten wie ein Spieler.
+  function seltenErscheinen(s, nr) {
+    s.seltenZaehler = (s.seltenZaehler || 0) + 1;
+    const n = s.seltenZaehler;
+    const v = C.SELTEN[nr === undefined ? zufallInt(s, 0, C.SELTEN.length - 1) : nr];
+    const gid = 100 + n;
+    const g = { id: gid, name: v.name, troja: 0, selten: true, bonus: v.bonus, besitzer: [], seit: null,
+      erschienen: s.tick, offenBis: s.tick + C.SELTEN_OFFEN, halten: null, weg: false };
+    s.galaxien.push(g);
+    const id = 'sel' + n;
+    s.spieler[id] = {
+      id, name: 'Posten ' + v.name, npc: true, selten: gid, galaxie: gid, platz: 1, startTick: s.tick,
+      tech: {}, forschung: null, konstruktion: null, warteschlange: { konstruktion: [], forschung: [] },
+      metall: 0, kristall: 0, ehre: 0, roboter: { metall: 0, kristall: 0 },
+      einheiten: Object.assign(leer(), C.SELTEN_GARNISON), verstaerker: 0, blocker: 0, bau: [], reparatur: null, nachrichten: [], vorlage: null,
+    };
+    // [N] Das Auftauchen wird allen gemeldet, mit Bonus.
+    for (const sp of Object.values(s.spieler)) if (!sp.npc) systemBrief(s, sp.id, 'Bonusgalaxie aufgetaucht: ' + v.name,
+      v.name + ' ist aufgetaucht und bleibt bis zu 24 Stunden offen. Bonus: ' + C.BONI[v.bonus].text + '.\nErobert hat, wer ' + C.SELTEN_HALTEN + ' Ticks ohne Gegner im Orbit steht. Ziel: ' + 'Posten ' + v.name + '.', { art: 'system' });
+    return id;
+  }
+  // Alte Spielstände: Bonusgalaxien gibt es noch nicht → eine erscheinen lassen.
+  function seltenAnlegen(s) {
+    if (s.galaxien.some((g) => g.selten && !g.weg)) return;
+    seltenErscheinen(s);
+  }
+  const seltenePosten = (s) => Object.values(s.spieler).filter((p) => p.selten && !p.weg);
+  const seltenGalaxie = (s, sp) => s.galaxien.find((x) => x.id === sp.selten);
+  // Aktive Boni einer Galaxie (abgelaufene fallen weg)
+  function aktiveBoni(s, gid) {
+    const g = s.galaxien.find((x) => x.id === gid);
+    return g && g.boni ? g.boni.filter((b) => b.bis === null || b.bis > s.tick) : [];
+  }
+  function bonusWert(s, sp, typ) {
+    if (!s || !sp || sp.selten) return 0;
+    return aktiveBoni(s, sp.galaxie).filter((b) => b.typ === typ).length * C.BONI[typ].wert;
+  }
+  function flugzeit(s, id, auftrag, gleicheGalaxie) {
+    const f = auftrag === 'angriff' ? C.FLUG_ANGRIFF : gleicheGalaxie ? C.FLUG_VERT_GALAXIE : C.FLUG_VERT_SONST;
+    return Math.max(1, Math.round(f * (1 - bonusWert(s, s.spieler[id], 'flugzeit'))));
+  }
+  const hatSchiffe = (f) => Object.values(f.einheiten).some((n) => n > 0);
+  // Stand am Posten: wer steht im Orbit, wird noch gekämpft?
+  function postenLage(s, postenId) {
+    const posten = s.spieler[postenId];
+    const angreifer = s.flotten.filter((f) => f.ziel === postenId && f.auftrag === 'angriff' && f.status === 'im_ziel' && hatSchiffe(f));
+    const verteidiger = s.flotten.filter((f) => f.ziel === postenId && f.auftrag !== 'angriff' && f.status === 'im_ziel' && hatSchiffe(f));
+    const wache = Object.values(posten.einheiten).some((n) => n > 0);
+    return { angreifer, gegner: wache || verteidiger.length > 0 };
+  }
+  // Einmal je Tick nach den Kämpfen: Haltezähler weiterzählen, ggf. erobern.
+  function eroberungPruefen(s, postenId) {
+    const posten = s.spieler[postenId];
+    const g = seltenGalaxie(s, posten);
+    if (!g || g.weg) return null;
+    const lage = postenLage(s, postenId);
+    // [Lesart] Ohne Angreifer im Orbit ist das Halten unterbrochen: Zähler auf 0.
+    //          Flotten können sich ablösen, solange immer eine im Orbit steht.
+    if (!lage.angreifer.length) { g.halten = null; return null; }
+    const gals = [...new Set(lage.angreifer.map((f) => s.spieler[f.besitzer].galaxie))].sort((a, b) => a - b);
+    // [N] Solange gekämpft wird (Wache oder Verteidiger im Orbit), steht der Zähler.
+    if (!g.halten) g.halten = { ticks: 0, galaxien: gals };
+    g.halten.galaxien = gals;
+    if (lage.gegner) return null;
+    g.halten.ticks++;
+    if (g.halten.ticks < C.SELTEN_HALTEN) return null;
+    return erobern(s, posten, g, gals, lage.angreifer);
+  }
+  function erobern(s, posten, g, gals, flotten) {
+    const alt = g.besitzer || [];
+    // [N] Neue Halter: der 24-Std-Zähler beginnt bei 0.
+    // [Lesart] Die bisherigen Halter verlieren ihren befristeten Bonus aus dieser Galaxie
+    //          (dauerhafte Boni bleiben).
+    for (const gid of alt) {
+      const ag = s.galaxien.find((x) => x.id === gid);
+      for (const b of ag.boni || []) if (b.quelle === g.id && b.bis !== null && b.bis > s.tick) b.bis = s.tick;
+    }
+    // [N] Zwei Stufen: meist 24 Std, mit 1 % Chance dauerhaft bis Rundenende. Ein Wurf je Eroberung [Lesart].
+    const dauerhaft = zufall(s) < C.SELTEN_DAUERHAFT_CHANCE;
+    const bonus = { typ: g.bonus, quelle: g.id, quelleName: g.name, von: s.tick, bis: dauerhaft ? null : s.tick + C.SELTEN_BONUS_DAUER };
+    // [N] Alle beteiligten Galaxien bekommen den Bonus und ihre Spieler.
+    for (const gid of gals) {
+      const eg = s.galaxien.find((x) => x.id === gid);
+      eg.boni = eg.boni || [];
+      eg.boni.push({ ...bonus });
+      for (const sp of mitglieder(s, gid)) systemBrief(s, sp.id, 'Erobert: ' + g.name,
+        'Deine Galaxie hat ' + g.name + ' erobert' + (gals.length > 1 ? ' (zusammen mit Galaxie ' + gals.filter((x) => x !== gid).join(', ') + ')' : '') + '. Bonus: ' + C.BONI[g.bonus].text + (dauerhaft ? ', DAUERHAFT bis Rundenende!' : ' für 24 Stunden.') + '\nDein Kommandant und seine Vertreter können dort jetzt Posten bauen.', { art: 'system' });
+    }
+    for (const gid of alt.filter((x) => !gals.includes(x))) for (const sp of mitglieder(s, gid)) systemBrief(s, sp.id, 'Verloren: ' + g.name, g.name + ' wurde von Galaxie ' + gals.join(', ') + ' erobert. Euer befristeter Bonus von dort endet.', { art: 'system' });
+    g.besitzer = gals;
+    g.seit = s.tick;
+    g.halten = null;
+    g.verlauf = (g.verlauf || []).concat([{ tick: s.tick, besitzer: gals, dauerhaft }]).slice(-20);
+    // [Lesart] Die erobernden Angriffsflotten kehren danach heim, sonst griffen sie den eigenen Posten an.
+    for (const f of flotten) startRueckflug(s, f);
+    return { galaxien: gals, dauerhaft };
+  }
+  // Ende einer Bonusgalaxie: offen ohne Eroberung abgelaufen, oder 24 Std nach der letzten Eroberung.
+  const seltenEnde = (g) => (g.seit !== null ? g.seit + C.SELTEN_BONUS_DAUER : g.offenBis);
+  function seltenVerschwinden(s, g) {
+    g.weg = true;
+    const posten = Object.values(s.spieler).find((p) => p.selten === g.id);
+    if (posten) posten.weg = true;
+    for (const f of s.flotten) if (posten && f.ziel === posten.id && (f.status === 'hinflug' || f.status === 'im_ziel')) {
+      if (f.status === 'hinflug') { f.flugzeit = Math.max(1, s.tick - f.start); } // [Lesart] dreht um, Rückweg so lang wie bisher geflogen
+      startRueckflug(s, f);
+    }
+    for (const sp of Object.values(s.spieler)) if (!sp.npc) systemBrief(s, sp.id, 'Bonusgalaxie verschwunden: ' + g.name,
+      g.name + ' ist verschwunden' + (g.besitzer.length ? ' (zuletzt gehalten von Galaxie ' + g.besitzer.join(', ') + ').' : ', ohne erobert zu werden.') + ' Flotten dorthin kehren um.', { art: 'system' });
+  }
+  function seltenTick(s) {
+    for (const g of s.galaxien) if (g.selten && !g.weg && s.tick >= seltenEnde(g)) seltenVerschwinden(s, g);
+    // [N] Etwa eine Bonusgalaxie pro Tag je 10 Galaxien, zu zufälligen Zeiten.
+    const normal = s.galaxien.filter((g) => !g.selten).length;
+    const chance = (normal / 10) * C.SELTEN_JE_10_GALAXIEN_PRO_TAG / C.TICKS_PRO_TAG;
+    if (zufall(s) < chance) seltenErscheinen(s);
+  }
+  // [N] Posten bauen nur Allianzchefs und ernannte Vertreter.
+  // [Lesart Prototyp] Allianzen gibt es noch nicht: bis dahin bauen der Kommandant und die von ihm
+  //          ernannten Vertreter einer Besitzer-Galaxie, bezahlt aus der Galaxiekasse (statt Allianzkasse).
+  function darfPostenBauen(s, id) {
+    const sp = s.spieler[id], g = galaxieVon(s, sp);
+    return !!sp && !sp.npc && (g.kommandant === id || (g.vertreter || []).includes(id));
+  }
+  function ernenneVertreter(s, id, wen) {
+    const sp = s.spieler[id], g = galaxieVon(s, sp);
+    if (g.kommandant !== id) fehler('Nur der Kommandant ernennt Vertreter.');
+    const w = s.spieler[wen];
+    if (!w || w.galaxie !== sp.galaxie || w.npc) fehler('Vertreter muss ein Spieler deiner Galaxie sein.');
+    g.vertreter = g.vertreter || [];
+    if (g.vertreter.includes(wen)) g.vertreter = g.vertreter.filter((x) => x !== wen); else g.vertreter.push(wen);
+    return g.vertreter.includes(wen);
+  }
+  function postenBauen(s, id, postenId, typ, anzahl) {
+    const sp = s.spieler[id], posten = s.spieler[postenId];
+    if (!posten || !posten.selten) fehler('Das ist kein Posten einer seltenen Galaxie.');
+    if (!darfPostenBauen(s, id)) fehler('Posten bauen nur Kommandant und Vertreter (später: Allianzchef und Vertreter).');
+    const sg = seltenGalaxie(s, posten);
+    if (sg.weg) fehler(sg.name + ' ist verschwunden.');
+    if (!(sg.besitzer || []).includes(sp.galaxie)) fehler('Deine Galaxie hält ' + sg.name + ' nicht.');
+    if (!C.POSTEN_EINHEITEN.includes(typ)) fehler('Am Posten gehen nur Geschütze.');
+    anzahl = Math.floor(Number(anzahl) || 0);
+    if (anzahl < 1) fehler('Anzahl fehlt.');
+    const g = galaxieVon(s, sp);
+    g.kasse = g.kasse || { metall: 0, kristall: 0 };
+    const m = anzahl * E[typ].kosten.metall, k = anzahl * E[typ].kosten.kristall;
+    if (g.kasse.metall < m || g.kasse.kristall < k) fehler('Zu wenig in der Galaxiekasse (' + m + ' Metall, ' + k + ' Kristall nötig).');
+    g.kasse.metall -= m; g.kasse.kristall -= k;
+    posten.einheiten[typ] += anzahl; // [PLATZHALTER] sofort fertig
+    return anzahl;
   }
 
   // ---------------- Tick ----------------
@@ -572,6 +740,9 @@
     // 4. Kämpfe
     const ziele = [...new Set(s.flotten.filter((f) => f.auftrag === 'angriff').map((f) => f.ziel))];
     for (const z of ziele) kampfAmZiel(s, z);
+    // [N] Bonusgalaxien: Haltezähler am Posten, Eroberung, Verschwinden, Auftauchen
+    for (const p of seltenePosten(s)) eroberungPruefen(s, p.id);
+    seltenTick(s);
     // Flotten ohne Schiffe auflösen
     s.flotten = s.flotten.filter((f) => {
       if (Object.values(f.einheiten).some((n) => n > 0) || f.beute.metall + f.beute.kristall > 0) return true;
@@ -585,7 +756,7 @@
       if (!r || r.abTick > t) continue;
       const rep = {};
       for (const [ty, n] of Object.entries(r.verluste)) {
-        const x = Math.floor(n * (E[ty].geschuetz ? C.REPARATUR_GESCHUETZE : C.REPARATUR_SCHIFFE));
+        const x = Math.floor(n * Math.min(1, (E[ty].geschuetz ? C.REPARATUR_GESCHUETZE : C.REPARATUR_SCHIFFE) + bonusWert(s, sp, 'reparatur')));
         if (x) { sp.einheiten[ty] += x; rep[ty] = x; }
       }
       sp.reparatur = null;
@@ -637,8 +808,10 @@
       let mine = null;
       for (const [k, w] of TECH.FOERDERUNG[sorte]) if (sp.tech[k]) mine = { key: k, wert: w };
       const rob = sp.roboter[sorte] * C.ERTRAG_JE_ROBOTER;
-      const steuer = Math.floor(((mine ? mine.wert : 0) + rob) * satz / 100);
-      out[sorte] = { mine: mine ? mine.wert : 0, mineName: mine ? B[mine.key].name : '–', roboter: rob, steuer, summe: (mine ? mine.wert : 0) + rob - steuer };
+      // [N] Bonus „Mehr Produktion“ aus seltenen Galaxien
+      const bonus = s ? Math.floor(((mine ? mine.wert : 0) + rob) * bonusWert(s, sp, 'produktion')) : 0;
+      const steuer = Math.floor(((mine ? mine.wert : 0) + rob + bonus) * satz / 100);
+      out[sorte] = { mine: mine ? mine.wert : 0, mineName: mine ? B[mine.key].name : '–', roboter: rob, bonus, steuer, summe: (mine ? mine.wert : 0) + rob + bonus - steuer };
     }
     return out;
   }
@@ -899,9 +1072,9 @@
     const noetig = Math.floor(basis.length / 2) + 1;
     if (basis.length && ja >= noetig) {
       const zp = s.spieler[ziel];
-      const ziele = s.galaxien.filter((x) => x.id !== gid && mitglieder(s, x.id).length < C.GALAXIE_MAX_SPIELER);
+      const ziele = s.galaxien.filter((x) => !x.selten && x.id !== gid && mitglieder(s, x.id).length < C.GALAXIE_MAX_SPIELER);
       let neu = ziele.length ? ziele[Math.floor(zufall(s) * ziele.length)] : null;
-      if (!neu) { neu = { id: s.galaxien.length + 1, name: 'Galaxie ' + (s.galaxien.length + 1), troja: 0 }; s.galaxien.push(neu); }
+      if (!neu) { const nr = neueGalaxieNr(s); neu = { id: nr, name: 'Galaxie ' + nr, troja: 0 }; s.galaxien.push(neu); }
       zp.galaxie = neu.id;
       zp.platz = Math.max(0, ...mitglieder(s, neu.id).filter((p) => p !== zp).map((p) => p.platz || 0)) + 1;
       delete g.ausschluss[ziel];
@@ -937,7 +1110,8 @@
   function blockerVon(s, id) {
     const sp = s.spieler[id];
     const g = galaxieVon(s, sp);
-    return (sp.blocker || 0) + Math.floor((g.blocker || 0) / Math.max(1, mitglieder(s, g.id).length));
+    const b = (sp.blocker || 0) + Math.floor((g.blocker || 0) / Math.max(1, mitglieder(s, g.id).length));
+    return Math.floor(b * (1 + bonusWert(s, sp, 'scan'))); // [N] Bonus „Stärkerer Scanschutz“
   }
   // [N] Genauigkeit (V − B) / V, linear; B ≥ V: Scan scheitert. Ohne Verstärker kein Scan.
   function genauigkeit(v, b) {
@@ -1261,7 +1435,7 @@
   }
 
   const SPIEL = {
-    neuesSpiel, neuerSpieler, auffuellen, testAngriffsWelle, tick, punkte, roboterPreis, roboterGesamtpreis, roboterEhre, kaufeRoboter,
+    neuesSpiel, neuerSpieler, auffuellen, testAngriffsWelle, seltenAnlegen, seltenErscheinen, seltenVerschwinden, seltenTick, seltenEnde, postenLage, seltenePosten, aktiveBoni, bonusWert, flugzeit, eroberungPruefen, darfPostenBauen, ernenneVertreter, postenBauen, tick, punkte, roboterPreis, roboterGesamtpreis, roboterEhre, kaufeRoboter,
     baue, sendeFlotte, rueckruf, mitglieder, galaxieVon, globalerDurchschnitt, istNeuling, kosten,
     einkommen, techStatus, erfuellt, starteTech, brichAb, allesFreischalten, einheitForschung, macht,
     vormerken, ausSchlange, kampfVorschau, forum, forumDarf, forumThema, forumAntwort, forumBewerten,

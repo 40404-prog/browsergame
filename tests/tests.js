@@ -596,7 +596,7 @@ pruefe('[GN] NPCs greifen nie an und bauen nur Einheiten, die Spieler schon geba
   const s = neu();
   for (let i = 0; i < C.NPC_BAU_INTERVALL * 3; i++) S.tick(s);
   assert.ok(!s.flotten.some((f) => s.spieler[f.besitzer].npc && f.auftrag === 'angriff'));
-  for (const p of Object.values(s.spieler)) if (p.npc) for (const t of C.REIHENFOLGE) assert.strictEqual(p.einheiten[t], 0, t);
+  for (const p of Object.values(s.spieler)) if (p.npc && !p.selten) for (const t of C.REIHENFOLGE) assert.strictEqual(p.einheiten[t], 0, t);
   S.baue(s, 'p1', 'hektor', 1);
   for (let i = 0; i < C.NPC_BAU_INTERVALL; i++) S.tick(s);
   assert.ok(Object.values(s.spieler).some((p) => p.npc && p.einheiten.hektor > 0));
@@ -733,7 +733,7 @@ pruefe('[Nuter-Wunsch] Galaxie-Forum: nur Mitglieder lesen und schreiben', () =>
 
 // Eine Galaxie mit n menschlichen Mitgliedern, ohne NPCs
 function galaxieMit(n) {
-  const s = S.neuesSpiel({ testspieler: n, npcs: 0, galaxien: 1, seed: 7 });
+  const s = S.neuesSpiel({ testspieler: n, npcs: 0, galaxien: 1, seed: 7, selten: false });
   return { s, ps: Object.values(s.spieler), g: s.galaxien[0] };
 }
 
@@ -897,7 +897,7 @@ pruefe('[N] Blockieren: keine Briefe, keine Privatchats, Chatnachrichten ausgebl
 pruefe('[Test] Galaxien mit NPCs auffüllen: jede Galaxie ist danach voll (8 Mitglieder)', () => {
   assert.strictEqual(C.GALAXIE_MAX_SPIELER, 8); // [N] höchstens 8 Spieler je Galaxie
   const s = S.neuesSpiel({ testspieler: 4, npcs: 0, galaxien: 5, seed: 11, auffuellen: C.GALAXIE_MAX_SPIELER, npcAlleEinheiten: true });
-  for (const g of s.galaxien) assert.strictEqual(S.mitglieder(s, g.id).length, C.GALAXIE_MAX_SPIELER);
+  for (const g of s.galaxien.filter((x) => !x.selten)) assert.strictEqual(S.mitglieder(s, g.id).length, C.GALAXIE_MAX_SPIELER);
   assert.strictEqual(Object.values(s.spieler).filter((p) => !p.npc).length, 4);
   // Mit "alle Einheiten" haben NPCs gleich Verteidigung gebaut
   assert.ok(Object.values(s.spieler).some((p) => p.npc && Object.values(p.einheiten).some((n) => n > 0)));
@@ -993,6 +993,160 @@ pruefe('[Lesart] Verstärker brauchen Sektorscan, Blocker die Optoelektrischen S
   p.tech.stoerfelder = true;
   S.baueAufklaerung(s, p.id, 'blocker', 3);
   assert.strictEqual(p.blocker, 3);
+});
+
+console.log('\nBonusgalaxien (Capture the Flag)');
+
+// Zwei Galaxien mit je zwei Testspielern, alle freigeschaltet, je 100 Autolykos. Eine Bonusgalaxie ohne Wache.
+function bonusSpiel(wache = false) {
+  const s = S.neuesSpiel({ testspieler: 4, npcs: 0, galaxien: 2, seed: 3, selten: false });
+  const ps = Object.values(s.spieler);
+  ps.forEach((p, i) => { p.galaxie = i < 2 ? 1 : 2; S.allesFreischalten(s, p.id); p.einheiten.autolykos = 100; });
+  const pid = S.seltenErscheinen(s, 0);
+  if (!wache) for (const t of C.REIHENFOLGE) s.spieler[pid].einheiten[t] = 0;
+  return { s, ps, pid, g: s.galaxien.find((x) => x.id === s.spieler[pid].selten) };
+}
+const tickeBis = (s, bed, max = 400) => { for (let i = 0; i < max && !bed(); i++) S.tick(s); };
+
+pruefe('[N] Bonusgalaxie: Auftauchen wird allen gemeldet, mit Bonus; bleibt 24 Std offen', () => {
+  const { s, ps, g } = bonusSpiel();
+  for (const p of ps) assert.ok(s.briefe.some((b) => b.an === p.id && /Bonusgalaxie aufgetaucht/.test(b.betreff) && b.text.includes(C.BONI[g.bonus].text)));
+  assert.strictEqual(g.offenBis - g.erschienen, 96);
+  assert.strictEqual(C.SELTEN_OFFEN, 96);
+});
+
+pruefe('[N] Ohne Eroberung verschwindet sie nach 24 Std; Flotten dorthin kehren um', () => {
+  const { s, ps, pid, g } = bonusSpiel();
+  s.tick = g.offenBis - 5;
+  const f = S.sendeFlotte(s, ps[0].id, pid, 'angriff', { autolykos: 10 });
+  tickeBis(s, () => g.weg);
+  assert.strictEqual(s.tick, g.offenBis);
+  assert.ok(s.spieler[pid].weg);
+  assert.strictEqual(s.flotten.find((x) => x.id === f.id).status, 'rueckflug');
+  assert.throws(() => S.sendeFlotte(s, ps[1].id, pid, 'angriff', { autolykos: 10 }), /verschwunden/);
+});
+
+pruefe('[N] Halten: 8 Ticks ohne Gegner im Orbit; eine Flotte allein (6 Ticks Orbit) schafft es nicht', () => {
+  const { s, ps, pid, g } = bonusSpiel();
+  assert.strictEqual(C.SELTEN_HALTEN, 8);
+  S.sendeFlotte(s, ps[0].id, pid, 'angriff', { autolykos: 10 });
+  tickeBis(s, () => !s.flotten.some((f) => f.status !== 'rueckflug'));
+  assert.deepStrictEqual(g.besitzer, []);
+  assert.strictEqual(g.halten, null); // Orbit verlassen → Zähler weg
+});
+
+pruefe('[Lesart] Halten mit Ablösung: zweite Flotte derselben Galaxie übernimmt → erobert, Bonus 24 Std', () => {
+  const { s, ps, pid, g } = bonusSpiel();
+  S.sendeFlotte(s, ps[0].id, pid, 'angriff', { autolykos: 10 });
+  for (let i = 0; i < 4; i++) S.tick(s);
+  S.sendeFlotte(s, ps[1].id, pid, 'angriff', { autolykos: 10 });
+  tickeBis(s, () => g.besitzer.length > 0);
+  assert.deepStrictEqual(g.besitzer, [1]);
+  const b = S.aktiveBoni(s, 1);
+  assert.strictEqual(b.length, 1);
+  assert.strictEqual(b[0].typ, g.bonus);
+  assert.strictEqual(b[0].bis - b[0].von, 96);
+  assert.strictEqual(S.aktiveBoni(s, 2).length, 0);
+  assert.ok(s.flotten.every((f) => f.status === 'rueckflug')); // Erobernde Flotten fliegen heim
+});
+
+pruefe('[N] Zähler steht, solange am Posten gekämpft wird (Wache da)', () => {
+  const { s, ps, pid, g } = bonusSpiel();
+  const f = S.sendeFlotte(s, ps[0].id, pid, 'angriff', { autolykos: 10 });
+  tickeBis(s, () => f.status === 'im_ziel');
+  s.spieler[pid].einheiten.hektor = 5;
+  const vorher = g.halten.ticks;
+  S.eroberungPruefen(s, pid); S.eroberungPruefen(s, pid);
+  assert.strictEqual(g.halten.ticks, vorher);
+  s.spieler[pid].einheiten.hektor = 0;
+  S.eroberungPruefen(s, pid);
+  assert.strictEqual(g.halten.ticks, vorher + 1);
+});
+
+// Flotten bleiben im Test länger im Orbit, damit das Halten ohne Ablösung geht.
+function haltenMit(s, pid, ids) {
+  const fl = ids.map((id) => S.sendeFlotte(s, id, pid, 'angriff', { autolykos: 10 }));
+  for (const f of fl) f.opEnde += 20;
+  const g = s.galaxien.find((x) => x.id === s.spieler[pid].selten);
+  const alt = JSON.stringify(g.besitzer);
+  tickeBis(s, () => JSON.stringify(g.besitzer) !== alt);
+}
+
+pruefe('[N] Spieler aus mehreren Galaxien erobern gemeinsam → alle Galaxien bekommen den Bonus', () => {
+  const { s, ps, pid, g } = bonusSpiel();
+  haltenMit(s, pid, [ps[0].id, ps[2].id]);
+  assert.deepStrictEqual(g.besitzer, [1, 2]);
+  assert.strictEqual(S.aktiveBoni(s, 1).length, 1);
+  assert.strictEqual(S.aktiveBoni(s, 2).length, 1);
+});
+
+pruefe('[N] Wiedereroberung: Zähler beginnt für die neuen Halter bei 0; [Lesart] alter Bonus endet', () => {
+  const { s, ps, pid, g } = bonusSpiel();
+  haltenMit(s, pid, [ps[0].id]);
+  const t1 = g.seit;
+  tickeBis(s, () => !s.flotten.length);
+  haltenMit(s, pid, [ps[2].id]);
+  assert.deepStrictEqual(g.besitzer, [2]);
+  assert.ok(g.seit > t1);
+  assert.strictEqual(S.aktiveBoni(s, 1).length, 0);
+  assert.strictEqual(S.aktiveBoni(s, 2)[0].bis, g.seit + 96);
+  assert.strictEqual(S.seltenEnde(g), g.seit + 96); // 24 Std nach der letzten Eroberung
+  tickeBis(s, () => g.weg, 200);
+  assert.strictEqual(s.tick, g.seit + 96);
+  assert.strictEqual(S.aktiveBoni(s, 2).length, 0);
+});
+
+pruefe('[N] 1 % Chance: dauerhafter Bonus bleibt auch nach dem Verschwinden', () => {
+  assert.strictEqual(C.SELTEN_DAUERHAFT_CHANCE, 0.01);
+  const alt = C.SELTEN_DAUERHAFT_CHANCE;
+  C.SELTEN_DAUERHAFT_CHANCE = 1;
+  try {
+    const { s, ps, pid, g } = bonusSpiel();
+    haltenMit(s, pid, [ps[0].id]);
+    tickeBis(s, () => g.weg, 200);
+    const b = S.aktiveBoni(s, 1);
+    assert.strictEqual(b.length, 1);
+    assert.strictEqual(b[0].bis, null);
+  } finally { C.SELTEN_DAUERHAFT_CHANCE = alt; }
+});
+
+pruefe('[N] Bonus wirkt: mehr Produktion, kürzere Flüge, billigere Roboter', () => {
+  const { s, ps } = bonusSpiel();
+  const p = ps[0];
+  p.roboter.metall = 50; p.roboter.kristall = 50;
+  const ohne = { e: S.einkommen(p, s), f: S.flugzeit(s, p.id, 'angriff', false), r: S.roboterPreis(s, p.id) };
+  const g1 = s.galaxien.find((x) => x.id === 1);
+  g1.boni = ['produktion', 'flugzeit', 'roboterpreis'].map((typ) => ({ typ, quelle: 999, von: 0, bis: s.tick + 10 }));
+  const mit = S.einkommen(p, s);
+  assert.ok(mit.metall.bonus > 0 && mit.metall.summe > ohne.e.metall.summe);
+  assert.strictEqual(S.flugzeit(s, p.id, 'angriff', false), Math.round(C.FLUG_ANGRIFF * 0.9));
+  assert.ok(ohne.f > S.flugzeit(s, p.id, 'angriff', false));
+  assert.ok(JSON.stringify(S.roboterPreis(s, p.id)) !== JSON.stringify(ohne.r));
+});
+
+pruefe('[N] Posten bauen nur Kommandant und ernannte Vertreter der Halter; [Lesart] aus der Galaxiekasse', () => {
+  const { s, ps, pid } = bonusSpiel();
+  const g1 = s.galaxien.find((x) => x.id === 1);
+  g1.kommandant = ps[0].id;
+  g1.kasse = { metall: 1e9, kristall: 1e9 };
+  assert.throws(() => S.postenBauen(s, ps[0].id, pid, 'hektor', 1), /hält/);
+  haltenMit(s, pid, [ps[0].id]);
+  assert.strictEqual(S.postenBauen(s, ps[0].id, pid, 'hektor', 10), 10);
+  assert.strictEqual(s.spieler[pid].einheiten.hektor, 10);
+  assert.ok(g1.kasse.metall < 1e9);
+  assert.throws(() => S.postenBauen(s, ps[1].id, pid, 'hektor', 1), /Kommandant/);
+  assert.throws(() => S.ernenneVertreter(s, ps[1].id, ps[0].id), /Kommandant/);
+  S.ernenneVertreter(s, ps[0].id, ps[1].id);
+  assert.strictEqual(S.postenBauen(s, ps[1].id, pid, 'achilles', 2), 2);
+  assert.throws(() => S.postenBauen(s, ps[0].id, pid, 'autolykos', 1), /Geschütze/);
+  assert.throws(() => S.sendeFlotte(s, ps[2].id, pid, 'verteidigung', { autolykos: 1 }), /Halter/); // [Lesart]
+});
+
+pruefe('[N] Häufigkeit: etwa 1 Bonusgalaxie pro Tag je 10 Galaxien', () => {
+  const s = S.neuesSpiel({ testspieler: 1, npcs: 0, galaxien: 10, seed: 9, selten: false });
+  for (let i = 0; i < 96 * 100; i++) { s.tick++; S.seltenTick(s); }
+  const n = s.galaxien.filter((g) => g.selten).length;
+  assert.ok(n >= 75 && n <= 125, 'erschienen: ' + n); // erwartet 100 in 100 Tagen
 });
 
 console.log('\n' + ok + ' bestanden, ' + fail + ' fehlgeschlagen.');

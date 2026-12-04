@@ -121,6 +121,36 @@
     // Nur zum Testen [PLATZHALTER]: NPCs starten mit einem zufälligen Vorsprung von
     // 0 bis 5 Tagen Einkommen, damit die Galaxien unterschiedlich große Ziele haben.
     NPC_VORSPRUNG_TAGE: [0, 5],
+    // ---------------------------------------------------------------
+    // Seltene Galaxien [N]: Capture-the-Flag um Boni. Alle Zahlen hier [PLATZHALTER],
+    // solange Nuter sie nicht festgelegt hat.
+    // ---------------------------------------------------------------
+    SELTEN: [ // Name und Bonus je seltener Galaxie [PLATZHALTER]
+      { name: 'Aurora-Nebel', bonus: 'produktion' },
+      { name: 'Kristallriff', bonus: 'roboterpreis' },
+      { name: 'Sprungtor', bonus: 'flugzeit' },
+      { name: 'Schattenwolke', bonus: 'scan' },
+      { name: 'Sternenschmiede', bonus: 'reparatur' },
+      { name: 'Heldengrab', bonus: 'ehre' },
+    ],
+    // Boni [N: Arten]; Stärke [PLATZHALTER]. Mehrere gleiche Boni addieren sich [Lesart].
+    BONI: {
+      produktion: { name: 'Mehr Produktion', wert: 0.10, text: '+10 % Ertrag aus Minen und Robotern' },
+      roboterpreis: { name: 'Billigere Roboter', wert: 0.10, text: 'Roboter 10 % billiger' },
+      flugzeit: { name: 'Kürzere Flüge', wert: 0.10, text: 'Flugzeiten 10 % kürzer' },
+      scan: { name: 'Stärkerer Scanschutz', wert: 0.10, text: '+10 % Scanblocker' },
+      reparatur: { name: 'Schnellere Reparatur', wert: 0.10, text: '+10 Prozentpunkte Reparatur' },
+      ehre: { name: 'Mehr Ehre', wert: 0.10, text: '+10 % Ehre' },
+    },
+    SELTEN_BONUS_DAUER: 96, // [N] Standardbonus 24 Std = 96 Ticks; danach verschwindet die Galaxie
+    SELTEN_OFFEN: 96, // [N] Startwert: ohne Eroberung bleibt sie bis zu 24 Std offen
+    SELTEN_HALTEN: 8, // [N] Startwert: erobert nach 8 Ticks (2 Std) ohne Gegner im Orbit
+    SELTEN_JE_10_GALAXIEN_PRO_TAG: 1, // [N] Startwert: etwa 1 Bonusgalaxie pro Tag je 10 Galaxien
+    TICKS_PRO_TAG: 96, // 24 Std × 4 Ticks
+    SELTEN_DAUERHAFT_CHANCE: 0.01, // [N] 1 % Chance je Eroberung: Bonus bis Rundenende
+    SELTEN_GARNISON: { hektor: 150, achilles: 150, theseus: 30 }, // [PLATZHALTER] neutrale Wache am Anfang
+    POSTEN_EINHEITEN: ['achilles', 'hektor', 'perseus', 'theseus', 'herakles'], // [Lesart] Posten = Geschütze
+
     // Nur Testbetrieb [N]: NPC-Gruppen greifen gemeinsam an (echtes Spiel: NPCs greifen nie an).
     TEST_ANGRIFF_INTERVALL: 12, // [PLATZHALTER] alle 12 Ticks (3 Std) eine neue Angriffswelle
     TEST_ANGRIFF_GRUPPE: [2, 4], // [PLATZHALTER] so viele NPCs fliegen gemeinsam
