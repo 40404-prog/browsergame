@@ -12,7 +12,8 @@
     // [N] „voll laufendes simuliertes Spiel“: die Runde läuft schon einige Tage, alle Testspieler haben mit der Automatik gespielt.
     laufend: () => window.SIMULATION.vorlauf(S.neuesSpiel({ seed: Date.now(), galaxien: 5, npcs: 0, auffuellen: C.GALAXIE_MAX_SPIELER, npcAlleEinheiten: true, testKommandant: true, testAngriffe: true, testAllianz: true })),
   };
-  if (ersterBesuch) s = START.laufend();
+  // Beim ersten Besuch nur ein leichtes Spiel als Hintergrund für die Startauswahl: die 14 Tage werden erst gerechnet, wenn man „Voll laufendes Spiel“ wählt.
+  if (ersterBesuch) s = START.vorne();
   if (!ersterBesuch && !s.seltenZaehler) S.seltenAnlegen(s); // alte Spielstände bekommen eine Bonusgalaxie
   let ich = Object.values(s.spieler).find((p) => !p.npc).id;
   let reiter = 'meinegalaxie'; // [N] gleich ins laufende Spiel
@@ -3602,7 +3603,7 @@
   // Beim Laden: ein alter Spielstand, der nicht mehr passt, darf den Start nicht blockieren.
   try { zeichne(); speichern(); } catch (e) {
     console.error(e);
-    s = START.laufend(); ich = Object.values(s.spieler).find((p) => !p.npc).id; reiter = 'meinegalaxie';
+    s = START.vorne(); ich = Object.values(s.spieler).find((p) => !p.npc).id; reiter = 'meinegalaxie';
     try { zeichne(false); } catch (e2) { console.error(e2); }
   }
   startwahl(true);
