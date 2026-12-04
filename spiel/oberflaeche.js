@@ -198,6 +198,51 @@
   const MENUE = 'browsergame-prototyp-menue2';
   let menueZustand = (() => { try { return JSON.parse(localStorage.getItem(MENUE)) || null; } catch (e) { return null; } })() || { offen: true, auf: { G: true, P: true, S: true, N: true, K: true } };
   const menueMerken = () => { try { localStorage.setItem(MENUE, JSON.stringify(menueZustand)); } catch (e) { /* egal */ } };
+
+  // ---------------- Neuigkeiten im Menü hervorheben [N] ----------------
+  // Je Bereich: seit wann gesehen (Tick). Neu ist, was danach passiert ist. Alarm (rot) bleibt, solange er gilt.
+  function gesehen(k) { const p = s.spieler[ich]; return ((p.gesehen || {})[k]) ?? -1; }
+  function gesehenSetzen(k) { const p = s.spieler[ich]; if (!p) return; (p.gesehen || (p.gesehen = {}))[k] = s.tick; if (k === 'forum' || k === 'allianzforum') p.gesehen[k + 'Zahl'] = forumZahl(k); }
+  function forumZahl(k) {
+    const p = s.spieler[ich];
+    const al = S.allianzVonSpieler(s, p);
+    const bereich = k === 'forum' ? 'galaxie:' + p.galaxie : al ? 'allianz:' + al.id : null;
+    return bereich ? ((s.foren || {})[bereich] || []).reduce((a, t) => a + t.beitraege.filter((x) => x.autor !== ich).length, 0) : 0;
+  }
+  function neuigkeiten() {
+    const p = s.spieler[ich];
+    const n = {};
+    const nach = (k, tick) => tick !== undefined && tick !== null && tick > gesehen(k);
+    // Kampf: neue Berichte, Angriff auf mich als Alarm
+    const meine = s.berichte.filter((b) => b.beteiligte.includes(ich));
+    const neueB = meine.filter((b) => nach('berichte', b.tick)).length;
+    if (neueB) n.berichte = { text: 'neu', art: 'info' };
+    if (meine.some((b) => nach('kampf', b.tick))) n.kampf = { text: 'neu', art: 'info' };
+    const angriffe = s.flotten.filter((f) => f.ziel === ich && f.auftrag === 'angriff' && f.status !== 'rueckflug');
+    if (angriffe.length) { n.flotte = { text: 'Angriff!', art: 'alarm' }; n.meinegalaxie = { text: 'Angriff!', art: 'alarm' }; }
+    else if (s.flotten.some((f) => S.galaxieVon(s, s.spieler[f.ziel] || p).id === p.galaxie && f.auftrag === 'angriff' && f.status !== 'rueckflug' && nach('meinegalaxie', f.start))) n.meinegalaxie = { text: 'neu', art: 'info' };
+    // Fertig gewordene Bauaufträge
+    const fz = p.fertigZuletzt || {};
+    if (fz.konstruktion && nach('konstruktion', fz.konstruktion.tick)) n.konstruktion = { text: 'fertig', art: 'gut' };
+    if (fz.forschung && nach('forschung', fz.forschung.tick)) n.forschung = { text: 'fertig', art: 'gut' };
+    if (fz.einheiten && nach('bauen', fz.einheiten.tick)) n.bauen = { text: 'fertig', art: 'gut' };
+    // Nichts läuft: leiser Hinweis
+    if (!n.konstruktion && !p.konstruktion && !schlangeVon(p, 'konstruktion').length) n.konstruktion = { text: 'frei', art: 'leise' };
+    if (!n.forschung && !p.forschung && !schlangeVon(p, 'forschung').length) n.forschung = { text: 'frei', art: 'leise' };
+    // Foren: neue Beiträge anderer
+    for (const k of ['forum', 'allianzforum']) { const z = forumZahl(k), alt = (p.gesehen || {})[k + 'Zahl'] ?? z; if (z > alt) n[k] = { text: (z - alt) + ' neu', art: 'info' }; }
+    // Aufklärung: abgewehrte Scans gegen mich
+    if (p.nachrichten.some((m) => /Scanblocker haben/.test(m.text) && nach('aufklaerung', m.tick))) n.aufklaerung = { text: 'Scan abgewehrt', art: 'info' };
+    // Bonusgalaxien: neu aufgetaucht
+    if (s.galaxien.some((g) => g.selten && !g.weg && nach('bonusgalaxien', g.erschienen))) n.bonusgalaxien = { text: 'neu!', art: 'gold' };
+    // Allianz: Abstimmung in meiner Galaxie offen, bei der ich noch nicht gestimmt habe
+    const g = S.galaxieVon(s, p);
+    if (g.allianzAntrag && !(g.allianzAntrag.stimmen || []).includes(ich)) n.allianz = { text: 'Abstimmung', art: 'info' };
+    // Aufbauhilfe: Anträge, über die ich entscheiden darf
+    try { const a = S.antraegeFuer(s, ich); if (a && a.length) n.gebaeude = { text: a.length + ' Antrag', art: 'info' }; } catch (e) { /* egal */ }
+    return n;
+  }
+
   function menue() {
     const zahlBerichte = s.berichte.filter((b) => b.beteiligte.includes(ich)).length;
     const themen = (s.foren && s.foren['galaxie:' + s.spieler[ich].galaxie] || []).length;
@@ -205,17 +250,22 @@
     const nBonus = S.seltenePosten(s).length;
     const kInfo = S.kommandeurInfo(s.spieler[ich]);
     const extra = { kommandeur: kInfo.frei > 0 ? kInfo.frei + ' Punkt' + (kInfo.frei > 1 ? 'e' : '') : '', bonusgalaxien: nBonus ? nBonus + ' offen' : '', briefe: ungelesen ? ungelesen + ' neu' : '', berichte: zahlBerichte || '', forum: themen ? themen + ' Themen' : '' };
+    const neu = neuigkeiten();
+    if (ungelesen) neu.briefe = { text: ungelesen + ' neu', art: 'info' };
+    if (kInfo.frei > 0) neu.kommandeur = { text: extra.kommandeur, art: 'gold' };
     const offen = menueZustand.offen;
     document.getElementById('reiter').className = offen ? '' : 'zu';
     const punkt = ([k, v]) => k === 'chat'
       ? `<button data-a="chatauf" class="mpunkt ${chatOffen ? 'aktiv' : ''}"><span>${ic('chat')} ${v}</span>${chatOffen ? ' <span class="neu">offen</span>' : ''}</button>`
-      : `<button data-a="reiter" data-w="${k}" class="mpunkt ${k === reiter ? 'aktiv' : ''}"><span>${ic(MSYM[k] || 'galaxie')} ${v}</span>${extra[k] ? ' <span class="neu">' + extra[k] + '</span>' : ''}</button>`;
+      : `<button data-a="reiter" data-w="${k}" class="mpunkt ${k === reiter ? 'aktiv' : ''}${neu[k] && k !== reiter ? ' hat-neu n-' + neu[k].art : ''}"><span>${ic(MSYM[k] || 'galaxie')} ${v}</span>${neu[k] && k !== reiter ? ` <span class="nmarke n-${neu[k].art}">${neu[k].text}</span>` : extra[k] ? ' <span class="neu">' + extra[k] + '</span>' : ''}</button>`;
     return `<button data-a="menueklapp" class="menuknopf" title="Menü ein- oder ausklappen"><span style="width:20px;text-align:center;font-size:16px">${offen ? '«' : '»'}</span><span class="mtext">Menü einklappen</span></button>
       ${REITER.map(([b, name, farbe, liste, spaeter]) => {
         const hier = liste.some(([k]) => k === reiter);
         const auf = !!menueZustand.auf[b] || hier;
+        const gneu = liste.map(([k]) => (k !== reiter && neu[k] && neu[k].art !== 'leise' ? neu[k].art : null)).filter(Boolean);
+        const gart = gneu.includes('alarm') ? 'alarm' : gneu.includes('gold') ? 'gold' : gneu.includes('gut') ? 'gut' : gneu.length ? 'info' : '';
         return `<div class="mgruppe"><button data-a="menuegruppe" data-w="${b}" class="mkopf ${hier ? 'hier' : ''}" aria-expanded="${auf}" title="${name}">
-            <span class="badge" style="background:${farbe}">${b}</span><span class="mtext">${name}</span><span class="caret">${auf ? '▾' : '▸'}</span></button>
+            <span class="badge${gart ? ' bneu n-' + gart : ''}" style="background:${farbe}">${b}</span><span class="mtext">${name}</span>${gart && !auf ? `<span class="nmarke n-${gart}">${gneu.length}</span>` : ''}<span class="caret">${auf ? '▾' : '▸'}</span></button>
           ${auf ? (liste.length ? liste.map(punkt).join('') : `<p class="leise klein spaeter">${spaeter}</p>`) : ''}</div>`;
       }).join('')}
       <p class="leise klein mtext" style="padding:8px;margin-top:10px">Jeder Bereich bekommt sein eigenes kleines Forum.</p>`;
@@ -2509,6 +2559,7 @@
     document.querySelectorAll('main input, main select, main textarea, #chat input, #chat select').forEach((el) => { if (el.id && behalten) merk[el.id] = el.value; });
     const fokus = document.activeElement && document.activeElement.id;
     if (!s.spieler[ich]) ich = Object.keys(s.spieler)[0];
+    gesehenSetzen(reiter);
     document.getElementById('kopf').innerHTML = kopf();
     document.getElementById('reiter').innerHTML = menue();
     const seiten = { allianz: allianzSeite, allianzforum: () => { forumBereich = 'allianz'; return forumSeite(); }, gebaeude: gebaeudeSeite, kommandeur: kommandeurSeite, bonusgalaxien: bonusSeite, hilfe: hilfeSeite, planet, konstruktion: () => techSeite('gebaeude'), forschung: () => techSeite('forschung'), techbaum: techbaumSeite, meinegalaxie: meineGalaxie, aufklaerung: aufklaerungSeite, briefe: briefeSeite, verwaltung: verwaltungSeite, forum: () => { forumBereich = 'galaxie'; return forumSeite(); }, bauen, flotte, galaxien, berichte, kampf: kampfSeite, rechner: rechnerSeite, test: testSeite, werte: werteSeite, neu: neuSeite };

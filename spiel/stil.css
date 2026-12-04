@@ -775,3 +775,20 @@ h2.schritt span { display: inline-grid; place-items: center; width: 26px; height
 .gfelder { font-size: 12px; gap: 10px; }
 .gfeld svg.ic { width: 12px; height: 12px; }
 .gnm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Neuigkeiten im Menü [N] */
+.nmarke { margin-left: auto; font-size: 10px; font-weight: 700; padding: 1px 7px; border-radius: 9px; white-space: nowrap; }
+.nmarke.n-info { background: #1D3A52; color: #9FDDF5; border: 1px solid #4CC9F0; }
+.nmarke.n-gut { background: #12301f; color: #6FD6A8; border: 1px solid #2f8a5e; }
+.nmarke.n-gold { background: #3A2E10; color: #FFE08A; border: 1px solid #F5C542; }
+.nmarke.n-alarm { background: #FF6B6B; color: #1A0B10; animation: pulse 1.6s ease-out infinite; }
+.nmarke.n-leise { background: transparent; color: var(--leise); border: 1px dashed #3A4B70; font-weight: 500; }
+nav .mpunkt.hat-neu { position: relative; }
+nav .mpunkt.hat-neu::before { content: ''; position: absolute; left: 2px; top: 50%; width: 3px; height: 60%; transform: translateY(-50%); border-radius: 2px; background: #4CC9F0; box-shadow: 0 0 8px #4CC9F0; }
+nav .mpunkt.n-gut::before { background: #6FD6A8; box-shadow: 0 0 8px #6FD6A8; } nav .mpunkt.n-gold::before { background: #F5C542; box-shadow: 0 0 8px #F5C542; }
+nav .mpunkt.n-alarm::before { background: #FF6B6B; box-shadow: 0 0 10px #FF6B6B; } nav .mpunkt.n-leise::before { display: none; }
+nav .mpunkt.hat-neu:not(.n-leise) > span:first-child { color: #fff; font-weight: 600; }
+.badge.bneu { box-shadow: 0 0 0 2px #0B1020, 0 0 0 4px #4CC9F0, 0 0 12px #4CC9F0; }
+.badge.bneu.n-alarm { box-shadow: 0 0 0 2px #0B1020, 0 0 0 4px #FF6B6B, 0 0 14px #FF6B6B; animation: pulse 1.6s ease-out infinite; }
+.badge.bneu.n-gold { box-shadow: 0 0 0 2px #0B1020, 0 0 0 4px #F5C542, 0 0 12px #F5C542; }
+.badge.bneu.n-gut { box-shadow: 0 0 0 2px #0B1020, 0 0 0 4px #6FD6A8, 0 0 12px #6FD6A8; }
