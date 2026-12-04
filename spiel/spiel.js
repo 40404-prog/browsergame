@@ -1488,7 +1488,8 @@
     const sp = s.spieler[id];
     const a = allianzVonSpieler(s, sp);
     const teil = (q) => ({ metall: Math.floor(wert.metall * q), kristall: Math.floor(wert.kristall * q) });
-    return { verluste: v, wert, galaxie: teil(C.AUFBAUHILFE.galaxie), allianz: a ? teil(C.AUFBAUHILFE.allianz) : null, allianzName: a ? a.name : null,
+    const angegriffen = berichtIds.every((b) => (s.berichte.find((x) => x.id === b) || {}).ziel === id);
+    return { verluste: v, wert, angegriffen, galaxie: angegriffen ? teil(C.AUFBAUHILFE.galaxie) : null, allianz: a ? teil(C.AUFBAUHILFE.allianz) : null, allianzName: a ? a.name : null,
       eingereicht: (s.antraege || []).some((x) => x.spieler === id && x.berichte.some((b) => berichtIds.includes(b))) };
   }
   // [N Punkt 11] Ablauf: einreichen → Kassenchef gibt frei oder lehnt ab → Empfänger hebt ab oder verzichtet.
@@ -1496,19 +1497,20 @@
     const sp = s.spieler[id];
     if (sp.npc) fehler('NPCs reichen nichts ein.');
     if (!berichtIds.length || berichtIds.some((b) => !s.berichte.some((x) => x.id === b && x.beteiligte.includes(id)))) fehler('Kampfbericht nicht gefunden.');
-    // [N] (Nuter, 04.12.2026) Nur der Angegriffene darf einreichen, keine Helfer, keine Angreifer.
-    if (berichtIds.some((b) => s.berichte.find((x) => x.id === b).ziel !== id)) fehler('Einreichen darf nur der Angegriffene.');
+    // [N] (Nuter, 04.12.2026) Bei der Galaxiekasse reicht nur der Angegriffene ein; bei der Allianzkasse jeder.
+    // [Lesart] „jeder“ = jeder Kampfbeteiligte mit Verlusten (Angreifer, Helfer).
     const r = aufbauhilfeRechnung(s, id, berichtIds);
+    if (!r.galaxie && !r.allianz) fehler('Bei der Galaxiekasse reicht nur der Angegriffene ein, und du bist in keiner Allianz.');
     if (r.eingereicht) fehler('Diesen Kampf hast du schon eingereicht.');
     if (r.wert.metall + r.wert.kristall <= 0) fehler('Du hattest in diesem Kampf keine Verluste.');
     s.antraege = s.antraege || [];
     const a = allianzVonSpieler(s, sp);
     const antrag = { id: 'an' + s.naechsteId++, spieler: id, tick: s.tick, berichte: [...berichtIds], verluste: r.verluste, wert: r.wert,
-      galaxie: { id: sp.galaxie, betrag: r.galaxie, status: 'offen' },
+      galaxie: r.galaxie ? { id: sp.galaxie, betrag: r.galaxie, status: 'offen' } : null,
       allianz: a ? { id: a.id, betrag: r.allianz, status: 'offen' } : null };
     s.antraege.unshift(antrag);
     const kg = galaxieKassenchef(galaxieVon(s, sp));
-    if (kg) systemBrief(s, kg, 'Kampfbericht eingereicht: ' + sp.name, sp.name + ' bittet um Aufbauhilfe aus der Galaxiekasse: bis zu ' + r.galaxie.metall + ' Metall und ' + r.galaxie.kristall + ' Kristall. Freigeben unter Galaxie, Verwaltung.', { art: 'system' });
+    if (kg && r.galaxie) systemBrief(s, kg, 'Kampfbericht eingereicht: ' + sp.name, sp.name + ' bittet um Aufbauhilfe aus der Galaxiekasse: bis zu ' + r.galaxie.metall + ' Metall und ' + r.galaxie.kristall + ' Kristall. Freigeben unter Galaxie, Verwaltung.', { art: 'system' });
     const ka = allianzKassenchef(a);
     if (ka) systemBrief(s, ka, 'Kampfbericht eingereicht: ' + sp.name, sp.name + ' bittet um Aufbauhilfe aus der Allianzkasse: bis zu ' + r.allianz.metall + ' Metall und ' + r.allianz.kristall + ' Kristall. Freigeben unter Allianz.', { art: 'system' });
     return antrag;

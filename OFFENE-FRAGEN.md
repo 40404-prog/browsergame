@@ -103,11 +103,11 @@ Noch meine Deutung [Lesart]:
   oder entfernt, fliegt alles raus, was darauf aufbaut. Einheiten brauchen keine Schleife,
   weil Bauaufträge in GN ohnehin gleichzeitig laufen.
 - Kampfvorschau: ENTSCHIEDEN (Nuter, 04.12.2026): nur gescannte oder selbst eingetragene Werte.
-- Kommandantenwahl: [Lesart] Mehrheit = mehr als die Hälfte der aktiven menschlichen
+- Kommandantenwahl: ENTSCHIEDEN (Nuter, 04.12.2026): Mehrheit = mehr als die Hälfte der aktiven menschlichen
   Mitglieder. Gleichstand = der bisherige Kommandant hat genau die Hälfte, dann bleibt er.
   Unter der Hälfte ist er abgewählt, das Amt bleibt frei bis zu einer neuen Mehrheit.
   NPCs wählen nicht und sind nicht wählbar.
-- Ausschluss: [Lesart] Ausgeschlossen, sobald mehr als die Hälfte der aktiven menschlichen
+- Ausschluss: ENTSCHIEDEN (Nuter, 04.12.2026): Ausgeschlossen, sobald mehr als die Hälfte der aktiven menschlichen
   Mitglieder (ohne den Betroffenen) Ja sagt. Er kommt in eine zufällige andere Galaxie mit Platz.
 - Steuer: [Lesart] Der Satz gilt je Tick auf den Ertrag aus Minen und Robotern, abgerundet.
   NPCs zahlen auch. Die Kasse baut im Prototyp nur Troja.
@@ -190,8 +190,9 @@ Lesarten:
   Allianzkommandant; er wechselt nur, wenn jemand eine Mehrheit der Galaxiekommandanten hat.
 - Die 2 Vertreter ernennt der Allianzkommandant.
 - Kassenchef: solange keiner ernannt ist, entscheidet der Kommandant der Ebene.
-- Aufbauhilfe: ENTSCHIEDEN (Nuter, 04.12.2026): nur der Angegriffene darf einreichen, keine
-  Helfer, keine Angreifer. [Lesart] schon bei Verlusten, nicht erst nach Totalverlust (noch offen);
+- Aufbauhilfe: ENTSCHIEDEN (Nuter, 04.12.2026): bei der Galaxiekasse reicht nur der Angegriffene
+  ein, bei der Allianzkasse darf jeder einreichen. [Lesart] „jeder“ = jeder Kampfbeteiligte mit
+  Verlusten (auch Angreifer und Helfer). ENTSCHIEDEN: bei jedem Verlust, kein Totalverlust nötig;
   gerechnet auf seine Verluste vor der Reparatur. Reicht die Kasse beim Abheben nicht,
   geht es erst später.
 - Gebäude eines nach dem anderen, Stufen nur bei der Kommandozentrale. Der Schutz der
@@ -206,7 +207,7 @@ Platzhalter:
 - Kosten und Bauzeiten im Technologiebaum steigen mit der Stufe (wie bisher).
 
 Lesarten:
-- Sichtbarkeit ohne Scan: nur du selbst. In der eigenen Galaxie schalten die
+- Sichtbarkeit ohne Scan: nur du selbst. ENTSCHIEDEN (Nuter, 04.12.2026): In der eigenen Galaxie schalten die
   Galaxiegebäude frei, nach dem GN-Taktikschirm: Taktikzentrum = wo die Flotten sind
   (ohne Zusammensetzung), Führungssystem = Schiffe und Geschütze mit Auflistung.
   Du hast „Allianzgebäude“ gesagt; im Prototyp sind es diese Galaxiegebäude.
@@ -233,7 +234,7 @@ Lesarten:
 - Entwicklung: gezeigt werden Punkte, Ertrag je Tick (Metall plus Kristall nach Steuer),
   Flottenwert (Rohstoffwert aller Schiffe, auch unterwegs), Geschützwert, Roboter, Ehre.
   Jeder Tick wird gemerkt; ältere Ticks werden ausgedünnt, damit der Spielstand klein bleibt.
-- Postfach-Reiter: Briefe von Spielern, Kampfberichte, Scans, Fertig gebaut, Galaxie & Allianz
+- Postfach-Reiter: ENTSCHIEDEN (Nuter, 04.12.2026), Wunsch: schön klar und übersichtlich. Briefe von Spielern, Kampfberichte, Scans, Fertig gebaut, Galaxie & Allianz
   (Wahlen, Einladungen, Rundbriefe, Aufbauhilfe, Bonusgalaxien), Gespeichert, Gesendet.
 - Scans im Postfach: jeder eigene Scan kommt als bereits gelesene Nachricht mit Link zum
   Bericht; ein abgewehrter Scan meldet sich beim Gescannten.
