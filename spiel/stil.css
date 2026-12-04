@@ -394,6 +394,7 @@ body.ohne-anim { animation: none; }
 .bahn::before { content: ''; position: absolute; top: 19px; left: 6px; right: 6px; border-top: 1px dashed #22304F; }
 .bahn.links::before { border-color: #3A2A1A; } .bahn.rechts::before { border-color: #1A2E44; }
 .wchip { position: absolute; display: inline-flex; align-items: center; gap: 3px; height: 22px; padding: 0 7px; border-radius: 11px; background: #0B1020; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.wchip[data-a] { cursor: pointer; } .wchip[data-a]:hover { filter: brightness(1.3); }
 .wchip.a { border: 1.5px solid var(--angriff); color: var(--angriff); } .wchip.v { border: 1.5px solid var(--vert); color: var(--vert); }
 .wchip.orbit.a { background: #3A1A10; border-color: #FF6B6B; color: #FFB4A0; }
 .wchip.eigen { box-shadow: 0 0 0 2px rgba(111,214,168,.6); }
@@ -1041,3 +1042,4 @@ svg.gb.gb-gross { width: 40px; height: 40px; vertical-align: middle; margin-righ
 .ikon { padding: 2px 7px; font-size: 12px; min-width: 0; border-radius: 6px; line-height: 1.4; }
 .typwahl { display: inline-flex; gap: 2px; margin-left: 4px; }
 .typwahl .ikon { padding: 0 5px; font-size: 11px; }
+.wchip.unbekannt { cursor: pointer; opacity: .75; border: 1px dashed currentColor; } .wchip.unbekannt .verschwommen { filter: blur(3px); }

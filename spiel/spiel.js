@@ -1825,10 +1825,25 @@
   // Militärischen Operationszentrale (Nuter, 04.12.2026). Angriffe auf einen selbst und eigene
   // Flotten sieht man immer. [Lesart] Fremde Galaxien bleiben wie bisher sichtbar.
   function flotteSichtbar(s, id, f) {
-    if (f.auftrag !== 'angriff' || f.besitzer === id || f.ziel === id) return true;
+    if (f.besitzer === id || f.ziel === id) return true;
     const z = s.spieler[f.ziel], p = s.spieler[id];
-    if (!z || !p || z.galaxie !== p.galaxie) return true;
-    return gebaeudeWirkt(s, galaxieVon(s, p), 'operationszentrale');
+    if (!z || !p) return true;
+    if (z.selten) return true; // [Lesart] Anflüge auf Bonusgalaxie-Posten sieht jeder (Bonusseite „Im Anflug“)
+    // [N] Eigene Galaxie: Angriffe auf Mitglieder zeigt erst die Operationszentrale; Verteidigungen sieht man (wie bisher).
+    if (z.galaxie === p.galaxie) return f.auftrag !== 'angriff' || gebaeudeWirkt(s, galaxieVon(s, p), 'operationszentrale');
+    // [N] (Nuter, 04.12.2026) Bei anderen sieht man anfliegende und verteidigende Flotten nur mit Militärscan.
+    // [Lesart] Militärscan des Ziels (zeigt, wer anfliegt) oder des Besitzers (zeigt seine Flotten), nach dem Start der Flotte.
+    return militaerZeigt(s, id, f);
+  }
+  function militaerZeigt(s, id, f) {
+    const v = s.spieler[f.besitzer];
+    const zs = bekannteScans(s, id, f.ziel).militaer;
+    if (zs && zs.bericht.tick >= f.start && (zs.bericht.daten.anflug || []).some((x) => x.von === (v && v.name) && x.ankunft === f.ankunft && x.auftrag === f.auftrag)) return true;
+    // [N] (Nuter, 04.12.2026) Bei Fremden sieht man es mit einem aktuellen Nachrichtenscan des Ziels: dort steht „… fliegt dich an, Ankunft Tick …“.
+    const ns = bekannteScans(s, id, f.ziel).nachrichten;
+    if (ns && ns.bericht.tick >= f.start && v && (ns.bericht.daten.nachrichten || []).some((n) => n.text.includes(v.name + ' fliegt dich an, Ankunft Tick ' + f.ankunft))) return true;
+    const bs = bekannteScans(s, id, f.besitzer).militaer;
+    return !!(bs && bs.bericht.tick >= f.start && (bs.bericht.daten.raus || []).some((x) => x.ankunft === f.ankunft));
   }
   // [N] Steuer für Metall und Kristall getrennt einstellbar (Nuter, 04.12.2026), je 0 bis 40 %.
   // Alte Spielstände mit einem Satz für beide werden weiter gelesen.

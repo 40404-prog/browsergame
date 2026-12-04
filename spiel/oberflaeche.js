@@ -1121,7 +1121,7 @@
         const gals = [...new Set(spieler.map((x) => s.spieler[x].galaxie))];
         const von = spieler.length === 1 ? `<em>${esc(s.spieler[spieler[0]].name.slice(0, 14))} ${s.spieler[spieler[0]].galaxie}:${s.spieler[spieler[0]].platz}</em>` : `<em>aus G${gals.join(', G')}</em>`;
         const pos = `${angr ? 'left' : 'right'}:calc(${(1 - rest).toFixed(3)} * (100% - 170px));top:${oben[n]}px;z-index:${3 - n}`;
-        return `<span class="wchip ${angr ? 'a' : 'v'}${w.orbit ? ' orbit' : ''}${eigen ? ' eigen' : ''}" style="${pos}" title="${esc(titel)}">${angr ? '' : `<b>${w.orbit ? 'Orbit' : (w.ankunft - s.tick) + ' T'}</b>`}<svg class="ic schiff"${angr ? '' : ' style="transform:scaleX(-1)"'}><use href="#u-${leit}"/></svg>${spieler.length > 1 ? `<i>${spieler.length}×</i>` : ''}${von}${angr ? `<b>${w.orbit ? 'Orbit' : (w.ankunft - s.tick) + ' T'}</b>` : ''}</span>`;
+        return `<span class="wchip ${angr ? 'a' : 'v'}${w.orbit ? ' orbit' : ''}${eigen ? ' eigen' : ''}" style="${pos}" title="${esc(titel + (w.orbit ? '\nKlick: Kampf ansehen' : ''))}"${w.orbit ? ` data-a="orbitkampf" data-w="${w.ziel}"` : ''}>${angr ? '' : `<b>${w.orbit ? 'Orbit' : (w.ankunft - s.tick) + ' T'}</b>`}<svg class="ic schiff"${angr ? '' : ' style="transform:scaleX(-1)"'}><use href="#u-${leit}"/></svg>${spieler.length > 1 ? `<i>${spieler.length}×</i>` : ''}${von}${angr ? `<b>${w.orbit ? 'Orbit' : (w.ankunft - s.tick) + ' T'}</b>` : ''}</span>`;
       }).join('');
     };
     const zeilen = liste.map((q, i) => {
@@ -1133,6 +1133,8 @@
       // [N] Taktik direkt am Planeten: wohin fliegt er, mit Restzeit. In der eigenen Galaxie zeigt das Taktikzentrum
       //     die Flotten der anderen Mitglieder (wie der GN-Taktikschirm). [Lesart]
       const eigeneGal = gid === s.spieler[ich].galaxie;
+      // [N] Bei anderen: Anflüge und Verteidiger verschwommen, bis ein Militärscan da ist.
+      const anflugZu = !eigeneGal && !g.selten && !(() => { const b = S.bekannteScans(s, ich, q.id); return b.militaer || b.nachrichten; })();
       const tzSicht = q.id === ich || !eigeneGal || S.gebaeudeWirkt(s, g, 'taktikzentrum');
       const raus = !tzSicht ? [] : (eigeneGal ? s.flotten : sichtbareFlotten()).filter((f) => f.besitzer === q.id && f.status !== 'rueckflug' && s.spieler[f.ziel] && (eigeneGal || s.spieler[f.ziel].galaxie !== gid));
       const status = [
@@ -1144,7 +1146,7 @@
         bedroht && q.id !== ich ? `<button class="ikon vert" data-a="verteidigen" data-w="${q.id}" title="${esc(q.name)} verteidigen: Fenster mit Rechner öffnen">${ic('vert')} Verteidigen</button>` : '',
       ].join('');
       return `<div class="gzeile${gewaehlt ? ' gewaehlt' : ''}${ichSelbst ? ' ich' : ''}${bedroht ? ' bedroht' : ''}${kampf ? ' kampf' : ''}" data-a="galwahl" data-w="${q.id}" role="button" tabindex="0">
-        <div class="bahn links">${chips(q.id, 'angriff')}</div>
+        <div class="bahn links">${chips(q.id, 'angriff')}${anflugZu ? `<span class="wchip a unbekannt" style="left:0;top:10px" data-a="blurscan" data-w="${q.id}|nachrichten" title="Wer ihn anfliegt, siehst du nur mit einem aktuellen Nachrichten- oder Militärscan. Klick: Nachrichtenscan">${ic('angriff')} <span class="verschwommen">??</span></span>` : ''}</div>
         <div class="ginfo">
           <span class="gdot" style="background:radial-gradient(circle at 35% 30%, ${hell}, ${dunkel})"></span>
           <span class="gplatz">${q.platz}</span>
@@ -1154,7 +1156,7 @@
           <span class="gpunkte" title="Punkte">${zahl(S.punkte(s, q.id) / 1000)}k</span>
           <span class="gstatus">${status}</span>
         </div>
-        <div class="bahn rechts">${chips(q.id, 'verteidigung')}</div>
+        <div class="bahn rechts">${chips(q.id, 'verteidigung')}${anflugZu ? `<span class="wchip v unbekannt" style="right:0;top:10px" data-a="blurscan" data-w="${q.id}|nachrichten" title="Wer ihn verteidigt, siehst du nur mit einem aktuellen Nachrichten- oder Militärscan. Klick: Nachrichtenscan"><span class="verschwommen">??</span> ${ic('vert')}</span>` : ''}</div>
       </div>`;
     }).join('');
     return `<div class="gliste">${gid === s.spieler[ich].galaxie && !g.selten ? taktikLeiste(g, liste) : ''}
@@ -1225,7 +1227,7 @@
       else if (!binDabei) knopf = `<button data-a="schnell" data-w="angriff|${x.ziel}" class="angr mini">${ic('angriff')} Mitfliegen</button>`;
       return `<div class="welle ${eigeneGal ? 'bedroht' : ''}">
         <div class="welle-kopf">${ic('angriff', 'c-angr')} <b>${namen.length === 1 ? '1 Angreifer' : namen.length + ' greifen gemeinsam an'}</b> → <button class="link" data-a="galwahl" data-w="${x.ziel}">${esc(z.name)}</button>
-          <span class="eta2">${x.imOrbit ? 'im Orbit' : rest + ' T'}</span></div>
+          <span class="eta2">${x.imOrbit ? `<button class="link" data-a="orbitkampf" data-w="${x.ziel}" title="Kampf ansehen">${ic('kampf')} im Orbit: Kampf ansehen</button>` : rest + ' T'}</span></div>
         <div class="leise klein">${namen.map(esc).join(', ')}${verteidiger ? ` · <span class="c-vert">${ic('vert')} ${verteidiger}</span>` : ''}${binDabei ? ' · <b>du bist dabei</b>' : ''}</div>
         ${knopf ? `<div>${knopf}</div>` : ''}</div>`;
     }).join('');
@@ -2688,16 +2690,25 @@
 
   // ---------------- Kampf-Animation (aus echten Kampfberichten) ----------------
   // Zusammengehörige Ticks am selben Ziel bilden einen Kampf (neueste zuerst).
-  function kaempfeVon(id) {
+  function kaempfeVon(id) { return kaempfeAus(s.berichte.filter((x) => x.beteiligte.includes(id))); }
+  // Kämpfe um einen Planeten, auch ohne eigene Beteiligung (Klick auf einen laufenden Kampf in der Übersicht) [Lesart]
+  function kaempfeAuf(zid) { return kaempfeAus(s.berichte.filter((x) => x.ziel === zid)); }
+  // Alle Kämpfe für die Kampfseite: eigene plus der gerade angeklickte fremde
+  function kampfListe() {
+    const liste = kaempfeVon(ich);
+    if (kampfAnsicht.ziel) for (const k of kaempfeAuf(kampfAnsicht.ziel)) if (!liste.some((x) => x.teile[0].id === k.teile[0].id)) liste.push(k);
+    return liste.sort((a, b) => b.bis - a.bis);
+  }
+  function kaempfeAus(berichte) {
     const kaempfe = [];
-    for (const b of s.berichte.filter((x) => x.beteiligte.includes(id))) {
+    for (const b of berichte) {
       const k = kaempfe[kaempfe.length - 1];
       if (k && k.ziel === b.ziel && b.tick >= k.von - 1) { k.teile.push(b); k.von = b.tick; } else kaempfe.push({ ziel: b.ziel, von: b.tick, bis: b.tick, teile: [b] });
     }
     for (const k of kaempfe) k.teile.reverse(); // zeitlich vorwärts
     return kaempfe;
   }
-  const kampfAnsicht = { id: null, schritt: 0, spielt: true };
+  const kampfAnsicht = { id: null, schritt: 0, spielt: true, ziel: null };
   setInterval(() => {
     if (reiter !== 'kampf' || !kampfAnsicht.spielt || document.body.classList.contains('ohne-anim')) return;
     const k = gewaehlterKampf();
@@ -2707,7 +2718,7 @@
     if (el) el.outerHTML = kampfBuehne(k);
   }, 2600);
   function gewaehlterKampf() {
-    const liste = kaempfeVon(ich);
+    const liste = kampfListe();
     return liste.find((k) => k.teile[0].id === kampfAnsicht.id) || liste[0] || null;
   }
   const PHASE_KURZ = { vor3: '3 Ticks vorher', vor2: '2 Ticks vorher', vor1: '1 Tick vorher' };
@@ -2891,7 +2902,7 @@
       </div></div>`;
   }
   function kampfSeite() {
-    const liste = kaempfeVon(ich);
+    const liste = kampfListe();
     if (!liste.length) return `<div class="bereich" style="--farbe:#FF6B6B">${bereichKopf('kampf', 'Kampf ansehen', 'Tick für Tick aus dem echten Kampfbericht')}<div class="karte-box"><p class="leise">Noch kein Kampf für ${esc(s.spieler[ich].name)}. Sobald eine Flotte von dir oder gegen dich kämpft, kannst du ihn hier Tick für Tick ansehen.</p></div></div>`;
     const k = gewaehlterKampf();
     if (kampfAnsicht.schritt >= k.teile.length) kampfAnsicht.schritt = 0;
@@ -3274,7 +3285,13 @@
       melde('Flotte unterwegs, Ankunft in ' + tickText(f.ankunft - s.tick) + ' (Tick ' + f.ankunft + ').', true);
     }),
     kampfspiel: () => { kampfAnsicht.spielt = !kampfAnsicht.spielt; zeichne(); },
-    kampfzeigen: (bid) => { const k = kaempfeVon(ich).find((x) => x.teile.some((b) => b.id === bid)); kampfAnsicht.id = k ? k.teile[0].id : null; kampfAnsicht.schritt = k ? Math.max(0, k.teile.findIndex((b) => b.id === bid)) : 0; kampfAnsicht.spielt = true; reiter = 'kampf'; zeichne(false); window.scrollTo(0, 0); },
+    orbitkampf: (zid) => {
+      const k = kaempfeAuf(zid)[0];
+      if (!k) { melde('Hier wird gerade nicht gekämpft. Die Flotten stehen nur im Orbit.'); return; }
+      kampfAnsicht.ziel = zid; kampfAnsicht.id = k.teile[0].id; kampfAnsicht.schritt = Math.max(0, k.teile.length - 1); kampfAnsicht.spielt = true;
+      reiter = 'kampf'; zeichne(false); window.scrollTo(0, 0);
+    },
+    kampfzeigen: (bid) => { const k = kampfListe().find((x) => x.teile.some((b) => b.id === bid)); kampfAnsicht.id = k ? k.teile[0].id : null; kampfAnsicht.schritt = k ? Math.max(0, k.teile.findIndex((b) => b.id === bid)) : 0; kampfAnsicht.spielt = true; reiter = 'kampf'; zeichne(false); window.scrollTo(0, 0); },
     galspieler: (id) => { galAnsicht = s.spieler[id].galaxie; galWahl = id; suchText = ''; reiter = 'meinegalaxie'; zeichne(false); },
     scanziel: (id) => { reiter = 'aufklaerung'; zeichne(false); const z = document.getElementById('scZiel'); if (z) z.value = id; },
     chatgal: () => { chatOffen = true; chatKanal = 'galaxie:' + s.spieler[ich].galaxie; zeichne(); const t = document.getElementById('chatText'); if (t) t.focus(); },

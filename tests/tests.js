@@ -1928,6 +1928,24 @@ pruefe('[N] Sternentor auch nach „alles fertig“ oder mit altem Spielstand', 
   assert.ok(a.sternentor, 'Sternentor gefunden');
   assert.ok(s.briefe.some((b) => b.an === a.id && /Sternentor/.test(b.betreff)));
 });
+pruefe('[N] Fremde Anflüge und Verteidiger nur mit Militärscan sichtbar', () => {
+  const { s, a, b } = zweiGalaxien();
+  const c = Object.values(s.spieler).find((p) => !p.npc && p.galaxie !== a.galaxie && p.galaxie !== b.galaxie) || Object.values(s.spieler).find((p) => p.npc && p.galaxie !== a.galaxie && p.galaxie !== b.galaxie);
+  a.einheiten.autolykos = 50;
+  const f = S.sendeFlotte(s, a.id, b.id, 'angriff', { autolykos: 50 }, true);
+  assert.ok(S.flotteSichtbar(s, a.id, f) && S.flotteSichtbar(s, b.id, f), 'Besitzer und Ziel sehen sie');
+  assert.ok(!S.flotteSichtbar(s, c.id, f), 'ohne Scan verborgen');
+  c.tech.militaerscan = true; c.tech.sektorscan = true; c.verstaerker = 1e6; c.kristall = 1e7; c.metall = 1e7;
+  S.tick(s);
+  S.scanne(s, c.id, b.id, 'militaer');
+  assert.ok(S.flotteSichtbar(s, c.id, f), 'mit Militärscan des Ziels sichtbar');
+  // Nachrichtenscan des Ziels reicht auch
+  const d = Object.values(s.spieler).find((p) => p.id !== c.id && p.galaxie !== a.galaxie && p.galaxie !== b.galaxie);
+  assert.ok(!S.flotteSichtbar(s, d.id, f));
+  d.tech.nachrichtenscan = true; d.tech.sektorscan = true; d.verstaerker = 1e6; d.kristall = 1e7; d.metall = 1e7;
+  S.scanne(s, d.id, b.id, 'nachrichten');
+  assert.ok(S.flotteSichtbar(s, d.id, f), 'mit Nachrichtenscan des Ziels sichtbar');
+});
 pruefe('[N] Verteidigungsrechner: Angreifer laut Scan, Vorschlag reicht, ohne Scan unbekannt', () => {
   const { s, a, b } = zweiGalaxien();
   // c ist in b's Galaxie und will b verteidigen
