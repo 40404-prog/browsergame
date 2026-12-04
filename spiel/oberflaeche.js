@@ -191,13 +191,13 @@
     ['G', 'Galaxie', '#9FDDF5', [['meinegalaxie', 'Übersicht'], ['ranglisten', 'Ranglisten'], ['bonusgalaxien', 'Bonusgalaxien'], ['taktik', 'Taktikschirm'], ['verwaltung', 'Verwaltung & Wahl'], ['gebaeude', 'Gebäude & Kasse'], ['forum', 'Forum']]],
     ['A', 'Allianz', '#C9B8F5', [['allianz', 'Allianz & Verwaltung'], ['allianzforum', 'Allianzforum']]],
     ['P', 'Mein Planet', '#A8E0C8', [['planet', 'Gebäude & Roboter'], ['konstruktion', 'Konstruktion'], ['forschung', 'Forschung'], ['techbaum', 'Technologiebaum'], ['bauen', 'Einheiten bauen'], ['bauquests', 'Bauquests'], ['entwicklung', 'Entwicklung']]],
-    ['F', 'Flotten', '#4CC9F0', [['flotte', 'Flottenübersicht'], ['kommandeur', 'Flottenkommandant']]],
+    ['F', 'Flotten', '#4CC9F0', [['flotte', 'Flottenübersicht'], ['einsatzplaner', 'Einsatzplaner'], ['kommandeur', 'Flottenkommandant']]],
     ['S', 'Aufklärung', '#9FDDF5', [['aufklaerung', 'Scannen & Scanschutz']]],
     ['N', 'Nachrichten', '#E8E3B0', [['briefe', 'Nachrichtenfach'], ['chat', 'Chat']]],
     ['K', 'Kampf', '#FF9F43', [['kampf', 'Kampf ansehen'], ['berichte', 'Kampfberichte'], ['rechner', 'Kampfrechner']]],
     ['W', 'Werkzeuge', '#9AA8C4', [['hilfe', 'Hilfe'], ['galaxien', 'Alle Galaxien (Liste)'], ['test', 'Testwerkzeuge'], ['werte', 'Werte'], ['neu', 'Neues Spiel']]],
   ];
-  const MSYM = { allianz: 'allianz', allianzforum: 'forum', gebaeude: 't-station', kommandeur: 't-kommandeur', meinegalaxie: 'galaxie', bonusgalaxien: 't-flagge', taktik: 'kampf', ranglisten: 'punkte', verwaltung: 'wahl', forum: 'forum', planet: 'planet', konstruktion: 'bau', forschung: 'forschung', techbaum: 't-labor', bauen: 'u-hektor', bauquests: 'kasse', entwicklung: 'punkte', flotte: 'flotte',
+  const MSYM = { allianz: 'allianz', allianzforum: 'forum', gebaeude: 't-station', kommandeur: 't-kommandeur', meinegalaxie: 'galaxie', bonusgalaxien: 't-flagge', taktik: 'kampf', ranglisten: 'punkte', verwaltung: 'wahl', forum: 'forum', planet: 'planet', konstruktion: 'bau', forschung: 'forschung', techbaum: 't-labor', bauen: 'u-hektor', bauquests: 'kasse', einsatzplaner: 'uhr', entwicklung: 'punkte', flotte: 'flotte',
     aufklaerung: 'scan', briefe: 'brief', kampf: 'kampf', berichte: 'kampf', rechner: 'punkte', hilfe: 'werkzeug', galaxien: 'galaxie', test: 'werkzeug', werte: 'punkte', neu: 'werkzeug' };
   const MENUE = 'browsergame-prototyp-menue2';
   let menueZustand = (() => { try { return JSON.parse(localStorage.getItem(MENUE)) || null; } catch (e) { return null; } })() || { offen: true, auf: { G: true, P: true, S: true, N: true, K: true } };
@@ -2318,6 +2318,66 @@
       <g class="vhover" hidden><line class="vkreuz" y1="${O}" y2="${H - U}"/><circle r="4" class="vpt"/></g>
       <rect x="${L}" y="0" width="${W - L - R}" height="${H - U}" fill="transparent" class="vfang"/></svg>`;
   }
+  // ---------------- Einsatzplaner [N] ----------------
+  function planerSeite() {
+    const p = s.spieler[ich];
+    const al = S.allianzVonSpieler(s, p);
+    const plaene = S.planeFuer(s, ich).sort((a, b) => a.ankunft - b.ankunft);
+    const wert = (e) => Object.entries(e).reduce((a, [t, n]) => a + n * S.kosten(t), 0);
+    const ziele = Object.values(s.spieler).filter((q) => q.id !== ich && !q.weg).sort((a, b) => (a.galaxie - b.galaxie) || (a.platz - b.platz));
+    const schiffe = C.SCHIFFE.filter((t) => (p.einheiten[t] || 0) > 0);
+    const STATUS = { zugesagt: 'zugesagt', gestartet: 'gestartet', verpasst: 'verpasst' };
+    const karte = (pl) => {
+      const zp = s.spieler[pl.ziel];
+      const angr = pl.art === 'angriff';
+      const rest = pl.ankunft - s.tick;
+      const zeilen = Object.entries(pl.zusagen).map(([pid, z]) => {
+        const ab = S.planAbflug(s, pl, pid), bis = ab - s.tick;
+        const abText = z.status === 'gestartet' ? `gestartet Tick ${z.start}${z.ankunft !== pl.ankunft ? ` <span class="schlecht">(Ankunft ${z.ankunft - pl.ankunft > 0 ? (z.ankunft - pl.ankunft) + ' T zu spät' : ''})</span>` : ''}`
+          : z.status === 'verpasst' ? '<span class="schlecht">verpasst</span>'
+          : bis > 0 ? `in ${tickText(bis)} <span class="leise klein">(Tick ${ab})</span>` : bis === 0 ? '<b class="gut">jetzt!</b>' : `<span class="schlecht">${-bis} T überfällig</span>`;
+        return `<tr class="${pid === ich ? 'ich' : ''}"><td>${personName(pid)} <span class="leise klein">${s.spieler[pid].galaxie}:${s.spieler[pid].platz}</span></td>
+          <td class="klein">${einheitenText(z.einheiten)}</td><td class="z">${zahl(wert(z.einheiten))}</td><td>${abText}</td>
+          <td class="klein">${STATUS[z.status]}${z.auto && z.status === 'zugesagt' ? ' · automatisch' : ''}${z.fehler ? ` <span class="schlecht" title="${esc(z.fehler)}">⚠</span>` : ''}</td></tr>`;
+      }).join('');
+      const summe = Object.values(pl.zusagen).reduce((a, z) => a + wert(z.einheiten), 0);
+      const meine = pl.zusagen[ich];
+      const meinAb = S.planAbflug(s, pl, ich);
+      const darfLoeschen = pl.ersteller === ich || (pl.bereich.startsWith('galaxie') ? S.galaxieVon(s, p).kommandant === ich : S.istAllianzChef(s, ich));
+      let eigen = '';
+      if (pl.ziel === ich) eigen = '<p class="leise klein">Du bist das Ziel dieses Plans.</p>';
+      else if (!meine || meine.status === 'zugesagt') {
+        const vor = meine ? meine.einheiten : {};
+        eigen = schiffe.length ? `<div class="pl-zusage"><span class="etikett">${meine ? 'Deine Zusage ändern' : 'Mitmachen'} · dein Abflug ${meinAb >= s.tick ? (meinAb === s.tick ? 'jetzt' : 'in ' + tickText(meinAb - s.tick)) : '<span class="schlecht">zu spät</span>'}</span>
+          <div class="pl-schiffe">${schiffe.map((t) => `<label>${uic(t)} ${esc(E[t].name)} <input type="number" min="0" max="${p.einheiten[t]}" value="${vor[t] || 0}" data-plan="${pl.id}" data-typ="${t}"> <span class="leise klein">/ ${zahl(p.einheiten[t])}</span></label>`).join('')}</div>
+          <div class="zeile"><label class="klein"><input type="checkbox" id="plAuto_${pl.id}" ${!meine || meine.auto ? 'checked' : ''}> automatisch starten</label>
+            <button data-a="planzusagen" data-w="${pl.id}">${meine ? 'Ändern' : 'Zusagen'}</button>
+            ${meine ? `<button data-a="planabsagen" data-w="${pl.id}">Absagen</button>` : ''}
+            ${meine && s.tick >= meinAb ? `<button data-a="planstarten" data-w="${pl.id}" class="${angr ? 'angr' : 'vert'}">Jetzt starten</button>` : ''}</div></div>`
+          : '<p class="leise klein">Du hast keine Schiffe im Orbit.</p>';
+      }
+      return `<div class="panel pl-karte ${angr ? 'pl-angr' : 'pl-vert'}">
+        <div class="pl-kopf">${ic(angr ? 'angriff' : 'vert')} <b>${angr ? 'Angriff auf' : 'Verteidigung von'} ${esc(zp.name)}</b> <span class="leise klein">${zp.galaxie}:${zp.platz}</span>
+          <span class="pl-ankunft">${rest > 0 ? 'Ankunft in ' + tickText(rest) : rest === 0 ? 'Ankunft jetzt' : 'angekommen'} <span class="leise klein">· ${spielzeit(pl.ankunft)} · Tick ${pl.ankunft}</span></span></div>
+        <p class="klein leise">${pl.bereich.startsWith('galaxie') ? 'Galaxie' : 'Allianz'} · angelegt von ${personName(pl.ersteller)}${pl.notiz ? ' · „' + esc(pl.notiz) + '“' : ''}</p>
+        ${zeilen ? `<div class="overflow"><table><tr><th>Teilnehmer</th><th>Schiffe</th><th class="z">Wert</th><th>Abflug</th><th>Status</th></tr>${zeilen}
+          <tr><th colspan="2">${Object.keys(pl.zusagen).length} Teilnehmer</th><th class="z">${zahl(summe)}</th><th colspan="2"></th></tr></table></div>` : '<p class="leise">Noch keine Zusagen.</p>'}
+        ${eigen}
+        ${darfLoeschen ? `<div class="zeile"><button data-a="planloeschen" data-w="${pl.id}" class="mini">Plan löschen</button></div>` : ''}</div>`;
+    };
+    const minAngr = S.flugzeit(s, ich, 'angriff', false);
+    return `<div class="panel abschnitt"><h2>Neuer Einsatzplan</h2>
+      <div class="pl-form">
+        <label>Art <select id="plArt"><option value="angriff">Angriff</option><option value="verteidigung">Verteidigung</option></select></label>
+        <label>Ziel <select id="plZiel">${ziele.map((q) => `<option value="${q.id}">${q.galaxie}:${q.platz} ${esc(q.name)}${q.npc ? ' (NPC)' : ''}${q.galaxie === p.galaxie ? ' · eigene Galaxie' : ''}</option>`).join('')}</select></label>
+        <label>Ankunft in Stunden <input type="number" id="plStunden" min="0.25" step="0.25" value="${Math.ceil(minAngr * C.TICK_MINUTEN / 60) + 1}"></label>
+        <label>Für <select id="plBereich"><option value="galaxie:${p.galaxie}">meine Galaxie</option>${al ? `<option value="allianz:${al.id}">Allianz ${esc(al.name)}</option>` : ''}</select></label>
+        <label class="pl-notiz">Notiz <input type="text" id="plNotiz" maxlength="300" placeholder="z. B. alle mit Kaperschiffen"></label>
+        <button data-a="planneu">Plan anlegen</button></div>
+      <p class="leise klein">Jeder Teilnehmer sieht seinen eigenen Abflug: Ankunft minus seine Flugzeit (Angriff heute ${tickText(minAngr)}). Die Schiffe bleiben bis zum Abflug zu Hause. Mit „automatisch starten“ fliegen sie im Abflugtick von selbst los, sonst kommt eine Erinnerung ins Postfach. Alle in der Galaxie oder Allianz bekommen eine Nachricht, wenn ein Plan angelegt wird. <span class="platz">Lesart</span></p></div>
+      ${plaene.length ? plaene.map(karte).join('') : '<div class="panel"><p class="leise">Keine Pläne. Leg oben einen an.</p></div>'}`;
+  }
+
   // ---------------- Bauquests [N] ----------------
   function bauquestSeite() {
     const liste = S.bauquests(s, ich);
@@ -2929,7 +2989,7 @@
     gesehenSetzen(reiter);
     document.getElementById('kopf').innerHTML = kopf();
     document.getElementById('reiter').innerHTML = menue();
-    const seiten = { allianz: allianzSeite, allianzforum: () => { forumBereich = 'allianz'; return forumSeite(); }, gebaeude: gebaeudeSeite, taktik: taktikSeite, ranglisten: ranglistenSeite, kommandeur: kommandeurSeite, bonusgalaxien: bonusSeite, hilfe: hilfeSeite, planet, konstruktion: () => techSeite('gebaeude'), forschung: () => techSeite('forschung'), techbaum: techbaumSeite, bauquests: bauquestSeite, entwicklung: entwicklungSeite, meinegalaxie: meineGalaxie, aufklaerung: aufklaerungSeite, briefe: briefeSeite, verwaltung: verwaltungSeite, forum: () => { forumBereich = 'galaxie'; return forumSeite(); }, bauen, flotte, galaxien, berichte, kampf: kampfSeite, rechner: rechnerSeite, test: testSeite, werte: werteSeite, neu: neuSeite };
+    const seiten = { allianz: allianzSeite, allianzforum: () => { forumBereich = 'allianz'; return forumSeite(); }, gebaeude: gebaeudeSeite, taktik: taktikSeite, ranglisten: ranglistenSeite, kommandeur: kommandeurSeite, bonusgalaxien: bonusSeite, hilfe: hilfeSeite, planet, konstruktion: () => techSeite('gebaeude'), forschung: () => techSeite('forschung'), techbaum: techbaumSeite, bauquests: bauquestSeite, einsatzplaner: planerSeite, entwicklung: entwicklungSeite, meinegalaxie: meineGalaxie, aufklaerung: aufklaerungSeite, briefe: briefeSeite, verwaltung: verwaltungSeite, forum: () => { forumBereich = 'galaxie'; return forumSeite(); }, bauen, flotte, galaxien, berichte, kampf: kampfSeite, rechner: rechnerSeite, test: testSeite, werte: werteSeite, neu: neuSeite };
     // Jeder Bereich bekommt seinen eigenen Kopf mit Symbol und Farbe
     const KOEPFE = {
       allianz: ['allianz', '#C9B8F5', 'Allianz', 'Bis zu 6 Galaxien, eigene Chefs, Kasse und Gebäude'],
@@ -2945,6 +3005,7 @@
       konstruktion: ['bau', '#A8E0C8', 'Konstruktion', 'Gebäude bauen, eins nach dem anderen'],
       forschung: ['forschung', '#A8E0C8', 'Forschung', 'Neue Technik freischalten'],
       techbaum: ['t-labor', '#A8E0C8', 'Technologiebaum', 'Alle Gebäude, Forschungen und Einheiten mit ihren Abhängigkeiten'],
+      einsatzplaner: ['uhr', '#4CC9F0', 'Einsatzplaner', 'Gemeinsame Angriffe und Verteidigungen: ein Ziel, eine Ankunft, jeder sieht, wann er losfliegen muss'],
       bauquests: ['kasse', '#A8E0C8', 'Bauquests', 'Ziele und Meilensteine: jede erfüllte Quest bringt die Hälfte ihrer Bausumme zurück'],
       entwicklung: ['punkte', '#A8E0C8', 'Entwicklung', 'Alles, was du über die Zeit sammelst: Punkte, Rang, Rohstoffe, Kämpfe, Beute'],
       bauen: ['u-hektor', '#A8E0C8', 'Einheiten bauen', 'Geschütze schützen deinen Planeten, Schiffe fliegen los'],
@@ -3081,6 +3142,11 @@
     }),
     daumen: (w) => { const [id, nr, d] = w.split('|'); versuche(() => S.forumBewerten(s, ich, forumKey(), id, Number(nr), Number(d))); },
     waehlen: (id) => versuche(() => S.waehle(s, ich, id || null), id ? 'Stimme abgegeben für ' + s.spieler[id].name + '.' : 'Stimme zurückgezogen.'),
+    planneu: () => versuche(() => S.planAnlegen(s, ich, { art: wert('plArt'), ziel: wert('plZiel'), ankunft: s.tick + Math.max(1, Math.round(Number(wert('plStunden')) * 60 / C.TICK_MINUTEN)), bereich: wert('plBereich'), notiz: wert('plNotiz') }), 'Plan angelegt. Alle Mitglieder wurden benachrichtigt.'),
+    planzusagen: (w) => versuche(() => { const e = {}; document.querySelectorAll(`[data-plan="${w}"]`).forEach((el) => { e[el.dataset.typ] = Number(el.value) || 0; }); S.planZusagen(s, ich, w, e, document.getElementById('plAuto_' + w).checked); }, 'Zugesagt.'),
+    planabsagen: (w) => versuche(() => S.planAbsagen(s, ich, w), 'Abgesagt.'),
+    planstarten: (w) => versuche(() => S.planStarten(s, ich, w), 'Flotte gestartet.'),
+    planloeschen: (w) => versuche(() => S.planLoeschen(s, ich, w), 'Plan gelöscht.'),
     bqabholen: (w) => { try { const r = S.bauquestAbholen(s, ich, w || null); speichern(); zeichne(); melde('Abgeholt: ' + zahl(r.metall) + ' Metall und ' + zahl(r.kristall) + ' Kristall' + (r.ehre ? ' und ' + zahl(r.ehre) + ' Ehre' : '') + '.', true); } catch (e) { if (e.spielFehler) melde(e.message); else throw e; } },
     umzug: (w) => versuche(() => { const r = S.umziehen(s, ich, w); galAnsicht = r.galaxie; }, 'Umgezogen.'),
     galgestalten: () => versuche(() => S.galaxieGestalten(s, ich, wert('gName'), (document.querySelector('input[name=gBild]:checked') || {}).value || null), 'Galaxie gespeichert.'),

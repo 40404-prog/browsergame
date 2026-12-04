@@ -955,6 +955,35 @@ pruefe('[N] Bauquests: 50 % der Bausumme, große Meilensteine mit Ehre, selbst a
   void q;
 });
 
+pruefe('[N] Einsatzplaner: gemeinsame Ankunft, Abflug je Teilnehmer, automatischer Start', () => {
+  const { s, a, b } = zweiGalaxien();
+  const c = Object.values(s.spieler).find((p) => p.galaxie === a.galaxie && p.id !== a.id && !p.npc) || Object.values(s.spieler).find((p) => p.galaxie === a.galaxie && p.id !== a.id);
+  for (const p of [a, c]) { p.tech.marineakademie = true; p.einheiten.jason = 50; }
+  s.flotten = s.flotten.filter((f) => f.besitzer !== a.id && f.besitzer !== c.id);
+  const ankunft = s.tick + C.FLUG_ANGRIFF + 5;
+  assert.throws(() => S.planAnlegen(s, a.id, { art: 'angriff', ziel: c.id, ankunft, bereich: 'galaxie:' + a.galaxie }), /eigene Galaxie/);
+  assert.throws(() => S.planAnlegen(s, a.id, { art: 'angriff', ziel: b.id, ankunft, bereich: 'galaxie:' + b.galaxie }), /deine Galaxie/);
+  const plan = S.planAnlegen(s, a.id, { art: 'angriff', ziel: b.id, ankunft, bereich: 'galaxie:' + a.galaxie, notiz: 'Freitag' });
+  assert.ok(S.planeFuer(s, c.id).includes(plan), 'Galaxiemitglied sieht den Plan');
+  assert.ok(!S.planeFuer(s, b.id).includes(plan), 'Ziel sieht ihn nicht');
+  S.planZusagen(s, a.id, plan.id, { jason: 20 }, true);
+  S.planZusagen(s, c.id, plan.id, { jason: 10 }, false);
+  assert.throws(() => S.planZusagen(s, a.id, plan.id, { jason: 999 }, true), /Nicht genug/);
+  assert.strictEqual(S.planAbflug(s, plan, a.id), ankunft - S.flugzeit(s, a.id, 'angriff', false));
+  assert.strictEqual(a.einheiten.jason, 50, 'Schiffe bleiben bis zum Abflug zu Hause');
+  assert.throws(() => S.planStarten(s, c.id, plan.id), /zu früh/);
+  while (s.tick < S.planAbflug(s, plan, a.id)) S.tick(s);
+  const f = s.flotten.find((x) => x.besitzer === a.id && x.ziel === b.id);
+  assert.ok(f, 'automatisch gestartet'); assert.strictEqual(f.ankunft, ankunft, 'kommt zum Plan-Tick an');
+  assert.strictEqual(plan.zusagen[a.id].status, 'gestartet');
+  assert.ok(s.briefe.some((x) => x.an === c.id && /Jetzt starten/.test(x.betreff)), 'Erinnerung für Teilnehmer ohne Automatik');
+  const fc = S.planStarten(s, c.id, plan.id);
+  assert.strictEqual(fc.ankunft, ankunft, 'selbst gestartet im Abflugtick: gleiche Ankunft');
+  assert.throws(() => S.planLoeschen(s, c.id, plan.id), /angelegt/);
+  S.planLoeschen(s, a.id, plan.id);
+  assert.ok(!S.planeFuer(s, a.id).length);
+});
+
 pruefe('[N] Steuer für Metall und Kristall getrennt, je höchstens 40 %', () => {
   const { s, a } = zweiGalaxien();
   const g = s.galaxien.find((x) => x.id === a.galaxie); g.kommandant = a.id;

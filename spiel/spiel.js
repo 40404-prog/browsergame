@@ -975,6 +975,8 @@
     if (t % C.NPC_BAU_INTERVALL === 0) for (const sp of alle) if (sp.npc) npcBaut(s, sp);
     // Nur Testbetrieb [N]: Bots greifen in Gruppen an
     if (s.testAngriffe && t % C.TEST_ANGRIFF_INTERVALL === 0) testAngriffsWelle(s);
+    // 6b. Einsatzplaner [N]: Abflug zur rechten Zeit, Erinnerung, verpasst
+    planTick(s);
     // 7. Verlauf für die Übersicht „Entwicklung“ [N] (Nuter, 04.12.2026)
     const menschen = alle.filter((sp) => !sp.npc);
     if (menschen.length) {
@@ -1266,6 +1268,126 @@
     const g = galaxieVon(s, s.spieler[id]);
     return g.kommandant === id;
   }
+  // ---------------- Einsatzplaner [N] ----------------
+  // [N] (Nuter, 04.12.2026) Gemeinsame Angriffe und Verteidigungen planen.
+  // [Lesart] Ein Plan gehört zur Galaxie oder zur Allianz, hat ein Ziel und einen gemeinsamen
+  //          Ankunftstick. Teilnehmer sagen Schiffe zu. Jeder sieht, wer was schickt und wann er
+  //          losfliegen muss (Abflug = Ankunft − eigene Flugzeit). Die Schiffe bleiben bis zum Abflug
+  //          zu Hause. Mit „automatisch starten“ fliegen sie im Abflugtick von selbst los, sonst kommt
+  //          im Abflugtick eine Erinnerung. Wer zu spät startet, kommt später an.
+  function planBereichOk(s, id, bereich) {
+    const sp = s.spieler[id];
+    if (bereich === 'galaxie:' + sp.galaxie) return true;
+    const al = allianzVonSpieler(s, sp);
+    return !!(al && bereich === 'allianz:' + al.id);
+  }
+  function planMitglieder(s, bereich) {
+    const [art, wer] = bereich.split(':');
+    if (art === 'galaxie') return mitglieder(s, Number(wer));
+    const a = (s.allianzen || []).find((x) => x.id === wer);
+    return a ? allianzMitglieder(s, a) : [];
+  }
+  function planAbflug(s, plan, pid) {
+    const sp = s.spieler[pid], zp = s.spieler[plan.ziel];
+    return plan.ankunft - flugzeit(s, pid, plan.art, sp.galaxie === zp.galaxie);
+  }
+  function planeFuer(s, id) {
+    return (s.plaene || []).filter((pl) => planBereichOk(s, id, pl.bereich));
+  }
+  function planAnlegen(s, id, { art, ziel, ankunft, bereich, notiz }) {
+    const sp = s.spieler[id], zp = s.spieler[ziel];
+    if (sp.npc) fehler('NPCs planen nicht.');
+    if (art !== 'angriff' && art !== 'verteidigung') fehler('Angriff oder Verteidigung?');
+    if (!zp || zp.weg) fehler('Ziel unbekannt.');
+    if (!planBereichOk(s, id, bereich)) fehler('Planen kannst du nur für deine Galaxie oder deine Allianz.');
+    ankunft = Math.floor(Number(ankunft));
+    if (!(ankunft > s.tick)) fehler('Die Ankunft muss in der Zukunft liegen.');
+    if (art === 'angriff' && zp.galaxie === sp.galaxie && !zp.selten) fehler('Angriffe auf die eigene Galaxie sind nicht möglich.');
+    s.plaene = s.plaene || [];
+    const plan = { id: 'pl' + s.naechsteId++, art, ziel, ankunft, bereich, notiz: String(notiz || '').slice(0, 300), ersteller: id, angelegt: s.tick, zusagen: {} };
+    s.plaene.push(plan);
+    const was = (art === 'angriff' ? 'Angriff auf ' : 'Verteidigung von ') + zp.name + ' (' + zp.galaxie + ':' + zp.platz + ')';
+    for (const q of planMitglieder(s, bereich)) if (q.id !== id && !q.npc) systemBrief(s, q.id, 'Einsatzplan: ' + was, sp.name + ' plant einen gemeinsamen ' + (art === 'angriff' ? 'Angriff' : 'Einsatz zur Verteidigung') + '. Ankunft: Tick ' + ankunft + '.' + (plan.notiz ? '\n' + plan.notiz : '') + '\nZusagen im Menü Flotten → Einsatzplaner.', { art: 'gemeinschaft', plan: plan.id });
+    return plan;
+  }
+  function planHolen(s, id, planId) {
+    const plan = (s.plaene || []).find((x) => x.id === planId);
+    if (!plan || !planBereichOk(s, id, plan.bereich)) fehler('Plan nicht gefunden.');
+    return plan;
+  }
+  function planZusagen(s, id, planId, einheiten, auto) {
+    const plan = planHolen(s, id, planId), sp = s.spieler[id], zp = s.spieler[plan.ziel];
+    if (sp.npc) fehler('NPCs sagen nicht zu.');
+    if (plan.ziel === id) fehler('Du bist selbst das Ziel.');
+    if (plan.art === 'angriff' && zp.galaxie === sp.galaxie && !zp.selten) fehler('Angriffe auf die eigene Galaxie sind nicht möglich.');
+    const z = plan.zusagen[id];
+    if (z && z.status !== 'zugesagt') fehler('Deine Flotte ist schon gestartet.');
+    const einh = {};
+    for (const [t, n0] of Object.entries(einheiten || {})) {
+      const n = Math.floor(Number(n0) || 0);
+      if (!n) continue;
+      if (!E[t] || E[t].geschuetz) fehler('Geschütze können nicht fliegen.');
+      if (n < 0 || n > (sp.einheiten[t] || 0)) fehler('Nicht genug ' + E[t].name + ' im Orbit.');
+      einh[t] = n;
+    }
+    if (!Object.keys(einh).length) fehler('Keine Schiffe ausgewählt.');
+    if (planAbflug(s, plan, id) < s.tick) fehler('Zu spät: deine Flugzeit reicht nicht mehr bis zur Ankunft.');
+    plan.zusagen[id] = { einheiten: einh, auto: !!auto, status: 'zugesagt', zeit: s.tick };
+    return plan.zusagen[id];
+  }
+  function planAbsagen(s, id, planId) {
+    const plan = planHolen(s, id, planId);
+    const z = plan.zusagen[id];
+    if (!z) fehler('Du hast nicht zugesagt.');
+    if (z.status === 'gestartet') fehler('Deine Flotte ist schon gestartet; ruf sie zurück.');
+    delete plan.zusagen[id];
+  }
+  // Selbst starten (im oder nach dem Abflugtick, vor der Ankunft)
+  function planStarten(s, id, planId) {
+    const plan = planHolen(s, id, planId), z = plan.zusagen[id];
+    if (!z || z.status !== 'zugesagt') fehler('Keine offene Zusage.');
+    if (s.tick < planAbflug(s, plan, id)) fehler('Noch zu früh: Abflug ist in Tick ' + planAbflug(s, plan, id) + '.');
+    if (s.tick >= plan.ankunft) fehler('Der Einsatz ist schon vorbei.');
+    return planSenden(s, plan, id);
+  }
+  function planSenden(s, plan, id) {
+    const sp = s.spieler[id], z = plan.zusagen[id];
+    // [Lesart] Was nicht mehr da ist, fliegt nicht mit; der Rest startet.
+    const einh = {};
+    for (const [t, n] of Object.entries(z.einheiten)) { const m = Math.min(n, sp.einheiten[t] || 0); if (m > 0) einh[t] = m; }
+    const f = sendeFlotte(s, id, plan.ziel, plan.art, einh);
+    z.status = 'gestartet'; z.flotte = f.id; z.start = s.tick; z.ankunft = f.ankunft;
+    return f;
+  }
+  function planTick(s) {
+    if (!s.plaene) return;
+    for (const plan of s.plaene) {
+      const zp = s.spieler[plan.ziel];
+      for (const [pid, z] of Object.entries(plan.zusagen)) {
+        if (z.status !== 'zugesagt' || !s.spieler[pid] || !zp) continue;
+        const ab = planAbflug(s, plan, pid);
+        const was = (plan.art === 'angriff' ? 'Angriff auf ' : 'Verteidigung von ') + zp.name;
+        if (s.tick >= plan.ankunft) { z.status = 'verpasst'; continue; }
+        if (s.tick !== ab) continue;
+        if (z.auto) {
+          try { planSenden(s, plan, pid); systemBrief(s, pid, 'Einsatz gestartet: ' + was, 'Deine zugesagte Flotte ist planmäßig gestartet. Ankunft: Tick ' + plan.ankunft + '.', { art: 'gemeinschaft', plan: plan.id }); }
+          catch (e) { if (!e.spielFehler) throw e; z.fehler = e.message; systemBrief(s, pid, 'Einsatz NICHT gestartet: ' + was, 'Automatischer Start ging nicht: ' + e.message + '\nDu kannst noch selbst starten, kommst dann aber später an.', { art: 'gemeinschaft', plan: plan.id }); }
+        } else systemBrief(s, pid, 'Jetzt starten: ' + was, 'Für die gemeinsame Ankunft in Tick ' + plan.ankunft + ' musst du JETZT losfliegen (Menü Flotten → Einsatzplaner).', { art: 'gemeinschaft', plan: plan.id });
+      }
+    }
+    // [Lesart] Ein Plan bleibt nach der Ankunft noch einen Tag sichtbar.
+    s.plaene = s.plaene.filter((pl) => s.tick <= pl.ankunft + 96);
+  }
+  function planLoeschen(s, id, planId) {
+    const plan = planHolen(s, id, planId);
+    const [art, wer] = plan.bereich.split(':');
+    const chef = art === 'galaxie' ? galaxieVon(s, s.spieler[id]).kommandant === id : istAllianzChef(s, id);
+    if (plan.ersteller !== id && !chef) fehler('Löschen darf, wer den Plan angelegt hat, oder der Kommandant.');
+    void wer;
+    s.plaene = s.plaene.filter((x) => x !== plan);
+    for (const pid of Object.keys(plan.zusagen)) if (pid !== id && plan.zusagen[pid].status === 'zugesagt') systemBrief(s, pid, 'Einsatzplan abgesagt', s.spieler[id].name + ' hat den Plan gelöscht. Deine Zusage ist hinfällig.', { art: 'gemeinschaft' });
+  }
+
   // ---------------- Bauquests [N] ----------------
   // [N] Ziele und Meilensteine (Liste in C.BAUQUESTS, [Lesart]). Belohnung 50 % der Bausumme in
   // Rohstoffen, bei großen Meilensteinen zusätzlich Ehre [PLATZHALTER]. Man holt sie selbst ab (wie GN R84).
@@ -2318,7 +2440,7 @@
     SCANS, kannScan, blockerVon, genauigkeit, baueAufklaerung, scanne, letzterScan, scanLink, scanNachId, offenSichtbar, GEBAEUDE_SICHT, scanEinfuegen, bekannteScans,
     sendeBrief, berichtNachId, posteingang, postausgang, briefLesen, briefLoeschen, briefeLoeschen, briefSpeichern, briefKategorie,
     blockieren, blockiert, privatKanal, chatDarf, chatLesen, chatSchreiben, privatChats,
-    waehle, kommandantErmitteln, istKommandant, setzeTestKommandant, setzeSteuer, steuerSatz, steuerText, flotteSichtbar, galaxieGestalten, umzugKosten, umzugBedingungen, umziehen, bauquestSumme, bauquestBelohnung, bauquestsPruefen, bauquests, bauquestAbholen, galaxieBaut, stimmeAusschluss, setzeInaktiv,
+    waehle, kommandantErmitteln, istKommandant, setzeTestKommandant, setzeSteuer, steuerSatz, steuerText, flotteSichtbar, galaxieGestalten, umzugKosten, umzugBedingungen, umziehen, planAnlegen, planZusagen, planAbsagen, planStarten, planLoeschen, planeFuer, planAbflug, planMitglieder, bauquestSumme, bauquestBelohnung, bauquestsPruefen, bauquests, bauquestAbholen, galaxieBaut, stimmeAusschluss, setzeInaktiv,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = SPIEL;
   else root.SPIEL = SPIEL;
