@@ -183,7 +183,10 @@
       }
       // [N] Die ersten GESCHUETZTE_ROBOTER (insgesamt, beide Sorten zusammen) sind geschützt.
       // [Lesart] Wird die Beute dadurch gekürzt, wird sie anteilig auf beide Sorten verteilt.
-      const kaperbar = Math.max(0, (r.metall || 0) + (r.kristall || 0) - C.GESCHUETZTE_ROBOTER);
+      // [N Konzept 2.5] Kommandozentrale: zusätzlich 1 % der Roboter je Stufe geschützt (schutzProzent).
+      // [Lesart] Gilt zusätzlich zu den ersten GESCHUETZTE_ROBOTER, gerechnet auf den ganzen Bestand.
+      const gesamtRob = (r.metall || 0) + (r.kristall || 0);
+      const kaperbar = Math.max(0, gesamtRob - C.GESCHUETZTE_ROBOTER - Math.floor(gesamtRob * (eingabe.schutzProzent || 0) / 100));
       if (wunsch.metall + wunsch.kristall > kaperbar) {
         [wunsch.metall, wunsch.kristall] = verteile(kaperbar, [wunsch.metall, wunsch.kristall]);
       }

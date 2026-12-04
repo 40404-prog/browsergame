@@ -153,6 +153,36 @@
     POSTEN_EINHEITEN: ['achilles', 'hektor', 'perseus', 'theseus', 'herakles'], // [Lesart] Posten = Geschütze
 
     // ---------------------------------------------------------------
+    // Galaxie- und Allianzgebäude [N: müssen rein; Namen und Wirkung GN/Konzept].
+    // Kosten und Bauzeiten [PLATZHALTER]. Freischaltung schrittweise [GN].
+    // ---------------------------------------------------------------
+    GALAXIE_GEBAEUDE: {
+      kommandozentrale: { name: 'Kommandozentrale', stufen: 10, kosten: { metall: 100000, kristall: 100000 }, bauzeit: 8, quelle: 'Konzept 2.5',
+        text: 'Schützt je Stufe 1 % der Bergbauroboter jedes Mitglieds vor Kapern (Stufe 10 = 10 %).' },
+      taktikzentrum: { name: 'Taktikzentrum', stufen: 1, braucht: 'kommandozentrale', kosten: { metall: 200000, kristall: 200000 }, bauzeit: 12, quelle: 'GN',
+        text: 'Zeigt, wo die Schiffe der Mitglieder sind, mit Flugzeit.' },
+      operationszentrale: { name: 'Militärische Operationszentrale', stufen: 1, braucht: 'taktikzentrum', kosten: { metall: 300000, kristall: 300000 }, bauzeit: 16, quelle: 'GN',
+        text: 'Zeigt alle ein- und ausgehenden Flotten der Mitglieder, auch Angriffe und Verteidigung, mit Restflugzeit.' },
+      fuehrungssystem: { name: 'Militärisches Führungssystem', stufen: 1, braucht: 'operationszentrale', kosten: { metall: 400000, kristall: 400000 }, bauzeit: 20, quelle: 'GN',
+        text: 'Zeigt Zahl und Aufstellung der Schiffe und Geschütze aller Mitglieder.' },
+      relaisstation: { name: 'Subraum-Relaisstation', stufen: 1, braucht: 'kommandozentrale', kosten: { metall: 150000, kristall: 150000 }, bauzeit: 8, quelle: 'GN',
+        text: 'Jedes Mitglied kann eine Nachricht an die ganze Galaxie schicken.' },
+      datenbank: { name: 'Interstellare Datenbank', stufen: 1, braucht: 'relaisstation', kosten: { metall: 250000, kristall: 250000 }, bauzeit: 12, quelle: 'GN',
+        text: 'Alle Scans der Mitglieder sind für die ganze Galaxie sichtbar.' },
+    },
+    ALLIANZ_GEBAEUDE: {
+      kommunikation: { name: 'Allianz-Kommunikationsnetzwerk', stufen: 1, kosten: { metall: 300000, kristall: 300000 }, bauzeit: 12, quelle: 'GN',
+        text: 'Die Allianzchefs können Nachrichten an alle Mitglieder der Allianz schicken.' },
+      kommunikation_komplex: { name: 'Komplexes Kommunikationsnetzwerk', stufen: 1, braucht: 'kommunikation', kosten: { metall: 500000, kristall: 500000 }, bauzeit: 16, quelle: 'GN',
+        text: 'Allianzforum und Allianzchat für alle Mitglieder.' },
+      propaganda: { name: 'Propagandazentrum', stufen: 1, kosten: { metall: 400000, kristall: 400000 }, bauzeit: 16, quelle: 'GN',
+        text: 'Macht den Allianznamen für alle anklickbar (Infoseite). Voraussetzung für Diplomatie (kommt später).' },
+    },
+    ALLIANZ_MAX_GALAXIEN: 6, // [N] Konzept 2.2
+    ALLIANZ_MAX_VERTRETER: 2, // [N] 3 Chefs = 1 Kommandant + 2 Vertreter
+    AUFBAUHILFE: { galaxie: 0.8, allianz: 0.2 }, // [N] Konzept 2.6: bis 80 % Galaxiekasse + 20 % Allianzkasse
+
+    // ---------------------------------------------------------------
     // Artefakte [N]: nach Kämpfen zu finden, zählen dauerhaft für den Finder.
     // Fünf Stufen [N], Wirkung kleine dauerhafte Boni wie bei Bonusgalaxien [N].
     // Alle Zahlen und Namen [PLATZHALTER].

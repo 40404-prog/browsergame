@@ -5,7 +5,7 @@
 
   let s = laden();
   const ersterBesuch = !s || s.version !== 2;
-  if (ersterBesuch) s = S.neuesSpiel({ seed: Date.now(), galaxien: 5, npcs: 0, auffuellen: C.GALAXIE_MAX_SPIELER, npcAlleEinheiten: true, testKommandant: true, testAngriffe: true });
+  if (ersterBesuch) s = S.neuesSpiel({ seed: Date.now(), galaxien: 5, npcs: 0, auffuellen: C.GALAXIE_MAX_SPIELER, npcAlleEinheiten: true, testKommandant: true, testAngriffe: true, testAllianz: true });
   if (!ersterBesuch && !s.seltenZaehler) S.seltenAnlegen(s); // alte Spielstände bekommen eine Bonusgalaxie
   let ich = Object.values(s.spieler).find((p) => !p.npc).id;
   let reiter = 'meinegalaxie'; // [N] gleich ins laufende Spiel

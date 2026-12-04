@@ -1245,5 +1245,155 @@ pruefe('[N] Flottenkommandant: Feuerkraft wirkt im Kampf (mehr Abschüsse)', () 
   assert.ok(Object.values(gs(1.1).verlusteAngreifer[0]).reduce((a, b) => a + b, 0) > Object.values(gs(1).verlusteAngreifer[0]).reduce((a, b) => a + b, 0));
 });
 
+console.log('\nAllianzen, Gebäude, Aufbauhilfe');
+
+// 3 Galaxien je 2 Testspieler; Testspieler 1 jeder Galaxie ist Kommandant
+function allianzSpiel() {
+  const s = S.neuesSpiel({ testspieler: 6, npcs: 0, galaxien: 3, seed: 8, selten: false });
+  const ps = Object.values(s.spieler);
+  ps.forEach((p, i) => { p.galaxie = Math.floor(i / 2) + 1; S.allesFreischalten(s, p.id); });
+  for (const g of s.galaxien) { const m = S.mitglieder(s, g.id); S.waehle(s, m[0].id, m[0].id); S.waehle(s, m[1].id, m[0].id); }
+  return { s, ps, g: (n) => s.galaxien.find((x) => x.id === n) };
+}
+
+pruefe('[N] Allianz gründen und beitreten: jedes Galaxiemitglied stimmt ab, Mehrheit entscheidet', () => {
+  const { s, ps, g } = allianzSpiel();
+  assert.strictEqual(S.allianzGruendenStimme(s, ps[0].id, 'Nordlicht', 'NL').ergebnis, 'offen'); // 1 von 2 reicht nicht
+  const r = S.allianzGruendenStimme(s, ps[1].id, 'Nordlicht', 'NL');
+  assert.strictEqual(r.ergebnis, 'gegruendet');
+  const a = r.allianz;
+  assert.deepStrictEqual(a.galaxien, [1]);
+  assert.strictEqual(a.kommandant, ps[0].id); // [Lesart] Kommandant der Gründergalaxie
+  assert.throws(() => S.allianzEinladen(s, ps[1].id, 2), /Allianzchefs/);
+  S.allianzEinladen(s, ps[0].id, 2);
+  S.beitrittStimme(s, ps[2].id, a.id);
+  assert.strictEqual(S.beitrittStimme(s, ps[3].id, a.id).ergebnis, 'beigetreten');
+  assert.deepStrictEqual(a.galaxien, [1, 2]);
+  assert.strictEqual(g(2).allianz, a.id);
+  assert.throws(() => S.beitrittStimme(s, ps[4].id, a.id), /keine Einladung/); // Galaxie 3 nicht eingeladen
+});
+
+pruefe('[N] Allianz: höchstens 6 Galaxien, 3 Chefs (1 + 2 Vertreter), Wahl nur durch Galaxiekommandanten', () => {
+  assert.strictEqual(C.ALLIANZ_MAX_GALAXIEN, 6);
+  const { s, ps } = allianzSpiel();
+  const a = S.allianzAnlegen(s, 'Test', 'TT', [1, 2, 3], ps[0].id);
+  assert.throws(() => S.allianzWaehlen(s, ps[1].id, ps[1].id), /Galaxiekommandanten/);
+  S.allianzWaehlen(s, ps[2].id, ps[4].id);
+  assert.strictEqual(a.kommandant, ps[0].id); // 1 von 3 Stimmen reicht nicht
+  S.allianzWaehlen(s, ps[4].id, ps[4].id);
+  assert.strictEqual(a.kommandant, ps[4].id); // 2 von 3 Kommandanten
+  S.allianzVertreter(s, ps[4].id, ps[0].id); S.allianzVertreter(s, ps[4].id, ps[2].id);
+  assert.throws(() => S.allianzVertreter(s, ps[4].id, ps[3].id), /Höchstens 2/);
+  assert.ok(S.istAllianzChef(s, ps[2].id) && !S.istAllianzChef(s, ps[3].id));
+  for (let i = 4; i <= 9; i++) s.galaxien.push({ id: i, name: 'Galaxie ' + i, troja: 0 });
+  for (let i = 4; i <= 6; i++) S.allianzEinladen(s, ps[4].id, i);
+  assert.throws(() => S.allianzEinladen(s, ps[4].id, 7), /Höchstens 6/);
+});
+
+pruefe('[N] Allianzsteuer geht von den Galaxiesteuern ab; Galaxiekasse bleibt daneben bestehen', () => {
+  const { s, ps, g } = allianzSpiel();
+  const a = S.allianzAnlegen(s, 'Test', 'TT', [1], ps[0].id);
+  S.setzeSteuer(s, ps[0].id, 20);
+  S.allianzSteuer(s, ps[0].id, 25);
+  assert.throws(() => S.allianzSteuer(s, ps[0].id, 41), /0 bis 40/);
+  const e = S.einkommen(ps[0], s), e2 = S.einkommen(ps[1], s);
+  const steuer = e.metall.steuer + e2.metall.steuer;
+  S.tick(s);
+  const erwartetA = Math.floor(e.metall.steuer * 0.25) + Math.floor(e2.metall.steuer * 0.25);
+  assert.strictEqual(a.kasse.metall, erwartetA);
+  assert.strictEqual(g(1).kasse.metall, steuer - erwartetA);
+  assert.ok(g(1).kasse.metall > 0 && a.kasse.metall > 0);
+});
+
+pruefe('[N/GN] Galaxiegebäude: Kommandant baut aus der Galaxiekasse, schrittweise, Kommandozentrale schützt 1 % je Stufe', () => {
+  const { s, ps, g } = allianzSpiel();
+  g(1).kasse = { metall: 1e8, kristall: 1e8 };
+  assert.throws(() => S.galaxieGebaeudeBauen(s, ps[1].id, 'kommandozentrale'), /Kommandant/);
+  assert.throws(() => S.galaxieGebaeudeBauen(s, ps[0].id, 'taktikzentrum'), /Erst Kommandozentrale/);
+  const b = S.galaxieGebaeudeBauen(s, ps[0].id, 'kommandozentrale');
+  assert.throws(() => S.galaxieGebaeudeBauen(s, ps[0].id, 'relaisstation'), /schon gebaut/);
+  for (let i = 0; i < C.GALAXIE_GEBAEUDE.kommandozentrale.bauzeit; i++) S.tick(s);
+  assert.strictEqual(S.gebaeudeStufe(g(1), 'kommandozentrale'), 1);
+  assert.strictEqual(b.fertig, C.GALAXIE_GEBAEUDE.kommandozentrale.bauzeit);
+  g(1).gebaeude.kommandozentrale = 10;
+  assert.strictEqual(S.roboterSchutzProzent(s, ps[0]), 10);
+  assert.throws(() => S.galaxieGebaeudeBauen(s, ps[0].id, 'kommandozentrale'), /fertig ausgebaut/);
+  // Kapern: 10 % von 1000 zusätzlich geschützt
+  const r = (schutz) => K.kampftick(C, { phase: 'voll', angreifer: [{ id: 'a', einheiten: { autolykos: 5000 } }], verteidiger: [{ id: 'v', einheiten: {} }], roboter: { metall: 500, kristall: 500 }, schutzProzent: schutz });
+  const ohne = r(0).gekapert, mit = r(10).gekapert;
+  assert.ok(mit.metall + mit.kristall <= Math.max(0, 1000 - C.GESCHUETZTE_ROBOTER - 100));
+  assert.ok(ohne.metall + ohne.kristall >= mit.metall + mit.kristall);
+  // Relaisstation: Rundbrief an die ganze Galaxie
+  assert.throws(() => S.galaxieRundbrief(s, ps[1].id, 'Hallo', 'Text'), /Relaisstation/);
+  g(1).gebaeude.relaisstation = 1;
+  assert.strictEqual(S.galaxieRundbrief(s, ps[1].id, 'Hallo', 'Text'), 1);
+});
+
+pruefe('[N/GN] Allianzgebäude: Chefs bauen aus der Allianzkasse; Kommunikationsnetzwerk → Rundbrief, komplexes → Forum und Chat', () => {
+  const { s, ps } = allianzSpiel();
+  const a = S.allianzAnlegen(s, 'Test', 'TT', [1, 2], ps[0].id);
+  a.kasse = { metall: 1e8, kristall: 1e8 };
+  assert.throws(() => S.allianzGebaeudeBauen(s, ps[1].id, 'kommunikation'), /Allianzchefs/);
+  assert.throws(() => S.allianzGebaeudeBauen(s, ps[0].id, 'kommunikation_komplex'), /Erst/);
+  assert.throws(() => S.allianzRundbrief(s, ps[0].id, 'x', 'y'), /Kommunikationsnetzwerk/);
+  S.allianzGebaeudeBauen(s, ps[0].id, 'kommunikation');
+  for (let i = 0; i < C.ALLIANZ_GEBAEUDE.kommunikation.bauzeit; i++) S.tick(s);
+  assert.strictEqual(S.allianzRundbrief(s, ps[0].id, 'Hallo', 'Alle her'), 3);
+  assert.throws(() => S.chatSchreiben(s, ps[2].id, 'allianz:' + a.id, 'hi'), /Kein Zugang/);
+  a.gebaeude.kommunikation_komplex = 1;
+  S.chatSchreiben(s, ps[2].id, 'allianz:' + a.id, 'hi');
+  S.forumThema(s, ps[3].id, 'allianz:' + a.id, 'Plan', 'Text');
+  assert.throws(() => S.chatSchreiben(s, ps[4].id, 'allianz:' + a.id, 'hi'), /Kein Zugang/); // Galaxie 3 nicht dabei
+});
+
+pruefe('[N] Kampfbericht einreichen: letzte Zeile 80 % Galaxiekasse + 20 % Allianzkasse; Kassenchef gibt frei; Empfänger hebt ab', () => {
+  const { s, ps, g } = allianzSpiel();
+  const a = S.allianzAnlegen(s, 'Test', 'TT', [2], ps[2].id);
+  const opfer = ps[2];
+  opfer.einheiten.hektor = 100;
+  ps[0].einheiten.jason = 0; ps[0].einheiten.odysseus = 500; ps[0].einheiten.autolykos = 10;
+  const f = S.sendeFlotte(s, ps[0].id, opfer.id, 'angriff', { odysseus: 500, autolykos: 10 }, true);
+  for (let i = 0; i < 40 && s.flotten.some((x) => x.id === f.id && x.status !== 'rueckflug'); i++) S.tick(s);
+  const ids = s.berichte.filter((b) => b.ziel === opfer.id).map((b) => b.id);
+  const r = S.aufbauhilfeRechnung(s, opfer.id, ids);
+  const v = r.verluste.hektor || 0;
+  assert.ok(v > 0, 'Hektor verloren');
+  assert.strictEqual(r.galaxie.metall, Math.floor(v * C.EINHEITEN.hektor.kosten.metall * 0.8));
+  assert.strictEqual(r.allianz.metall, Math.floor(v * C.EINHEITEN.hektor.kosten.metall * 0.2));
+  const an = S.kbEinreichen(s, opfer.id, ids);
+  assert.throws(() => S.kbEinreichen(s, opfer.id, ids), /schon eingereicht/);
+  // Kassenchef: Kommandant, bis einer ernannt ist [Lesart]; dann der ernannte
+  S.kassenchefErnennen(s, ps[2].id, 'galaxie', ps[3].id);
+  assert.throws(() => S.antragEntscheiden(s, ps[2].id, an.id, 'galaxie', true), /Kassenchef/);
+  assert.strictEqual(S.antraegeFuer(s, ps[3].id).length, 1);
+  S.antragEntscheiden(s, ps[3].id, an.id, 'galaxie', true);
+  S.antragEntscheiden(s, ps[2].id, an.id, 'allianz', false);
+  assert.throws(() => S.antragAbheben(s, opfer.id, an.id, 'allianz', true), /Noch nicht freigegeben/);
+  g(2).kasse = { metall: 0, kristall: 0 };
+  assert.throws(() => S.antragAbheben(s, opfer.id, an.id, 'galaxie', true), /nicht genug/);
+  g(2).kasse = { metall: 1e9, kristall: 1e9 };
+  const vorher = opfer.metall;
+  S.antragAbheben(s, opfer.id, an.id, 'galaxie', true);
+  assert.strictEqual(opfer.metall - vorher, r.galaxie.metall);
+  assert.strictEqual(an.galaxie.status, 'abgehoben');
+  assert.strictEqual(an.allianz.status, 'abgelehnt');
+});
+
+pruefe('[N] Kampfbericht zeigt Gewinn: Trümmer je Empfänger, Ehre, Sieger, Erfahrung und Artefakte', () => {
+  const { s, ps } = allianzSpiel();
+  const opfer = ps[2];
+  opfer.einheiten.hektor = 300;
+  ps[0].einheiten.odysseus = 100; ps[0].einheiten.autolykos = 10;
+  const f = S.sendeFlotte(s, ps[0].id, opfer.id, 'angriff', { odysseus: 100, autolykos: 10 }, true);
+  for (let i = 0; i < 40 && s.flotten.some((x) => x.id === f.id); i++) S.tick(s);
+  const teile = s.berichte.filter((b) => b.ziel === opfer.id);
+  const tr = teile.reduce((a, b) => a + ((b.gewinn[opfer.id] || {}).truemmer || { metall: 0 }).metall, 0);
+  assert.ok(tr > 0, 'Trümmer beim Angegriffenen');
+  assert.ok(teile.some((b) => (b.gewinn[opfer.id] || {}).ehre > 0), 'Ehre');
+  const ende = teile.find((b) => b.ende);
+  assert.ok(ende && ende.ende[opfer.id].xp > 0 && ende.ende[ps[0].id].xp > 0 && ['angreifer', 'verteidiger'].includes(ende.sieger[f.id]));
+  assert.ok(teile.every((b) => b.angreifer.every((x) => x.besitzer === ps[0].id)));
+});
+
 console.log('\n' + ok + ' bestanden, ' + fail + ' fehlgeschlagen.');
 process.exit(fail ? 1 : 0);

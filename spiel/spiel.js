@@ -67,6 +67,11 @@
     s.testKommandant = opt.testKommandant ? (Object.values(s.spieler).find((p) => !p.npc) || {}).id || null : null;
     if (s.testKommandant) kommandantErmitteln(s, s.spieler[s.testKommandant].galaxie);
     if (opt.selten !== false) seltenAnlegen(s);
+    // Nur Testbetrieb: zwei NPC-Galaxien bilden schon eine Allianz, damit man sie gleich sieht.
+    if (opt.testAllianz) {
+      const npcGal = s.galaxien.filter((g) => !g.selten && mitglieder(s, g.id).length && mitglieder(s, g.id).every((p) => p.npc)).slice(0, 2).map((g) => g.id);
+      if (npcGal.length === 2) { const a = allianzAnlegen(s, 'Sternenbund', 'STB', npcGal, null); a.steuer = 10; a.kasse = { metall: 2000000, kristall: 2000000 }; a.gebaeude = { kommunikation: 1 }; }
+    }
     // Nur Testbetrieb [N]: Bots greifen gemeinsam an; beim Start sind schon Wellen unterwegs.
     s.testAngriffe = !!opt.testAngriffe;
     if (s.testAngriffe) for (const n of C.TEST_ANGRIFF_START_WELLEN) testAngriffsWelle(s, n);
@@ -449,7 +454,9 @@
       // [N] Verteidigende Flotten vor Ort feuern schon 1 Tick vorher mit.
       if (phase === 'voll' || phase === 'vor1') for (const h of helfer) verteidiger.push({ id: h.id, einheiten: { ...h.einheiten } });
       const angreifer = fl.map((f) => angreiferGruppe(s, f));
-      const erg = K.kampftick(C, { phase, angreifer, verteidiger, roboter: { ...zp.roboter } });
+      const erg = K.kampftick(C, { phase, angreifer, verteidiger, roboter: { ...zp.roboter }, schutzProzent: roboterSchutzProzent(s, zp) });
+      const gewinn = {}; // [N] je Spieler: Trümmer, Ehre (für den lesbaren Kampfbericht)
+      const gw = (pid) => gewinn[pid] || (gewinn[pid] = { truemmer: { metall: 0, kristall: 0 }, truemmerVerfallen: false, ehre: 0 });
 
       // [N] Trümmerfelder: Größe [PLATZHALTER, GN] 40 % des Werts der zerstörten Angreiferschiffe.
       //     Der Angegriffene bekommt 60 %, alle helfenden Verteidiger teilen sich die restlichen 40 %.
@@ -467,12 +474,13 @@
         .map((g) => helfer.find((h) => h.id === g.id).besitzer))];
       for (const r of ['metall', 'kristall']) {
         const helferTeil = helferIds.length ? truemmer[r] - Math.floor(truemmer[r] * C.TRUEMMER_ANGEGRIFFENER) : 0;
-        if (zp.tech.bergungstechnologie) zp[r] += truemmer[r] - helferTeil;
+        if (truemmer[r] - helferTeil > 0) { if (zp.tech.bergungstechnologie) { zp[r] += truemmer[r] - helferTeil; gw(ziel).truemmer[r] += truemmer[r] - helferTeil; } else gw(ziel).truemmerVerfallen = true; }
         if (!helferTeil) continue;
         const anteile = K.verteile(helferTeil, helferIds.map(() => 1));
         helferIds.forEach((id, i) => {
           const b = s.spieler[id];
-          if (b && b.tech.bergungstechnologie && anteile[i]) b[r] += anteile[i];
+          if (!b || !anteile[i]) return;
+          if (b.tech.bergungstechnologie) { b[r] += anteile[i]; gw(id).truemmer[r] += anteile[i]; } else gw(id).truemmerVerfallen = true;
         });
       }
       fl.forEach((f, i) => {
@@ -506,15 +514,16 @@
         const menge = Math.floor(zerstoert.reduce((a, v) => a + wert(v), 0) * C.EHRE_JE_ZERSTOERT);
         if (!menge) return;
         const anteile = K.verteile(menge, gruppen.map((g) => (besitzerVon(g) ? wert(g.einheiten) : 0)));
-        gruppen.forEach((g, i) => { const b = besitzerVon(g); if (b && anteile[i]) b.ehre = (b.ehre || 0) + Math.floor(anteile[i] * (1 + bonusWert(s, b, 'ehre'))); });
+        gruppen.forEach((g, i) => { const b = besitzerVon(g); if (b && anteile[i]) { const e = Math.floor(anteile[i] * (1 + bonusWert(s, b, 'ehre'))); b.ehre = (b.ehre || 0) + e; gw(b.id).ehre += e; } });
       };
       ehreVerteilen(erg.verlusteVerteidiger, angreifer, (g) => s.spieler[fl.find((f) => f.id === g.id).besitzer]);
       ehreVerteilen(erg.verlusteAngreifer, verteidiger, (g) => (g.id === ziel ? zp : g.id.startsWith('gal') ? null : s.spieler[helfer.find((h) => h.id === g.id).besitzer]));
 
       const bericht = {
         id: 'b' + s.naechsteId++, tick: t, ziel, zielName: zp.name, phase,
-        angreifer: angreifer.map((g, i) => ({ name: namenVon(s, g.id), vorher: g.einheiten, verluste: erg.verlusteAngreifer[i], beute: erg.beute[i] })),
-        verteidiger: verteidiger.map((g, i) => ({ name: namenVon(s, g.id), vorher: g.einheiten, verluste: erg.verlusteVerteidiger[i] })),
+        angreifer: angreifer.map((g, i) => ({ name: namenVon(s, g.id), besitzer: fl[i].besitzer, vorher: g.einheiten, verluste: erg.verlusteAngreifer[i], beute: erg.beute[i] })),
+        verteidiger: verteidiger.map((g, i) => ({ name: namenVon(s, g.id), besitzer: g.id === ziel ? ziel : String(g.id).startsWith('gal') ? null : helfer.find((h) => h.id === g.id).besitzer, vorher: g.einheiten, verluste: erg.verlusteVerteidiger[i] })),
+        gewinn,
         gekapert: erg.gekapert, kaperInfo: erg.kaperInfo, flottenIds: fl.map((f) => f.id),
         beteiligte: [...new Set([ziel, ...fl.map((f) => f.besitzer), ...(phase === 'voll' || phase === 'vor1' ? helfer.map((h) => h.besitzer) : [])])],
         seiteA: [...new Set(fl.map((f) => f.besitzer))],
@@ -729,9 +738,18 @@
   // [N] Posten bauen nur Allianzchefs und ernannte Vertreter.
   // [Lesart Prototyp] Allianzen gibt es noch nicht: bis dahin bauen der Kommandant und die von ihm
   //          ernannten Vertreter einer Besitzer-Galaxie, bezahlt aus der Galaxiekasse (statt Allianzkasse).
+  // [N] Mit Allianz: Allianzchefs (Kommandant + Vertreter), bezahlt aus der Allianzkasse [Lesart bestätigt].
+  //     Ohne Allianz [Lesart Prototyp, bestätigt]: Galaxiekommandant und seine Vertreter aus der Galaxiekasse.
+  function postenKasse(s, sp) {
+    const a = allianzVonSpieler(s, sp);
+    return a ? { ebene: a, name: 'Allianzkasse' } : { ebene: galaxieVon(s, sp), name: 'Galaxiekasse' };
+  }
   function darfPostenBauen(s, id) {
-    const sp = s.spieler[id], g = galaxieVon(s, sp);
-    return !!sp && !sp.npc && (g.kommandant === id || (g.vertreter || []).includes(id));
+    const sp = s.spieler[id];
+    if (!sp || sp.npc) return false;
+    if (allianzVonSpieler(s, sp)) return istAllianzChef(s, id);
+    const g = galaxieVon(s, sp);
+    return g.kommandant === id || (g.vertreter || []).includes(id);
   }
   function ernenneVertreter(s, id, wen) {
     const sp = s.spieler[id], g = galaxieVon(s, sp);
@@ -745,17 +763,17 @@
   function postenBauen(s, id, postenId, typ, anzahl) {
     const sp = s.spieler[id], posten = s.spieler[postenId];
     if (!posten || !posten.selten) fehler('Das ist kein Posten einer seltenen Galaxie.');
-    if (!darfPostenBauen(s, id)) fehler('Posten bauen nur Kommandant und Vertreter (später: Allianzchef und Vertreter).');
+    if (!darfPostenBauen(s, id)) fehler(allianzVonSpieler(s, sp) ? 'Posten bauen nur die Allianzchefs.' : 'Posten bauen nur Kommandant und Vertreter.');
     const sg = seltenGalaxie(s, posten);
     if (sg.weg) fehler(sg.name + ' ist verschwunden.');
     if (!(sg.besitzer || []).includes(sp.galaxie)) fehler('Deine Galaxie hält ' + sg.name + ' nicht.');
     if (!C.POSTEN_EINHEITEN.includes(typ)) fehler('Am Posten gehen nur Geschütze.');
     anzahl = Math.floor(Number(anzahl) || 0);
     if (anzahl < 1) fehler('Anzahl fehlt.');
-    const g = galaxieVon(s, sp);
+    const pk = postenKasse(s, sp), g = pk.ebene;
     g.kasse = g.kasse || { metall: 0, kristall: 0 };
     const m = anzahl * E[typ].kosten.metall, k = anzahl * E[typ].kosten.kristall;
-    if (g.kasse.metall < m || g.kasse.kristall < k) fehler('Zu wenig in der Galaxiekasse (' + m + ' Metall, ' + k + ' Kristall nötig).');
+    if (g.kasse.metall < m || g.kasse.kristall < k) fehler('Zu wenig in der ' + pk.name + ' (' + m + ' Metall, ' + k + ' Kristall nötig).');
     g.kasse.metall -= m; g.kasse.kristall -= k;
     posten.einheiten[typ] += anzahl; // [PLATZHALTER] sofort fertig
     return anzahl;
@@ -774,8 +792,12 @@
       sp.kristall += e.kristall.summe;
       const g = galaxieVon(s, sp);
       g.kasse = g.kasse || { metall: 0, kristall: 0 };
-      g.kasse.metall += e.metall.steuer;
-      g.kasse.kristall += e.kristall.steuer;
+      // [N Punkt 1] Die Allianzsteuer geht von den Galaxiesteuern ab; beide Kassen bestehen nebeneinander [N].
+      const al = allianzVon(s, g);
+      const am = al ? Math.floor(e.metall.steuer * (al.steuer || 0) / 100) : 0, ak = al ? Math.floor(e.kristall.steuer * (al.steuer || 0) / 100) : 0;
+      g.kasse.metall += e.metall.steuer - am;
+      g.kasse.kristall += e.kristall.steuer - ak;
+      if (al) { al.kasse.metall += am; al.kasse.kristall += ak; }
     }
     // 1b. Konstruktion und Forschung fertig
     for (const sp of alle) {
@@ -790,7 +812,9 @@
       // Danach die Warteschlangen (so kann eine fertige Forschung gleich eine Konstruktion freigeben)
       for (const slot of ['konstruktion', 'forschung']) if (!sp[slot]) naechsteAusSchlange(s, sp, slot);
     }
-    // 1c. Galaxiegebäude (Troja) fertig
+    // 1c. Galaxie- und Allianzgebäude fertig
+    for (const g of s.galaxien) if (g.gebaeudeBau) gebaeudeFertig(s, g, C.GALAXIE_GEBAEUDE, mitglieder(s, g.id));
+    for (const a of s.allianzen || []) if (a.gebaeudeBau) gebaeudeFertig(s, a, C.ALLIANZ_GEBAEUDE, allianzMitglieder(s, a));
     for (const g of s.galaxien) {
       if (!g.bau) continue;
       g.bau = g.bau.filter((b) => { if (b.fertig > t) return true; g.troja += b.anzahl; return false; });
@@ -1122,6 +1146,277 @@
     g.bau = g.bau || [];
     g.bau.push({ typ, anzahl, fertig: s.tick + E[typ].bauzeit });
   }
+  // ---------------- Galaxiegebäude [N] ----------------
+  // [N] Gebäude der Galaxie werden aus der Galaxiekasse gebaut, vom Kommandanten.
+  // [Lesart] Eines nach dem anderen; Stufen nur bei der Kommandozentrale.
+  function gebaeudeStufe(ebene, key) { return ((ebene && ebene.gebaeude) || {})[key] || 0; }
+  function gebaeudeBauen(s, ebene, liste, key, kasseName) {
+    const b = liste[key];
+    if (!b) fehler('Unbekanntes Gebäude.');
+    ebene.gebaeude = ebene.gebaeude || {};
+    if (ebene.gebaeudeBau) fehler('Es wird schon gebaut: ' + liste[ebene.gebaeudeBau.key].name + '.');
+    const stufe = gebaeudeStufe(ebene, key);
+    if (stufe >= b.stufen) fehler(b.name + ' ist schon fertig ausgebaut.');
+    if (b.braucht && !gebaeudeStufe(ebene, b.braucht)) fehler('Erst ' + liste[b.braucht].name + ' bauen.');
+    ebene.kasse = ebene.kasse || { metall: 0, kristall: 0 };
+    const m = b.kosten.metall * (stufe + 1), k = b.kosten.kristall * (stufe + 1); // [PLATZHALTER] je Stufe teurer
+    if (ebene.kasse.metall < m || ebene.kasse.kristall < k) fehler('Nicht genug in der ' + kasseName + ' (' + m + ' Metall, ' + k + ' Kristall nötig).');
+    ebene.kasse.metall -= m; ebene.kasse.kristall -= k;
+    ebene.gebaeudeBau = { key, stufe: stufe + 1, start: s.tick, fertig: s.tick + b.bauzeit };
+    return ebene.gebaeudeBau;
+  }
+  function galaxieGebaeudeBauen(s, id, key) {
+    if (!istKommandant(s, id)) fehler('Galaxiegebäude baut der Kommandant.');
+    return gebaeudeBauen(s, galaxieVon(s, s.spieler[id]), C.GALAXIE_GEBAEUDE, key, 'Galaxiekasse');
+  }
+  function gebaeudeFertig(s, ebene, liste, an) {
+    const b = ebene.gebaeudeBau;
+    if (!b || b.fertig > s.tick) return;
+    ebene.gebaeude = ebene.gebaeude || {};
+    ebene.gebaeude[b.key] = b.stufe;
+    ebene.gebaeudeBau = null;
+    for (const sp of an) systemBrief(s, sp.id, 'Fertig: ' + liste[b.key].name + (liste[b.key].stufen > 1 ? ' Stufe ' + b.stufe : ''), liste[b.key].text, { art: 'system' });
+  }
+  // [N] Kommandozentrale: 1 % der Roboter je Stufe vor Kapern geschützt (gilt für die Galaxie).
+  const roboterSchutzProzent = (s, sp) => gebaeudeStufe(galaxieVon(s, sp), 'kommandozentrale');
+  // [GN] Subraum-Relaisstation: Nachricht an die ganze Galaxie
+  function galaxieRundbrief(s, id, betreff, text) {
+    const sp = s.spieler[id], g = galaxieVon(s, sp);
+    if (!gebaeudeStufe(g, 'relaisstation')) fehler('Dafür braucht die Galaxie die Subraum-Relaisstation.');
+    text = String(text || '').trim();
+    if (!text) fehler('Bitte einen Text eingeben.');
+    let n = 0;
+    for (const q of mitglieder(s, g.id)) if (!q.npc && q.id !== id) { s.briefe.unshift({ id: 'm' + s.naechsteId++, von: id, an: q.id, tick: s.tick, betreff: '[Galaxie] ' + (String(betreff || '').trim() || 'Rundbrief').slice(0, 100), text: text.slice(0, 4000), gelesen: false }); n++; }
+    return n;
+  }
+
+  // ---------------- Allianzen [N] ----------------
+  // [N] Eine Galaxie schließt sich einer Allianz an: demokratisch, jedes Galaxiemitglied stimmt ab.
+  // [N] Bis zu 6 Galaxien. Bis zu 3 Chefs (1 Kommandant + 2 Vertreter). Für die Allianz stimmen nur
+  //     die Galaxiekommandanten; hat eine Galaxie keinen, entfällt ihre Stimme.
+  // [Lesart] Gründen ist ebenfalls eine Abstimmung der Galaxie (Vorschlag mit Name und Kürzel).
+  //          Mehrheit = mehr als die Hälfte der aktiven menschlichen Mitglieder.
+  //          Der Allianzkommandant ernennt die 2 Vertreter (wie in der Galaxie).
+  //          Bis zur ersten Wahl ist der Kommandant der Gründergalaxie Allianzkommandant.
+  const allianzVon = (s, g) => (g && g.allianz ? (s.allianzen || []).find((a) => a.id === g.allianz) : null);
+  const allianzVonSpieler = (s, sp) => allianzVon(s, galaxieVon(s, sp));
+  function istAllianzChef(s, id) {
+    const a = allianzVonSpieler(s, s.spieler[id]);
+    return !!a && (a.kommandant === id || (a.vertreter || []).includes(id));
+  }
+  function galaxieAbstimmung(s, id, vorschlag) {
+    const sp = s.spieler[id];
+    if (sp.npc) fehler('NPCs stimmen nicht ab.');
+    const g = galaxieVon(s, sp);
+    if (g.allianz) fehler('Deine Galaxie ist schon in einer Allianz.');
+    // Neuer Vorschlag ersetzt einen anderen (Stimmen beginnen neu)
+    const gleich = g.allianzAntrag && g.allianzAntrag.art === vorschlag.art && (vorschlag.art === 'gruenden' ? g.allianzAntrag.name === vorschlag.name : g.allianzAntrag.allianz === vorschlag.allianz);
+    if (!gleich) g.allianzAntrag = { ...vorschlag, stimmen: [] };
+    const st = new Set(g.allianzAntrag.stimmen);
+    if (st.has(id)) st.delete(id); else st.add(id);
+    g.allianzAntrag.stimmen = [...st];
+    const aktiv = waehler(s, g.id);
+    const ja = aktiv.filter((p) => st.has(p.id)).length;
+    const noetig = Math.floor(aktiv.length / 2) + 1;
+    if (ja >= noetig) {
+      const v = g.allianzAntrag;
+      g.allianzAntrag = null;
+      if (v.art === 'gruenden') return { ergebnis: 'gegruendet', allianz: allianzAnlegen(s, v.name, v.tag, [g.id], g.kommandant || id) };
+      const a = (s.allianzen || []).find((x) => x.id === v.allianz);
+      if (!a || !(a.einladungen || []).includes(g.id)) fehler('Die Einladung gibt es nicht mehr.');
+      if (a.galaxien.length >= C.ALLIANZ_MAX_GALAXIEN) fehler('Die Allianz ist voll (' + C.ALLIANZ_MAX_GALAXIEN + ' Galaxien).');
+      a.einladungen = a.einladungen.filter((x) => x !== g.id);
+      a.galaxien.push(g.id);
+      g.allianz = a.id;
+      allianzBrief(s, a, 'Neue Galaxie in der Allianz', g.name + ' ist der Allianz ' + a.name + ' beigetreten.');
+      return { ergebnis: 'beigetreten', allianz: a };
+    }
+    return { ergebnis: 'offen', ja, noetig };
+  }
+  function allianzGruendenStimme(s, id, name, tag) {
+    name = String(name || '').trim(); tag = String(tag || '').trim().toUpperCase();
+    if (name.length < 3) fehler('Der Name braucht mindestens 3 Zeichen.');
+    if (!/^[A-Z0-9]{2,5}$/.test(tag)) fehler('Das Kürzel hat 2 bis 5 Buchstaben oder Ziffern.');
+    if ((s.allianzen || []).some((a) => a.name.toLowerCase() === name.toLowerCase() || a.tag === tag)) fehler('Name oder Kürzel ist schon vergeben.');
+    return galaxieAbstimmung(s, id, { art: 'gruenden', name, tag });
+  }
+  function beitrittStimme(s, id, aid) {
+    const a = (s.allianzen || []).find((x) => x.id === aid);
+    if (!a || !(a.einladungen || []).includes(s.spieler[id].galaxie)) fehler('Deine Galaxie hat keine Einladung dieser Allianz.');
+    return galaxieAbstimmung(s, id, { art: 'beitreten', allianz: aid });
+  }
+  function allianzAnlegen(s, name, tag, gids, kommandant) {
+    s.allianzen = s.allianzen || [];
+    const a = { id: 'al' + s.naechsteId++, name, tag, galaxien: [...gids], kommandant: kommandant || null, vertreter: [], stimmen: {}, steuer: 0,
+      kasse: { metall: 0, kristall: 0 }, kassenchef: null, gebaeude: {}, gebaeudeBau: null, einladungen: [], gegruendet: s.tick };
+    s.allianzen.push(a);
+    for (const gid of gids) { const g = s.galaxien.find((x) => x.id === gid); g.allianz = a.id; g.allianzAntrag = null; }
+    allianzBrief(s, a, 'Allianz gegründet: ' + name + ' [' + tag + ']', 'Die Allianz ' + name + ' ist gegründet. Allianzkommandant: ' + (kommandant && s.spieler[kommandant] ? s.spieler[kommandant].name : 'noch keiner') + '.');
+    return a;
+  }
+  function allianzMitglieder(s, a) { return a.galaxien.flatMap((gid) => mitglieder(s, gid)); }
+  function allianzBrief(s, a, betreff, text) { for (const sp of allianzMitglieder(s, a)) systemBrief(s, sp.id, betreff, text, { art: 'system' }); }
+  function allianzEinladen(s, id, gid) {
+    if (!istAllianzChef(s, id)) fehler('Einladen können nur die Allianzchefs.');
+    const a = allianzVonSpieler(s, s.spieler[id]);
+    const g = s.galaxien.find((x) => x.id === Number(gid));
+    if (!g || g.selten) fehler('Galaxie unbekannt.');
+    if (g.allianz) fehler(g.name + ' ist schon in einer Allianz.');
+    if (a.galaxien.length + (a.einladungen || []).length >= C.ALLIANZ_MAX_GALAXIEN) fehler('Höchstens ' + C.ALLIANZ_MAX_GALAXIEN + ' Galaxien je Allianz (Einladungen zählen mit).');
+    a.einladungen = a.einladungen || [];
+    if (a.einladungen.includes(g.id)) fehler('Schon eingeladen.');
+    a.einladungen.push(g.id);
+    for (const sp of mitglieder(s, g.id)) systemBrief(s, sp.id, 'Einladung in die Allianz ' + a.name, 'Die Allianz ' + a.name + ' [' + a.tag + '] lädt deine Galaxie ein. Abstimmen unter Allianz.', { art: 'system' });
+    return a.einladungen;
+  }
+  // [N] Allianzkommandant: gewählt von den Galaxiekommandanten, Mehrheit nötig.
+  // [Lesart] Wie in der Galaxie: Gleichstand → bisheriger bleibt; Stimmen von Galaxien ohne Kommandant entfallen.
+  function allianzKommandantErmitteln(s, a) {
+    const kommandanten = a.galaxien.map((gid) => s.galaxien.find((x) => x.id === gid).kommandant).filter(Boolean);
+    const zaehl = {};
+    for (const k of kommandanten) { const w = a.stimmen[k]; if (w && allianzVonSpieler(s, s.spieler[w]) === a) zaehl[w] = (zaehl[w] || 0) + 1; }
+    const noetig = Math.floor(kommandanten.length / 2) + 1;
+    const mehr = Object.keys(zaehl).find((k) => zaehl[k] >= noetig);
+    // [Lesart] Der Allianzkommandant wechselt nur, wenn jemand eine Mehrheit hat.
+    if (mehr && mehr !== a.kommandant) { a.kommandant = mehr; allianzBrief(s, a, 'Neuer Allianzkommandant', s.spieler[mehr].name + ' führt jetzt die Allianz ' + a.name + '.'); }
+    a.vertreter = (a.vertreter || []).filter((v) => v !== a.kommandant);
+    return { zaehl, noetig, waehler: kommandanten.length, kommandant: a.kommandant };
+  }
+  function allianzWaehlen(s, id, wen) {
+    const a = allianzVonSpieler(s, s.spieler[id]);
+    if (!a) fehler('Deine Galaxie ist in keiner Allianz.');
+    if (galaxieVon(s, s.spieler[id]).kommandant !== id) fehler('Für die Allianz stimmen nur die Galaxiekommandanten.');
+    if (wen) { const w = s.spieler[wen]; if (!w || w.npc || allianzVonSpieler(s, w) !== a) fehler('Wählbar sind Spieler der Allianz.'); a.stimmen[id] = wen; } else delete a.stimmen[id];
+    return allianzKommandantErmitteln(s, a);
+  }
+  function allianzVertreter(s, id, wen) {
+    const a = allianzVonSpieler(s, s.spieler[id]);
+    if (!a || a.kommandant !== id) fehler('Vertreter ernennt der Allianzkommandant.');
+    const w = s.spieler[wen];
+    if (!w || w.npc || allianzVonSpieler(s, w) !== a || wen === id) fehler('Vertreter muss ein anderer Spieler der Allianz sein.');
+    if (a.vertreter.includes(wen)) { a.vertreter = a.vertreter.filter((x) => x !== wen); return false; }
+    if (a.vertreter.length >= C.ALLIANZ_MAX_VERTRETER) fehler('Höchstens ' + C.ALLIANZ_MAX_VERTRETER + ' Vertreter (3 Chefs insgesamt).');
+    a.vertreter.push(wen);
+    return true;
+  }
+  function allianzSteuer(s, id, satz) {
+    if (!istAllianzChef(s, id)) fehler('Die Allianzsteuer legen die Allianzchefs fest.');
+    satz = Math.floor(Number(satz));
+    if (!(satz >= 0 && satz <= C.STEUER_MAX_PROZENT)) fehler('Steuersatz 0 bis ' + C.STEUER_MAX_PROZENT + ' %.');
+    allianzVonSpieler(s, s.spieler[id]).steuer = satz;
+  }
+  function allianzGebaeudeBauen(s, id, key) {
+    if (!istAllianzChef(s, id)) fehler('Allianzgebäude bauen die Allianzchefs.');
+    return gebaeudeBauen(s, allianzVonSpieler(s, s.spieler[id]), C.ALLIANZ_GEBAEUDE, key, 'Allianzkasse');
+  }
+  // [N, Konzept 2.2] Troja und Blocker kann auch die Allianz bauen, für eine ihrer Galaxien bzw. für alle.
+  function allianzRundbrief(s, id, betreff, text) {
+    const a = allianzVonSpieler(s, s.spieler[id]);
+    if (!istAllianzChef(s, id)) fehler('Rundbriefe schicken die Allianzchefs.');
+    if (!gebaeudeStufe(a, 'kommunikation')) fehler('Dafür braucht die Allianz das Allianz-Kommunikationsnetzwerk.');
+    text = String(text || '').trim();
+    if (!text) fehler('Bitte einen Text eingeben.');
+    let n = 0;
+    for (const q of allianzMitglieder(s, a)) if (!q.npc && q.id !== id) { s.briefe.unshift({ id: 'm' + s.naechsteId++, von: id, an: q.id, tick: s.tick, betreff: '[Allianz] ' + (String(betreff || '').trim() || 'Rundbrief').slice(0, 100), text: text.slice(0, 4000), gelesen: false }); n++; }
+    return n;
+  }
+
+  // ---------------- Kassenchefs und Aufbauhilfe [N] ----------------
+  // [N Punkt 4] Kassenchef ist ein eigenes Amt je Ebene, ernannt von den Chefs. [Lesart] Solange keiner
+  //             ernannt ist, entscheidet der Kommandant der Ebene.
+  function kassenchefErnennen(s, id, ebene, wen) {
+    const sp = s.spieler[id];
+    const w = wen ? s.spieler[wen] : null;
+    if (ebene === 'galaxie') {
+      const g = galaxieVon(s, sp);
+      if (g.kommandant !== id) fehler('Den Kassenchef der Galaxie ernennt der Kommandant.');
+      if (w && (w.galaxie !== g.id || w.npc)) fehler('Kassenchef muss ein Spieler der Galaxie sein.');
+      g.kassenchef = wen || null;
+    } else {
+      const a = allianzVonSpieler(s, sp);
+      if (!istAllianzChef(s, id)) fehler('Den Kassenchef der Allianz ernennen die Allianzchefs.');
+      if (w && (allianzVonSpieler(s, w) !== a || w.npc)) fehler('Kassenchef muss ein Spieler der Allianz sein.');
+      a.kassenchef = wen || null;
+    }
+  }
+  const galaxieKassenchef = (g) => g.kassenchef || g.kommandant || null;
+  const allianzKassenchef = (a) => (a ? a.kassenchef || a.kommandant || null : null);
+  // Eigene Verluste eines Spielers in einer Reihe von Kampfberichten (vor der Reparatur [N Punkt 4])
+  function eigeneVerluste(s, id, berichtIds) {
+    const v = {};
+    for (const bid of berichtIds) {
+      const b = s.berichte.find((x) => x.id === bid);
+      if (!b) continue;
+      for (const g of [...b.angreifer, ...b.verteidiger]) if (g.besitzer === id) for (const [t, n] of Object.entries(g.verluste || {})) v[t] = (v[t] || 0) + n;
+    }
+    return v;
+  }
+  // [N Punkt 11] Die letzte Zeile des Kampfberichts: was von welcher Kasse höchstens beantragt werden kann.
+  function aufbauhilfeRechnung(s, id, berichtIds) {
+    const v = eigeneVerluste(s, id, berichtIds);
+    const wert = { metall: 0, kristall: 0 };
+    for (const [t, n] of Object.entries(v)) { wert.metall += n * E[t].kosten.metall; wert.kristall += n * E[t].kosten.kristall; }
+    const sp = s.spieler[id];
+    const a = allianzVonSpieler(s, sp);
+    const teil = (q) => ({ metall: Math.floor(wert.metall * q), kristall: Math.floor(wert.kristall * q) });
+    return { verluste: v, wert, galaxie: teil(C.AUFBAUHILFE.galaxie), allianz: a ? teil(C.AUFBAUHILFE.allianz) : null, allianzName: a ? a.name : null,
+      eingereicht: (s.antraege || []).some((x) => x.spieler === id && x.berichte.some((b) => berichtIds.includes(b))) };
+  }
+  // [N Punkt 11] Ablauf: einreichen → Kassenchef gibt frei oder lehnt ab → Empfänger hebt ab oder verzichtet.
+  function kbEinreichen(s, id, berichtIds) {
+    const sp = s.spieler[id];
+    if (sp.npc) fehler('NPCs reichen nichts ein.');
+    if (!berichtIds.length || berichtIds.some((b) => !s.berichte.some((x) => x.id === b && x.beteiligte.includes(id)))) fehler('Kampfbericht nicht gefunden.');
+    const r = aufbauhilfeRechnung(s, id, berichtIds);
+    if (r.eingereicht) fehler('Diesen Kampf hast du schon eingereicht.');
+    if (r.wert.metall + r.wert.kristall <= 0) fehler('Du hattest in diesem Kampf keine Verluste.');
+    s.antraege = s.antraege || [];
+    const a = allianzVonSpieler(s, sp);
+    const antrag = { id: 'an' + s.naechsteId++, spieler: id, tick: s.tick, berichte: [...berichtIds], verluste: r.verluste, wert: r.wert,
+      galaxie: { id: sp.galaxie, betrag: r.galaxie, status: 'offen' },
+      allianz: a ? { id: a.id, betrag: r.allianz, status: 'offen' } : null };
+    s.antraege.unshift(antrag);
+    const kg = galaxieKassenchef(galaxieVon(s, sp));
+    if (kg) systemBrief(s, kg, 'Kampfbericht eingereicht: ' + sp.name, sp.name + ' bittet um Aufbauhilfe aus der Galaxiekasse: bis zu ' + r.galaxie.metall + ' Metall und ' + r.galaxie.kristall + ' Kristall. Freigeben unter Galaxie, Verwaltung.', { art: 'system' });
+    const ka = allianzKassenchef(a);
+    if (ka) systemBrief(s, ka, 'Kampfbericht eingereicht: ' + sp.name, sp.name + ' bittet um Aufbauhilfe aus der Allianzkasse: bis zu ' + r.allianz.metall + ' Metall und ' + r.allianz.kristall + ' Kristall. Freigeben unter Allianz.', { art: 'system' });
+    return antrag;
+  }
+  function antragTeil(s, aid, ebene) {
+    const an = (s.antraege || []).find((x) => x.id === aid);
+    if (!an || !an[ebene]) fehler('Antrag nicht gefunden.');
+    return { an, teil: an[ebene] };
+  }
+  function antragEntscheiden(s, id, aid, ebene, freigeben) {
+    const { an, teil } = antragTeil(s, aid, ebene);
+    const chef = ebene === 'galaxie' ? galaxieKassenchef(s.galaxien.find((x) => x.id === teil.id)) : allianzKassenchef((s.allianzen || []).find((x) => x.id === teil.id));
+    if (chef !== id) fehler('Das entscheidet der Kassenchef der ' + (ebene === 'galaxie' ? 'Galaxie' : 'Allianz') + '.');
+    if (teil.status !== 'offen') fehler('Darüber ist schon entschieden.');
+    teil.status = freigeben ? 'freigegeben' : 'abgelehnt';
+    teil.entschieden = s.tick;
+    systemBrief(s, an.spieler, 'Aufbauhilfe ' + (freigeben ? 'freigegeben' : 'abgelehnt'), 'Dein eingereichter Kampfbericht wurde von der ' + (ebene === 'galaxie' ? 'Galaxiekasse' : 'Allianzkasse') + (freigeben ? ' freigegeben. Du kannst den Betrag jetzt abheben (Kampfberichte).' : ' abgelehnt.'), { art: 'system' });
+    return teil.status;
+  }
+  function antragAbheben(s, id, aid, ebene, annehmen) {
+    const { an, teil } = antragTeil(s, aid, ebene);
+    if (an.spieler !== id) fehler('Abheben kann nur, wer eingereicht hat.');
+    if (teil.status !== 'freigegeben') fehler('Noch nicht freigegeben.');
+    if (!annehmen) { teil.status = 'verzichtet'; return 0; } // [N] Er kann sich noch umentscheiden und ablehnen.
+    const kasse = ebene === 'galaxie' ? s.galaxien.find((x) => x.id === teil.id).kasse : (s.allianzen || []).find((x) => x.id === teil.id).kasse;
+    if (!kasse || kasse.metall < teil.betrag.metall || kasse.kristall < teil.betrag.kristall) fehler('In der Kasse ist gerade nicht genug. Später nochmal versuchen.'); // [Lesart]
+    kasse.metall -= teil.betrag.metall; kasse.kristall -= teil.betrag.kristall;
+    const sp = s.spieler[id];
+    sp.metall += teil.betrag.metall; sp.kristall += teil.betrag.kristall;
+    teil.status = 'abgehoben';
+    return teil.betrag.metall + teil.betrag.kristall;
+  }
+  // Anträge, über die id entscheiden darf
+  function antraegeFuer(s, id) {
+    return (s.antraege || []).flatMap((an) => ['galaxie', 'allianz'].filter((e) => an[e] && an[e].status === 'offen' && (e === 'galaxie'
+      ? galaxieKassenchef(s.galaxien.find((x) => x.id === an[e].id)) === id
+      : allianzKassenchef((s.allianzen || []).find((x) => x.id === an[e].id)) === id)).map((e) => ({ antrag: an, ebene: e })));
+  }
+
   // [N] Ausschluss per offener Abstimmung, jeder sieht sie, kein Zeitlimit, nicht abstimmen = Nein.
   // [Lesart] Ausgeschlossen, sobald mehr als die Hälfte der aktiven menschlichen Mitglieder
   //          (ohne den Betroffenen) Ja sagt. Er kommt in eine andere Galaxie mit Platz.
@@ -1330,9 +1625,15 @@
     const xpA = Math.round((X.kampf + (siegA ? X.sieg : 0)) * (seiteA.size > 1 ? X.gemeinsam : 1));
     const xpV = Math.round((X.kampf + (siegA ? 0 : X.sieg)) * (seiteV.size > 1 ? X.gemeinsam : 1));
     const wo = daten.angreifer + ' → ' + daten.ziel;
+    const letzter = teile[0]; // neuester Teilbericht trägt das Ergebnis [für den lesbaren Kampfbericht]
+    letzter.ende = letzter.ende || {};
+    const merke = (pid, xp, art) => { const e = letzter.ende[pid] || (letzter.ende[pid] = { xp: 0, artefakte: [] }); e.xp += xp; if (art) e.artefakte.push(art); };
+    const nichtNpc = (pid) => s.spieler[pid] && !s.spieler[pid].npc;
     erfahrungGeben(s, s.spieler[f.besitzer], xpA, 'Angriff ' + wo);
-    artefaktWurf(s, s.spieler[f.besitzer], wo);
-    for (const pid of seiteV) { erfahrungGeben(s, s.spieler[pid], xpV, 'Verteidigung ' + wo); artefaktWurf(s, s.spieler[pid], wo); }
+    if (nichtNpc(f.besitzer)) merke(f.besitzer, xpA, artefaktWurf(s, s.spieler[f.besitzer], wo));
+    for (const pid of seiteV) { erfahrungGeben(s, s.spieler[pid], xpV, 'Verteidigung ' + wo); if (nichtNpc(pid)) merke(pid, xpV, artefaktWurf(s, s.spieler[pid], wo)); }
+    letzter.sieger = letzter.sieger || {};
+    letzter.sieger[f.id] = siegA ? 'angreifer' : 'verteidiger';
     daten.xp = { angreifer: xpA, verteidiger: xpV, siegA };
     for (const pid of beteiligte) {
       systemBrief(s, pid, 'Abschlussbericht: ' + daten.angreifer + ' → ' + daten.ziel + ' (Tick ' + daten.von + '–' + daten.bis + ')',
@@ -1394,6 +1695,7 @@
     if (!sp) return false;
     if (kanal === 'alle') return true;
     if (kanal.startsWith('galaxie:')) return sp.galaxie === Number(kanal.slice(8));
+    if (kanal.startsWith('allianz:')) return allianzChatOffen(s, sp, kanal.slice(8));
     if (kanal.startsWith('privat:')) return kanal.slice(7).split('|').includes(id);
     return false;
   }
@@ -1415,6 +1717,11 @@
     liste.push({ von: id, tick: s.tick, text: text.slice(0, 500) });
     if (liste.length > 200) liste.splice(0, liste.length - 200);
   }
+  // [GN] Allianzforum und -chat gibt es mit dem Komplexen Kommunikationsnetzwerk.
+  function allianzChatOffen(s, sp, aid) {
+    const a = allianzVonSpieler(s, sp);
+    return !!a && a.id === aid && gebaeudeStufe(a, 'kommunikation_komplex') > 0;
+  }
   // Private Chats, an denen id beteiligt ist
   const privatChats = (s, id) => Object.keys(s.chat || {}).filter((k) => k.startsWith('privat:') && k.slice(7).split('|').includes(id));
 
@@ -1426,7 +1733,8 @@
     if (!sp) return false;
     const [art, wert] = bereich.split(':');
     if (art === 'galaxie') return sp.galaxie === Number(wert);
-    return false; // Allianz gibt es im Prototyp noch nicht
+    if (art === 'allianz') return allianzChatOffen(s, sp, wert);
+    return false;
   }
   function forum(s, id, bereich) {
     if (!forumDarf(s, id, bereich)) fehler('Dieses Forum ist nur für Mitglieder.');
@@ -1489,7 +1797,7 @@
       const verteidiger = [ziel1];
       if (troja) verteidiger.push(troja);
       if (phase === 'vor1' || phase === 'voll') for (const h of helfer) if (h.ankunft <= t && h.opEnde >= t) verteidiger.push(h);
-      const erg = K.kampftick(C, { phase, angreifer: [a], verteidiger, roboter: { ...roboter } });
+      const erg = K.kampftick(C, { phase, angreifer: [a], verteidiger, roboter: { ...roboter }, schutzProzent: roboterSchutzProzent(s, zp) });
       verlustAbziehen(a.einheiten, erg.verlusteAngreifer[0]);
       verteidiger.forEach((g, j) => verlustAbziehen(g.einheiten, erg.verlusteVerteidiger[j]));
       roboter.metall -= erg.gekapert.metall;
@@ -1522,7 +1830,7 @@
   }
 
   const SPIEL = {
-    neuesSpiel, neuerSpieler, auffuellen, testAngriffsWelle, kommandeurInfo, faehigkeitLernen, erfahrungGeben, artefaktWurf, seltenAnlegen, seltenErscheinen, seltenVerschwinden, seltenTick, seltenEnde, postenLage, seltenePosten, aktiveBoni, bonusWert, flugzeit, eroberungPruefen, darfPostenBauen, ernenneVertreter, postenBauen, tick, punkte, roboterPreis, roboterGesamtpreis, roboterEhre, kaufeRoboter,
+    neuesSpiel, neuerSpieler, auffuellen, testAngriffsWelle, gebaeudeStufe, galaxieGebaeudeBauen, galaxieRundbrief, roboterSchutzProzent, allianzVon, allianzVonSpieler, istAllianzChef, allianzGruendenStimme, beitrittStimme, allianzAnlegen, allianzMitglieder, allianzEinladen, allianzWaehlen, allianzKommandantErmitteln, allianzVertreter, allianzSteuer, allianzGebaeudeBauen, allianzRundbrief, kassenchefErnennen, galaxieKassenchef, allianzKassenchef, eigeneVerluste, aufbauhilfeRechnung, kbEinreichen, antragEntscheiden, antragAbheben, antraegeFuer, kommandeurInfo, faehigkeitLernen, erfahrungGeben, artefaktWurf, seltenAnlegen, seltenErscheinen, seltenVerschwinden, seltenTick, seltenEnde, postenLage, seltenePosten, aktiveBoni, bonusWert, flugzeit, eroberungPruefen, darfPostenBauen, ernenneVertreter, postenBauen, tick, punkte, roboterPreis, roboterGesamtpreis, roboterEhre, kaufeRoboter,
     baue, sendeFlotte, rueckruf, mitglieder, galaxieVon, globalerDurchschnitt, istNeuling, kosten,
     einkommen, techStatus, erfuellt, starteTech, brichAb, allesFreischalten, einheitForschung, macht,
     vormerken, ausSchlange, kampfVorschau, forum, forumDarf, forumThema, forumAntwort, forumBewerten,
