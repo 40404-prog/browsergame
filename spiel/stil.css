@@ -956,3 +956,7 @@ svg.gb.gb-gross { width: 40px; height: 40px; vertical-align: middle; margin-righ
 .sab-alarm { border-color: rgba(255,107,107,.6); }
 .start-rechnet { margin: 8px 0 0; color: #4CC9F0; font-weight: 600; animation: blinken 1s ease-in-out infinite alternate; }
 @keyframes blinken { from { opacity: .45; } to { opacity: 1; } }
+.sz-raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin-bottom: 6px; }
+.sz-knopf { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; white-space: normal; padding: 10px 12px; border-radius: 10px; background: #111A30; border: 1px solid #22304F; color: var(--text); cursor: pointer; }
+.sz-knopf:hover { border-color: #4CC9F0; background: #14203A; }
+.sz-knopf small { color: var(--leise, #8A96B3); font-size: 12px; line-height: 1.35; }

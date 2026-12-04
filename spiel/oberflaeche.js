@@ -2988,7 +2988,14 @@
   function testSeite() {
     const p = s.spieler[ich];
     const galOpt = s.galaxien.map((g) => `<option value="${g.id}">${esc(g.name)} (Troja: ${g.troja})</option>`).join('');
-    return `<div class="panel"><h2>Testwerkzeuge</h2><p class="leise">Nur zum Ausprobieren. Im echten Spiel gibt es das nicht.</p>
+    const SZ = window.SZENARIEN;
+    const gruppen = SZ ? [...new Set(SZ.SZENARIEN.map((x) => x.gruppe))] : [];
+    const situationen = SZ ? `<div class="panel abschnitt"><h2>Situationen auf Klick</h2>
+      <p class="leise">Ein Klick erzeugt die Lage im laufenden Spiel. Danach mit „Zeit vorspulen“ ansehen, was passiert. <span class="platz">Lesart</span></p>
+      ${gruppen.map((g) => `<h3>${esc(g)}</h3><div class="sz-raster">${SZ.SZENARIEN.filter((x) => x.gruppe === g).map((x) => `<button data-a="szenario" data-w="${x.key}" class="sz-knopf"><b>${esc(x.name)}</b><small>${esc(x.text)}</small></button>`).join('')}</div>`).join('')}
+      <h3>Zeit vorspulen</h3>
+      <div class="zeile"><button data-a="ticks" data-w="1">+1 Tick</button><button data-a="ticks" data-w="10">+10 Ticks</button><button data-a="ticks" data-w="100">+100 Ticks</button></div></div>` : '';
+    return `${situationen}<div class="panel"><h2>Testwerkzeuge</h2><p class="leise">Nur zum Ausprobieren. Im echten Spiel gibt es das nicht.</p>
       <h3>Technik für ${esc(p.name)}</h3>
       <div class="zeile"><button data-a="freischalten">Alle Gebäude und Forschungen sofort fertig</button>
         <span class="leise">(zweite Flotte dann offensiv)</span></div>
@@ -3494,6 +3501,7 @@
       <button data-a="startneu" data-w="laufend" class="startknopf">${ic('kampf')}<span><b>Voll laufendes Spiel</b><small>Die Runde läuft schon ${window.SIMULATION.SIM.VORLAUF_TAGE} Tage: alle haben gebaut, geforscht, gekämpft und geschrieben. Die anderen Testspieler spielen weiter, NPCs greifen in Wellen an, du bist Kommandant.</small></span></button>
       <p class="leise klein">„Neu starten“ oben in der Testleiste bringt dich jederzeit hierher. Der alte Stand wird dabei überschrieben.</p></div>`;
   }
+  AKTIONEN.szenario = (key) => { let text = ''; versuche(() => { text = window.SZENARIEN.ausloesen(s, ich, key); }); if (text) melde(text, true); };
   AKTIONEN.startwahl = () => startwahl(false);
   AKTIONEN.startweiter = () => { document.getElementById('startwahl').hidden = true; };
   AKTIONEN.startneu = (art) => {

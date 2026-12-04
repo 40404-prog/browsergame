@@ -60,6 +60,7 @@
   function fliegbar(sp, anteil) {
     const e = {};
     for (const t of C.SCHIFFE) { const n = Math.floor((sp.einheiten[t] || 0) * anteil); if (n > 0 && !E[t].geschuetz && !E[t].nurGalaxie) e[t] = n; }
+    if (e.agamemnon > 1) e.agamemnon = 1; // höchstens ein Agamemnon je Flotte
     // Träger: Jäger brauchen Atlas-Plätze, sonst bleiben sie daheim
     const last = (e.ikarus || 0) + (e.ajax || 0), platz = (e.atlas || 0) * C.TRAEGER_KAPAZITAET;
     if (last > platz) { const f = last ? platz / last : 0; for (const t of ['ikarus', 'ajax']) if (e[t]) e[t] = Math.floor(e[t] * f); }

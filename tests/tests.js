@@ -1848,5 +1848,24 @@ pruefe('[N] Voll laufendes Spiel: Vorlauf mit Automatik, du spielst danach selbs
   assert.ok(!ich.konstruktion && !ich.forschung, 'meine Bauplätze bleiben leer');
   assert.ok(ich.metall >= m, 'mein Geld wird nicht ausgegeben');
 });
+pruefe('[N] Testwerkzeuge: jede Situation lässt sich auf Klick erzeugen und das Spiel läuft weiter', () => {
+  const SZ = require('../spiel/szenarien.js'), SIMU = require('../spiel/simulation.js');
+  const s = S.neuesSpiel({ seed: 3, galaxien: 5, npcs: 0, auffuellen: C.GALAXIE_MAX_SPIELER, npcAlleEinheiten: true, testKommandant: true, testAngriffe: true, testAllianz: true });
+  SIMU.vorlauf(s, 2);
+  const ich = Object.values(s.spieler).find((p) => !p.npc).id;
+  const vorher = s.briefe.length;
+  for (const sz of SZ.SZENARIEN) {
+    const text = SZ.ausloesen(s, ich, sz.key);
+    assert.ok(typeof text === 'string' && text.length > 5, sz.key);
+  }
+  assert.ok(s.flotten.filter((f) => f.ziel === ich && f.auftrag === 'angriff').length >= 4, 'Angriffe auf mich');
+  assert.ok(S.sabotageGegen(s, ich).length >= 1, 'Sabotage wirkt');
+  assert.ok((s.spieler[ich].artefakte || []).length >= 1, 'Artefakt');
+  assert.ok(S.bauquests(s, ich).some((q) => q.status === 'abholbar'), 'Bauquest abholbar');
+  assert.ok(S.planeFuer(s, ich).length >= 1, 'Einsatzplan');
+  assert.ok(s.briefe.length > vorher);
+  for (let i = 0; i < 40; i++) SIMU.schritt(s, ich);
+  assert.ok(s.berichte.some((b) => b.tick >= s.tick - 40), 'Kämpfe ausgetragen');
+});
 console.log('\n' + ok + ' bestanden, ' + fail + ' fehlgeschlagen.');
 process.exit(fail ? 1 : 0);
