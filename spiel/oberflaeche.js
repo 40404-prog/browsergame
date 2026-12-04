@@ -1854,68 +1854,12 @@
       <div class="panel"><p>${ic('kampf')} Was die Gebäude freischalten, siehst du in der <b>Übersicht</b> unter der Karte. <button data-a="reiter" data-w="meinegalaxie">Zur Übersicht</button></p></div>`;
   }
 
-  // ---------------- Taktikschirm nach GN-Ingame-Hilfe [GN] ----------------
+  // ---------------- Taktik (jetzt Teil der Übersicht) [GN] ----------------
   // Ohne Gebäude: ID, Name, Punkte. Taktikzentrum: wo die Schiffe sind (mit Flugzeit).
   // Operationszentrale: wer angreift oder verteidigt (mit Restflugzeit). Führungssystem: Zahl der
   // Schiffe und Geschütze, Klick zeigt die Auflistung. Relaisstation: Nachricht an alle. * = aktiv.
   let taktikOffen = null;
   const istAktiv = (q) => !q.npc && q.zuletztAktiv != null && s.tick - q.zuletztAktiv <= 1;
-  function taktikSeite() {
-    const p = s.spieler[ich], g = S.galaxieVon(s, p);
-    const st = (k) => S.gebaeudeWirkt(s, g, k); // [N] Sabotage kann Gebäude blind machen
-    const tz = st('taktikzentrum'), oz = st('operationszentrale'), fs = st('fuehrungssystem'), rs = st('relaisstation');
-    const mit = S.mitglieder(s, g.id).sort((a, b) => a.platz - b.platz);
-    const zu = (k) => `<span class="tk-zu" title="Braucht ${esc(C.GALAXIE_GEBAEUDE[k].name)}">🔒</span>`;
-    const wer = (q) => `${q.galaxie}:${q.platz} ${esc(q.name)}`;
-    const zeit = (f) => (f.status === 'im_ziel' ? 'im Orbit' : zahl((f.ankunft - s.tick) * C.TICK_MINUTEN) + ' Min');
-    const kommandant = (q) => `<b class="${q.id === ich ? 'tk-eigen' : ''}">${esc(q.name)}</b>${istAktiv(q) ? ' <span class="tk-stern" title="gerade aktiv">*</span>' : ''}${q.npc ? ' <span class="leise klein">NPC</span>' : ''}`;
-    // Flottenbewegungen: je Spalte untereinander, falls mehrere
-    const zellen = (liste, sicht, gebaeude, cls) => {
-      if (!sicht) return `<td>${zu(gebaeude)}</td><td></td>`;
-      if (!liste.length) return '<td></td><td></td>';
-      return `<td class="${cls}">${liste.map((x) => `<div>${x[0]}</div>`).join('')}</td><td class="z ${cls}">${liste.map((x) => `<div>${x[1]}</div>`).join('')}</td>`;
-    };
-    const unterwegs = (f) => f.status !== 'rueckflug';
-    const bewegung = mit.map((q) => {
-      const raus = s.flotten.filter((f) => f.besitzer === q.id && unterwegs(f));
-      const rein = s.flotten.filter((f) => f.ziel === q.id && f.besitzer !== q.id && unterwegs(f));
-      const z = (liste, feld) => liste.map((f) => [wer(s.spieler[f[feld]]), zeit(f)]);
-      return `<tr><td class="leise">${q.galaxie}:${q.platz}</td><td>${kommandant(q)}</td>
-        ${zellen(z(raus.filter((f) => f.auftrag === 'angriff'), 'ziel'), tz, 'taktikzentrum', 'tk-angr')}
-        ${zellen(z(raus.filter((f) => f.auftrag === 'verteidigung'), 'ziel'), tz, 'taktikzentrum', 'tk-vert')}
-        ${zellen(z(rein.filter((f) => f.auftrag === 'angriff'), 'besitzer'), oz, 'operationszentrale', 'tk-angr')}
-        ${zellen(z(rein.filter((f) => f.auftrag === 'verteidigung'), 'besitzer'), oz, 'operationszentrale', 'tk-vert')}</tr>`;
-    }).join('');
-    // Galaxiemitglieder: Punkte, Flottenstärke, Orbitalgeschütze, Roboter (statt Extraktoren)
-    const werte = mit.map((q) => {
-      const schiffe = C.SCHIFFE.reduce((a, t) => a + (q.einheiten[t] || 0), 0) + s.flotten.filter((f) => f.besitzer === q.id).reduce((a, f) => a + Object.values(f.einheiten).reduce((x, n) => x + n, 0), 0);
-      const gesch = C.GESCHUETZE.reduce((a, t) => a + (q.einheiten[t] || 0), 0);
-      return { q, punkte: S.punkte(s, q.id), schiffe, gesch, rm: q.roboter.metall, rk: q.roboter.kristall };
-    });
-    const summe = (k) => werte.reduce((a, w) => a + w[k], 0);
-    const schnitt = (k) => (werte.length ? Math.round(summe(k) / werte.length) : 0);
-    const knopf = (w, n) => `<button class="tk-zahl" data-a="taktikliste" data-w="${w.q.id}" title="Klick zeigt die einzelnen Einheiten">${zahl(n)}</button>`;
-    const mitglieder = werte.map((w) => {
-      const offen = fs && taktikOffen === w.q.id ? `<tr class="tk-liste"><td colspan="6"><div class="raster"><div><span class="etikett">Schiffe (zu Hause und unterwegs)</span>${einheitenText(Object.fromEntries(C.SCHIFFE.map((t) => [t, (w.q.einheiten[t] || 0) + s.flotten.filter((f) => f.besitzer === w.q.id).reduce((a, f) => a + (f.einheiten[t] || 0), 0)])))}</div><div><span class="etikett">Orbitalgeschütze</span>${einheitenText(Object.fromEntries(C.GESCHUETZE.map((t) => [t, w.q.einheiten[t] || 0])))}</div></div></td></tr>` : '';
-      return `<tr class="${w.q.id === ich ? 'tk-ich' : ''}"><td class="leise">${w.q.galaxie}:${w.q.platz}</td><td>${kommandant(w.q)}</td><td class="z">${zahl(w.punkte)}</td>
-        <td class="z">${fs ? knopf(w, w.schiffe) : zu('fuehrungssystem')}</td><td class="z">${fs ? knopf(w, w.gesch) : zu('fuehrungssystem')}</td>
-        <td class="z">${fs ? zahl(w.rm) + ' / ' + zahl(w.rk) : zu('fuehrungssystem')}</td></tr>${offen}`;
-    }).join('');
-    const fuss = (wort, f) => `<tr class="tk-fuss"><td colspan="2">${wort}</td><td class="z">${zahl(f('punkte'))}</td><td class="z">${fs ? zahl(f('schiffe')) : ''}</td><td class="z">${fs ? zahl(f('gesch')) : ''}</td><td class="z">${fs ? zahl(f('rm')) + ' / ' + zahl(f('rk')) : ''}</td></tr>`;
-    const relais = rs ? `<details class="tk-relais"><summary>Nachricht an die gesamte Galaxie senden »</summary>
-      <p><input type="text" id="gRbBetreff" placeholder="Betreff" class="breit"></p><p><textarea id="gRbText" rows="3" placeholder="Text an die ganze Galaxie"></textarea></p><button data-a="galrundbrief">An alle schicken</button></details>`
-      : `<p class="leise klein">🔒 Nachricht an die gesamte Galaxie: braucht die ${esc(C.GALAXIE_GEBAEUDE.relaisstation.name)}.</p>`;
-    const stufe = (k, frei, was) => `<span class="tk-stufe ${frei ? 'an' : ''}" title="${esc(was)}">${tic(k)} ${esc(C.GALAXIE_GEBAEUDE[k].name)}${frei ? ' ✓' : ' 🔒'}</span>`;
-    return `${S.sabotageAktiv(s, g, 'lagebild') ? `<div class="panel sab-alarm"><b>${ic('alarm')} Lagebild gestört:</b> Taktikzentrum und Operationszentrale sind sabotiert, noch ${tickText(g.sabotage.lagebild.bis - s.tick)}.</div>` : ''}<div class="panel tk-kopf"><h2>${ic('kampf')} Taktik deiner Galaxie</h2><div class="tk-stufen">${stufe('taktikzentrum', tz, 'Greift an / Verteidigt mit Zeit')}${stufe('operationszentrale', oz, 'Wird angegriffen / Wird verteidigt mit Zeit')}${stufe('fuehrungssystem', fs, 'Flottenstärke, Orbitalgeschütze, Roboter; Klick auf die Zahl zeigt die Einheiten')}${stufe('relaisstation', rs, 'Nachricht an die gesamte Galaxie')}
-        <button class="mini" data-a="reiter" data-w="gebaeude">Gebäude bauen</button></div>
-        <p class="leise klein">Übersicht und Taktikschirm sind jetzt eins: oben die Karte, hier die Tabellen. Ohne Gebäude siehst du nur Sektor, Name und Punkte. Jedes Gebäude schaltet Spalten frei (🔒 = fehlt noch). * = gerade aktiv. <span class="platz">Lesart</span></p></div>
-      <div class="panel"><h2>Flottenbewegungen</h2><div class="overflow"><table class="tk-tab">
-        <tr><th>Sektor</th><th>Kommandant</th><th>Greift an</th><th class="z">Zeit</th><th>Verteidigt</th><th class="z">Zeit</th><th>Wird angegriffen von</th><th class="z">Zeit</th><th>Wird verteidigt von</th><th class="z">Zeit</th></tr>${bewegung}</table></div>${relais}</div>
-      <div class="panel"><h2>Galaxiemitglieder</h2><div class="overflow"><table class="tk-tab">
-        <tr><th>Sektor</th><th>Kommandant</th><th class="z">Punkte</th><th class="z">Flottenstärke</th><th class="z">Orbitalgeschütze</th><th class="z">Roboter [Metall/Kristall]</th></tr>${mitglieder}
-        ${fuss('Gesamt:', summe)}${fuss('Durchschnitt:', schnitt)}</table></div></div>
-      <p class="leise klein">Wie in GN: Flottenstärke = Zahl der Schiffe, Orbitalgeschütze = Zahl der Geschütze. Statt Extraktoren stehen hier die Bergbauroboter. Asteroiden gibt es bei uns nicht (Entscheidung: keine Obergrenze). Aktiv = hat in diesem oder dem letzten Tick etwas getan. <span class="platz">Lesart</span></p>`;
-  }
 
   // ---------------- Artefakte und Flottenkommandant [N] ----------------
   function artefaktKachel(a) {
@@ -3144,7 +3088,7 @@
       ${z('START_ROBOTER_METALL', 'P', 'Start-Roboter Metall')}${z('START_ROBOTER_KRISTALL', 'P', 'Start-Roboter Kristall')}
       ${z('ERTRAG_JE_ROBOTER', 'GN', 'Ertrag je Roboter je Tick')}
       ${z('ROBOTER_GRUNDPREIS', 'P', 'Roboter-Grundpreis (Metall)')}${z('ROBOTER_GLOBAL_FAKTOR', 'P', 'Aufschlag je Roboter im globalen Durchschnitt')}
-      ${z('ROBOTER_EIGEN_PROZENT', 'P', 'Jeder eigene Roboter teurer um (%)')}${z('NEULING_RABATT_PROZENT', 'P', 'Neulingsrabatt (%)')}
+      ${z('ROBOTER_EIGEN_PROZENT', 'Nuter', 'Jeder eigene Roboter teurer um (%)')}${z('NEULING_RABATT_PROZENT', 'P', 'Neulingsrabatt (%)')}
       ${z('NEULING_DAUER_TICKS', 'P', 'Neuling für (Ticks)')}
       ${z('KAPER_PROZENT_JE_TICK', 'P', 'Gekaperte Roboter je Kampftick (%) – Nuter: etwa 2 bis 5')}
       ${z('GESCHUETZTE_ROBOTER', 'Nuter', 'Geschützte Roboter insgesamt (nie kaperbar)')}

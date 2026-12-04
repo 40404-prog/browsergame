@@ -202,7 +202,7 @@ const neu = (frei = true) => {
 };
 const T = require('../spiel/techbaum.js');
 
-pruefe('[N] Galaxien haben höchstens 12 Spieler; neue Galaxie, wenn alle voll sind', () => {
+pruefe('[N] Galaxien haben höchstens 8 Spieler; neue Galaxie, wenn alle voll sind', () => {
   const s = S.neuesSpiel({ testspieler: 30, npcs: 0, galaxien: 2, seed: 1 });
   for (const g of s.galaxien) assert.ok(S.mitglieder(s, g.id).length <= C.GALAXIE_MAX_SPIELER);
   assert.ok(s.galaxien.length >= 3);
@@ -1839,6 +1839,17 @@ pruefe('[GN] Mit der Interstellaren Datenbank zählen die Scans der Galaxiemitgl
   assert.strictEqual(S.bekannteScans(s, ps[0].id, ps[2].id).geschuetz.quelle, 'datenbank');
 });
 
+pruefe('[N Punkt 12] Verteidigungsgrenze 1/12 entfällt in der eigenen Allianz', () => {
+  const { s, a, b } = zweiGalaxien();
+  a.tech.marineakademie = true; a.einheiten.jason = 100;
+  a.roboter.metall = 1e6; b.roboter = { metall: 10, kristall: 10 };
+  b.einheiten = Object.fromEntries(Object.keys(b.einheiten).map((t) => [t, 0]));
+  assert.ok(S.punkte(s, b.id) < S.punkte(s, a.id) / 12, 'Ziel unter 1/12');
+  assert.throws(() => S.sendeFlotte(s, a.id, b.id, 'verteidigung', { jason: 10 }), /Verteidigungsgrenze/);
+  S.allianzAnlegen(s, 'Test', 'TT', [a.galaxie, b.galaxie], a.id);
+  S.sendeFlotte(s, a.id, b.id, 'verteidigung', { jason: 10 });
+  assert.ok(s.flotten.some((f) => f.besitzer === a.id && f.ziel === b.id));
+});
 pruefe('[N] Voll laufendes Spiel: Vorlauf mit Automatik, du spielst danach selbst', () => {
   const SIMU = require('../spiel/simulation.js');
   const s = S.neuesSpiel({ seed: 11, galaxien: 5, npcs: 0, auffuellen: C.GALAXIE_MAX_SPIELER, npcAlleEinheiten: true, testKommandant: true, testAngriffe: true, testAllianz: true });
@@ -1855,7 +1866,7 @@ pruefe('[N] Voll laufendes Spiel: Vorlauf mit Automatik, du spielst danach selbs
   assert.ok(!ich.konstruktion && !ich.forschung, 'meine Bauplätze bleiben leer');
   assert.ok(ich.metall >= m, 'mein Geld wird nicht ausgegeben');
 });
-pruefe('[N] Voll laufendes Spiel: nach dem ganzen Vorlauf hat jeder Testspieler Schiffe und war im Kampf', () => {
+pruefe('[N] Voll laufendes Spiel: nach dem ganzen Vorlauf hat jeder Testspieler Schiffe', () => {
   const SIMU = require('../spiel/simulation.js');
   const s = S.neuesSpiel({ seed: 12345, galaxien: 5, npcs: 0, auffuellen: C.GALAXIE_MAX_SPIELER, npcAlleEinheiten: true, testKommandant: true, testAngriffe: true, testAllianz: true });
   SIMU.vorlauf(s);

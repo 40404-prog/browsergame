@@ -261,7 +261,10 @@
         if (gleicheGalaxie) fehler('Angriffe auf die eigene Galaxie sind nicht möglich.');
         if (!zp.selten && punkte(s, ziel) < punkte(s, id) * C.ANGRIFFSGRENZE) fehler('Angriffsgrenze: Ziel hat weniger als 1/4 deiner Punkte.');
       } else if (auftrag === 'verteidigung') {
-        if (!gleicheGalaxie && !zp.selten && punkte(s, ziel) < punkte(s, id) * C.VERTEIDIGUNGSGRENZE) fehler('Verteidigungsgrenze: Ziel hat weniger als 1/12 deiner Punkte.');
+        // [N Punkt 12] Die Verteidigungsgrenze entfällt in der eigenen Galaxie und Allianz (Meta gestrichen, Bündnisse gibt es noch nicht).
+        const al = allianzVonSpieler(s, sp);
+        const gleicheAllianz = !!al && al === allianzVonSpieler(s, zp);
+        if (!gleicheGalaxie && !gleicheAllianz && !zp.selten && punkte(s, ziel) < punkte(s, id) * C.VERTEIDIGUNGSGRENZE) fehler('Verteidigungsgrenze: Ziel hat weniger als 1/12 deiner Punkte.');
       } else fehler('Unbekannter Auftrag.');
     }
     let flug, op;
