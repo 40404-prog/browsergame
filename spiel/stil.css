@@ -2,7 +2,7 @@
   /* Farben aus dem 2D-Entwurf */
   --bg: #0B1020; --panel: #121A2E; --kopf: #0E1528; --rand: #22304F; --rand2: #2C3B60; --text: #E6ECF8; --leise: #9AA8C4;
   --akzent: #4CC9F0; --hell: #9FDDF5; --gut: #6FD6A8; --schlecht: #FF6B6B; --warn: #F0B44C;
-  --angriff: #FF9F43; --vert: #4CC9F0; --roboter: #C9B8F5;
+  --angriff: #FF9F43; --vert: #4CC9F0; --roboter: #F5C542; --roboter-hell: #FFE08A; --eigen: #6FD6A8;
   --titel: 'Space Grotesk', Inter, system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
@@ -150,7 +150,7 @@ h2, .gross-wert, .riesig, .titelschrift { font-family: var(--titel); }
 .pille .pk { display: flex; flex-direction: column; line-height: 1.1; }
 .pille .pk small { font-size: 11px; }
 .pille .pk b { font-family: var(--titel); font-size: 18px; }
-.pille.rob { background: #1E1838; border: 1px solid #6B5AA8; }
+.pille.rob { background: #2A2210; border: 1px solid #8A6E22; }
 .pille.rob small { color: var(--roboter); }
 .pille.schutz { border: 1px solid #2A5A70; }
 .pille.schutz small { color: var(--hell); }
@@ -190,7 +190,7 @@ nav#reiter.zu .mtext, nav#reiter.zu .caret, nav#reiter.zu .mpunkt, nav#reiter.zu
 .galnav .galname { font-family: var(--titel); font-size: 16px; min-width: 110px; text-align: center; }
 .galnav button.pfeil { width: 36px; height: 36px; font-size: 18px; padding: 0; }
 .karte2d { position: relative; background: radial-gradient(ellipse at 50% 50%, #16213D 0%, #0B1020 70%); min-height: 520px; }
-.karte2d svg { display: block; width: 100%; height: auto; }
+.karte2d > svg { display: block; width: 100%; height: auto; }
 .karte2d .planet { cursor: pointer; }
 .karte2d .planet:hover circle.koerper { stroke: #fff; }
 .robring { animation: spin 20s linear infinite; transform-box: fill-box; transform-origin: center; }
@@ -213,7 +213,7 @@ button.angr { background: var(--angriff); color: #2A1405; font-weight: 600; bord
 /* Planet mit kreisenden Robotern */
 .planet2d { display: grid; grid-template-columns: 440px minmax(0, 1fr); gap: 18px; align-items: start; }
 .planetbild { position: relative; border: 1px solid var(--rand); border-radius: 12px; background: radial-gradient(circle at 50% 45%, #16213D 0%, #0B1020 70%); padding: 14px; }
-.planetbild svg { width: 100%; height: auto; display: block; }
+.planetbild > svg { width: 100%; height: auto; display: block; }
 .ring-m { animation: spin 60s linear infinite; transform-box: view-box; transform-origin: 200px 200px; }
 .ring-k { animation: spinr 90s linear infinite; transform-box: view-box; transform-origin: 200px 200px; }
 .robzahlen { display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 8px; margin-top: 10px; }
@@ -236,7 +236,7 @@ body { background-color: var(--bg);
   background-attachment: fixed; }
 svg.ic { width: 1.1em; height: 1.1em; vertical-align: -0.18em; flex-shrink: 0; fill: currentColor; }
 svg.ic.gross { width: 1.6em; height: 1.6em; }
-.c-metall { color: #9FB4D6; } .c-kristall { color: #C9B8F5; } .c-rob { color: var(--roboter); } .c-ehre { color: #E8E3B0; }
+.c-metall { color: #9FB4D6; } .c-kristall { color: #C9B8F5; } .c-rob { color: var(--roboter); } .c-eigen { color: var(--eigen); } .c-ehre { color: #E8E3B0; }
 .c-angr { color: var(--angriff); } .c-vert { color: var(--vert); } .c-scan { color: #A8E0C8; }
 .bereich { display: flex; flex-direction: column; gap: 14px; max-width: 1200px; }
 .bkopf { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-radius: 14px; border: 1px solid var(--rand);
@@ -296,8 +296,8 @@ button.link { background: none; border: none; padding: 0; color: var(--hell); te
 
 /* Planetenseite */
 .planet-rechts { display: flex; flex-direction: column; gap: 12px; }
-.robkauf { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 10px; background: rgba(201,184,245,.07); border: 1px solid rgba(201,184,245,.3); }
-button.rob { background: var(--roboter); color: #1B1030; font-weight: 700; border-color: var(--roboter); }
+.robkauf { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 10px; background: rgba(245,197,66,.07); border: 1px solid rgba(245,197,66,.35); }
+button.rob { background: var(--roboter); color: #2A1E00; font-weight: 700; border-color: var(--roboter); }
 .resleiste { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .res { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 10px; background: var(--panel); border: 1px solid var(--rand); }
 .res > span svg.ic { width: 26px; height: 26px; }
@@ -318,7 +318,7 @@ button { white-space: nowrap; } button svg.ic { margin-right: 2px; }
 /* Aufklärung */
 .scan-held { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 18px; padding: 16px; border-radius: 14px; border: 1px solid #2A5A50; background: radial-gradient(ellipse at 20% 50%, rgba(168,224,200,.08), transparent 60%), var(--kopf); }
 .radar { display: flex; flex-direction: column; gap: 6px; }
-.radar svg { width: 100%; height: auto; }
+.radar > svg { width: 100%; height: auto; }
 .radar .sweep { animation: spin 4s linear infinite; transform-origin: 140px 140px; transform-box: view-box; }
 .radar .blip { animation: blink 2.4s ease-in-out infinite; }
 .genau { display: flex; flex-direction: column; gap: 10px; justify-content: center; }
@@ -346,3 +346,22 @@ svg.ic.pixel { width: 1.6em; height: 1.6em; vertical-align: -0.45em; color: #A8E
 .karte h3 svg.ic.pixel { width: 28px; height: 28px; vertical-align: middle; margin-right: 4px; }
 .baulauf > svg.ic.pixel { width: 28px; height: 28px; }
 .ekachel svg.ic { width: 32px; height: 32px; }
+/* Tickuhr: Ring läuft bis zum nächsten Tick */
+.tickring { width: 34px; height: 34px; margin-left: 0; flex-shrink: 0; }
+.tickring + .uhr { border-left: 0; padding-left: 6px; }
+/* Sternenhimmel bewegt sich ganz langsam */
+@keyframes sterne { from { background-position: 0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0; } to { background-position: -420px 210px, -380px 190px, -520px 260px, -300px 150px, -460px 230px, -350px 175px, -610px 305px, 0 0, 0 0; } }
+body { animation: sterne 240s linear infinite; }
+@media (prefers-reduced-motion: reduce) { body { animation: none; } }
+body.ohne-anim { animation: none; }
+/* Kurzes Aufleuchten, wenn etwas fertig wird */
+@keyframes fertig { 0% { box-shadow: 0 0 0 0 rgba(111,214,168,.0); } 30% { box-shadow: 0 0 0 6px rgba(111,214,168,.55); } 100% { box-shadow: 0 0 0 0 rgba(111,214,168,0); } }
+.aufleuchten { animation: fertig 1.6s ease-out 2; }
+#fertigToast { position: fixed; right: 18px; bottom: 18px; z-index: 30; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+#fertigToast div { background: #12261F; border: 1px solid #6FD6A8; color: #DFF7EC; padding: 8px 12px; border-radius: 10px; display: flex; gap: 8px; align-items: center; animation: fertig 1.6s ease-out 2, ausblenden 5s forwards; }
+#fertigToast svg.ic { width: 24px; height: 24px; color: #6FD6A8; }
+@keyframes ausblenden { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+/* Tooltip mit Pixelbild */
+#tipp { position: fixed; z-index: 40; pointer-events: none; max-width: 280px; background: #0E1528; border: 1px solid #2C3B60; border-radius: 12px; padding: 10px 12px; box-shadow: 0 8px 24px rgba(0,0,0,.5); font-size: 12px; }
+#tipp .tk { display: flex; gap: 10px; align-items: center; } #tipp .tk svg { width: 48px; height: 48px; color: var(--hell); }
+#tipp b { font-size: 14px; } #tipp ul { margin: 6px 0 0; padding-left: 16px; } #tipp li { margin: 2px 0; }

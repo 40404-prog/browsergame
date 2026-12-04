@@ -80,9 +80,27 @@
 
   // ---------------- Zeit ----------------
   function ticks(n) {
+    const p = s.spieler[ich];
+    const vorher = { k: p.konstruktion && p.konstruktion.key, f: p.forschung && p.forschung.key, bau: p.bau.map((b) => b) };
     for (let i = 0; i < n; i++) S.tick(s);
     speichern();
     zeichne();
+    // Bau-Feedback: kurz aufleuchten, was fertig geworden ist
+    const fertig = [];
+    for (const k of [vorher.k, vorher.f]) if (k && p.tech[k]) fertig.push([techSymbol(k), T[k].name]);
+    for (const b of vorher.bau) if (!p.bau.includes(b)) fertig.push(['u-' + b.typ, b.anzahl + ' ' + E[b.typ].name]);
+    if (fertig.length) zeigeFertig(fertig);
+  }
+  function zeigeFertig(liste) {
+    let box = document.getElementById('fertigToast');
+    if (!box) { box = document.createElement('div'); box.id = 'fertigToast'; document.body.appendChild(box); }
+    for (const [sym, text] of liste.slice(0, 4)) {
+      const d = document.createElement('div');
+      d.innerHTML = ic(sym) + ' <span>Fertig: <b>' + esc(text) + '</b></span>';
+      box.appendChild(d);
+      setTimeout(() => d.remove(), 5200);
+    }
+    document.querySelectorAll('.baulauf, .ekachel').forEach((el) => { el.classList.remove('aufleuchten'); void el.offsetWidth; el.classList.add('aufleuchten'); });
   }
   let letzterTick = Date.now();
   function setzeTempo(sek) {
@@ -98,6 +116,8 @@
     if (!el || !tempo) return;
     const rest = Math.max(0, tempo * 1000 - (Date.now() - letzterTick));
     el.textContent = '0:' + String(Math.ceil(rest / 1000)).padStart(2, '0');
+    const ring = document.getElementById('tickRing');
+    if (ring) ring.setAttribute('stroke-dashoffset', (94.25 * rest / (tempo * 1000)).toFixed(1));
   }, 200);
 
   // ---------------- Kopf und Reiter ----------------
@@ -137,6 +157,8 @@
         <span class="wert-leise" title="Zuwachs je Tick: +${zahl(ek.kristall.summe)}">Kristall <b>${zahl(p.kristall)}</b> <span class="gut klein">+${zahl(ek.kristall.summe)}</span></span>
         <span class="wert-leise" title="Kampfwährung. Gibt es für Abschüsse und abgewehrte Angriffe. Ab ${zahl(C.EHRE_AB_ROBOTER)} Robotern nötig.">Ehre <b>${zahl(p.ehre || 0)}</b></span>
         <span class="wert-leise" title="Punkte: Roboter, Einheiten und 10 % der Rohstoffe">Punkte <b>${zahl(S.punkte(s, ich))}</b></span>
+        <svg class="tickring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" fill="none" stroke="#22304F" stroke-width="4"/>
+          <circle id="tickRing" cx="18" cy="18" r="15" fill="none" stroke="${tempo ? '#4CC9F0' : '#2C3B60'}" stroke-width="4" stroke-dasharray="94.25" stroke-dashoffset="${tempo ? 94.25 : 0}" transform="rotate(-90 18 18)" stroke-linecap="round"/></svg>
         <span class="uhr" title="1 Tick = 15 Minuten Spielzeit"><small>${tempo ? 'Nächster Tick' : 'Tick ' + s.tick + ' · ' + spielzeit(s.tick)}</small><b id="tickUhr">${tempo ? '' : 'Pause'}</b></span>
       </div>
       <div class="kopfzeile klein testleiste">
@@ -210,14 +232,14 @@
     const bild = `<svg viewBox="0 0 400 400" role="img" aria-label="Dein Planet mit ${rob} Bergbaurobotern">
       <defs><radialGradient id="pgross" cx="35%" cy="30%"><stop offset="0" stop-color="#9FDDF5"/><stop offset=".55" stop-color="#2E5C8A"/><stop offset="1" stop-color="#0E1F3A"/></radialGradient>
         <radialGradient id="patmo"><stop offset=".75" stop-color="#4CC9F0" stop-opacity="0"/><stop offset="1" stop-color="#4CC9F0" stop-opacity=".25"/></radialGradient></defs>
-      <circle cx="200" cy="200" r="150" fill="none" stroke="#C9B8F5" stroke-opacity=".12" stroke-dasharray="2 6"/>
-      <circle cx="200" cy="200" r="118" fill="none" stroke="#9FB4D6" stroke-opacity=".12" stroke-dasharray="2 6"/>
+      <circle cx="200" cy="200" r="150" fill="none" stroke="#F5C542" stroke-opacity=".12" stroke-dasharray="2 6"/>
+      <circle cx="200" cy="200" r="118" fill="none" stroke="#F5C542" stroke-opacity=".12" stroke-dasharray="2 6"/>
       ${angriffe.length ? `<circle cx="200" cy="200" r="96" fill="none" stroke="#FF9F43" stroke-width="2" opacity=".7"><animate attributeName="r" values="92;112;92" dur="1.8s" repeatCount="indefinite"/><animate attributeName="opacity" values=".8;0;.8" dur="1.8s" repeatCount="indefinite"/></circle>` : ''}
       <circle cx="200" cy="200" r="96" fill="url(#patmo)"/>
       <circle cx="200" cy="200" r="84" fill="url(#pgross)"/>
       <path d="M130 170 q70 -24 140 0 M122 214 q78 22 156 0" stroke="#FFFFFF" stroke-opacity=".08" stroke-width="7" fill="none"/>
-      ${ring(anz(rm, 48), 118, 'q', '#9FB4D6', 'ring-m')}
-      ${ring(anz(rk, 64), 150, 'r', '#C9B8F5', 'ring-k')}
+      ${ring(anz(rm, 48), 118, 'q', '#F5C542', 'ring-m')}
+      ${ring(anz(rk, 64), 150, 'r', '#FFE08A', 'ring-k')}
       <text x="200" y="196" text-anchor="middle" fill="#E6ECF8" font-family="Space Grotesk, sans-serif" font-size="30" font-weight="700">${zahl(rob)}</text>
       <text x="200" y="218" text-anchor="middle" fill="#C9D3E8" font-size="12">Bergbauroboter</text></svg>`;
     const kauf = S.erfuellt(p, 'extraktoren') ? `<div class="robkauf">
@@ -238,7 +260,7 @@
     const kacheln = (liste, leer) => {
       const da = liste.filter((t) => p.einheiten[t] > 0);
       if (!da.length) return `<p class="leise klein">${leer}</p>`;
-      return `<div class="einheiten-raster">${da.map((t) => `<div class="ekachel ${E[t].geschuetz ? 'geschuetz' : 'schiff'}" title="${esc(E[t].art + ' · ' + zielText(t))}">${uic(t)}<b>${zahl(p.einheiten[t])}</b><span>${E[t].name}</span></div>`).join('')}</div>`;
+      return `<div class="einheiten-raster">${da.map((t) => `<div class="ekachel ${E[t].geschuetz ? 'geschuetz' : 'schiff'}" data-einheit="${t}">${uic(t)}<b>${zahl(p.einheiten[t])}</b><span>${E[t].name}</span></div>`).join('')}</div>`;
     };
     const imBau = p.bau.length ? `<p class="leise klein">${ic('bau')} Im Bau: ${p.bau.map((b) => `${b.anzahl} ${E[b.typ].name} (noch ${b.fertig - s.tick} T)`).join(', ')}</p>` : '';
     const anflug = s.flotten.filter((f) => f.ziel === ich && f.status !== 'rueckflug').map((f) => {
@@ -257,8 +279,8 @@
       <div class="planet2d">
         <div class="planetbild">${bild}
           <div class="robzahlen">
-            <div><small><span class="c-metall">${ic('metall')}</span> Metallroboter</small><b class="c-metall">${zahl(rm)}</b></div>
-            <div><small><span class="c-kristall">${ic('kristall')}</span> Kristallroboter</small><b class="c-kristall">${zahl(rk)}</b></div>
+            <div><small><span class="c-metall">${ic('metall')}</span> Metallroboter</small><b class="c-rob">${zahl(rm)}</b></div>
+            <div><small><span class="c-kristall">${ic('kristall')}</span> Kristallroboter</small><b class="c-rob">${zahl(rk)}</b></div>
             <div class="schutz"><small>${ic('vert')} die ersten ${zahl(C.GESCHUETZTE_ROBOTER)} geschützt</small><b>${zahl(geschuetzt)}</b><small>${zahl(Math.max(0, rob - C.GESCHUETZTE_ROBOTER))} kaperbar</small></div>
           </div>
           <p class="klein" style="margin:8px 0 4px">Deine Roboter bringen <b class="roboter-text">+${zahl(ek.metall.roboter + ek.kristall.roboter)}</b> Rohstoffe je Tick.</p>
@@ -820,18 +842,19 @@
       const rob = q.roboter.metall + q.roboter.kristall, r = ichSelbst ? 15 : 13;
       const [hell, dunkel] = FARBEN[(Number(String(q.id).replace(/\D/g, '')) || i) % FARBEN.length];
       const kampf = imOrbit.has(q.id);
+      const bedroht = kampf || s.flotten.some((f) => f.ziel === q.id && f.auftrag === 'angriff' && f.status === 'hinflug');
       const raus = s.flotten.filter((f) => f.besitzer === q.id && f.status !== 'rueckflug' && s.spieler[f.ziel] && s.spieler[f.ziel].galaxie !== gid);
       const rausText = raus.length ? raus.map((f) => `${f.auftrag === 'angriff' ? '⟶' : '⇢'} G${s.spieler[f.ziel].galaxie} ${f.status === 'im_ziel' ? 'Orbit' : (f.ankunft - s.tick) + ' T'}`).join('  ') : '';
       return `<g class="planet zeile2d" data-a="galwahl" data-w="${q.id}" role="button" tabindex="0" aria-label="${esc(q.name)} auswählen">
-        <rect x="4" y="${y - ZH / 2 + 3}" width="752" height="${ZH - 6}" rx="10" fill="${gewaehlt ? '#1C2A4A' : ichSelbst ? '#13223A' : i % 2 ? '#0F1730' : 'transparent'}" stroke="${gewaehlt ? '#FFFFFF' : ichSelbst ? '#2A5A70' : 'none'}" stroke-opacity="${gewaehlt ? 0.5 : 1}"/>
+        <rect x="4" y="${y - ZH / 2 + 3}" width="752" height="${ZH - 6}" rx="10" fill="${gewaehlt ? '#1C2A4A' : ichSelbst ? '#12261F' : i % 2 ? '#0F1730' : 'transparent'}" stroke="${gewaehlt ? '#FFFFFF' : ichSelbst ? '#6FD6A8' : 'none'}" stroke-opacity="${gewaehlt ? 0.5 : 1}"/>
         <line x1="${AL}" y1="${y}" x2="${AR}" y2="${y}" stroke="#2A2018" stroke-dasharray="2 6"/>
         <line x1="${VL}" y1="${y}" x2="${VR}" y2="${y}" stroke="#18283A" stroke-dasharray="2 6"/>
         <defs><radialGradient id="pg${q.id}" cx="35%" cy="30%"><stop offset="0" stop-color="${hell}"/><stop offset="1" stop-color="${dunkel}"/></radialGradient></defs>
-        ${kampf ? `<circle cx="${PX}" cy="${y}" r="${r + 10}" fill="none" stroke="#FF9F43" stroke-width="2"><animate attributeName="r" values="${r + 4};${r + 16};${r + 4}" dur="1.6s" repeatCount="indefinite"/><animate attributeName="opacity" values=".9;0;.9" dur="1.6s" repeatCount="indefinite"/></circle>` : ''}
-        <circle class="robring" cx="${PX}" cy="${y}" r="${r + 7}" fill="none" stroke="#C9B8F5" stroke-width="${Math.min(6, ringDicke(rob)).toFixed(1)}" stroke-dasharray="1 ${(Math.min(6, ringDicke(rob)) + 3).toFixed(1)}" stroke-linecap="round" opacity=".85" style="animation-duration:${14 + i}s"/>
+        ${bedroht ? `<circle cx="${PX}" cy="${y}" r="${r + 10}" fill="none" stroke="#FF6B6B" stroke-width="${kampf ? 3 : 2}"><animate attributeName="r" values="${r + 4};${r + 17};${r + 4}" dur="${kampf ? 1 : 2}s" repeatCount="indefinite"/><animate attributeName="opacity" values=".95;0;.95" dur="${kampf ? 1 : 2}s" repeatCount="indefinite"/></circle>` : ''}
+        <circle class="robring" cx="${PX}" cy="${y}" r="${r + 7}" fill="none" stroke="#F5C542" stroke-width="${Math.min(6, ringDicke(rob)).toFixed(1)}" stroke-dasharray="1 ${(Math.min(6, ringDicke(rob)) + 3).toFixed(1)}" stroke-linecap="round" opacity=".85" style="animation-duration:${14 + i}s"/>
         <circle class="koerper" cx="${PX}" cy="${y}" r="${r}" fill="url(#pg${q.id})" stroke="${gewaehlt ? '#FFFFFF' : ichSelbst ? '#9FDDF5' : '#2C3B60'}" stroke-width="${gewaehlt || ichSelbst ? 2 : 1}"/>
-        <text x="${PX + 32}" y="${y - 3}" font-size="14" fill="${gewaehlt ? '#FFFFFF' : '#E6ECF8'}" font-weight="${gewaehlt || ichSelbst ? 700 : 500}">${q.platz}. ${esc(q.name)}${ichSelbst ? ' (du)' : ''}${S.galaxieVon(s, q).kommandant === q.id ? ' ♛' : ''}</text>
-        <text x="${PX + 32}" y="${y + 14}" font-size="12" fill="#9AA8C4"><tspan fill="#D9CCFA" font-weight="700" font-family="Space Grotesk, sans-serif">${zahl(rob)}</tspan> Roboter${rausText ? `<tspan fill="#FFC58A" dx="8">${rausText}</tspan>` : ''}</text>
+        <text x="${PX + 32}" y="${y - 3}" font-size="14" fill="${ichSelbst ? '#6FD6A8' : gewaehlt ? '#FFFFFF' : '#E6ECF8'}" font-weight="${gewaehlt || ichSelbst ? 700 : 500}">${q.platz}. ${esc(q.name)}${ichSelbst ? ' (du)' : ''}${S.galaxieVon(s, q).kommandant === q.id ? ' ♛' : ''}</text>
+        <text x="${PX + 32}" y="${y + 14}" font-size="12" fill="#9AA8C4"><tspan fill="#FFE08A" font-weight="700" font-family="Space Grotesk, sans-serif">${zahl(rob)}</tspan> Roboter${rausText ? `<tspan fill="#FFC58A" dx="8">${rausText}</tspan>` : ''}</text>
         <title>${esc(q.name)} (${gid}:${q.platz}) · ${zahl(rob)} Bergbauroboter · ${zahl(S.punkte(s, q.id))} Punkte</title></g>`;
     }).join('');
     return `<svg viewBox="0 0 760 ${H}" role="img" aria-label="Galaxie ${gid}, Planeten untereinander">
@@ -930,7 +953,7 @@
     const slots = `<div class="sf-slots">${ic('flotte')} Flotten: <b>${unterwegs} von ${maxFl}</b> unterwegs</div>`;
     if (gesperrt) return `<div class="karte-box schnellflug ${angr ? 'angr' : 'vert'}">${kopf}${slots}<p class="klein schlecht">${gesperrt}</p><button data-a="reiter" data-w="flotte">${ic('flotte')} Zu meinen Flotten</button></div>`;
     const v = schnell.werte || {};
-    const zeilen = schiffe.map((t) => `<label class="sf-zeile">${uic(t, angr ? 'c-angr' : 'c-vert')}<span>${E[t].name}<small>${E[t].art}</small></span>
+    const zeilen = schiffe.map((t) => `<label class="sf-zeile" data-einheit="${t}">${uic(t, angr ? 'c-angr' : 'c-vert')}<span>${E[t].name}<small>${E[t].art}</small></span>
       <input type="number" id="sf_${t}" data-schnell="1" min="0" max="${p.einheiten[t]}" value="${v[t] ?? p.einheiten[t]}"><small class="leise">/ ${zahl(p.einheiten[t])}</small></label>`).join('');
     // Mitflieger: gleiche Ankunft?
     let mit = '';
@@ -1021,7 +1044,7 @@
       karteWahl = `<div class="karte-box">
         <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><h2 style="margin:0;font-size:18px">${esc(q.name)}</h2>
           <span class="leise klein">${q.galaxie}:${q.platz}${q.npc ? ' · NPC' : ''}${S.galaxieVon(s, q).kommandant === q.id ? ' · <span style="color:#E8E3B0">Kommandant</span>' : ''}</span></div>
-        <div><b class="titelschrift" style="font-size:22px;color:#D9CCFA">${zahl(rob)}</b> <span class="leise">Bergbauroboter</span> · <span class="leise">${zahl(S.punkte(s, q.id))} Punkte</span></div>
+        <div><b class="titelschrift" style="font-size:22px;color:#FFE08A">${zahl(rob)}</b> <span class="leise">Bergbauroboter</span> · <span class="leise">${zahl(S.punkte(s, q.id))} Punkte</span></div>
         <div class="klein">${lage}</div>
         <div class="zeile">${knoepfe}</div>
         ${q.id !== ich ? `<div class="zeile">${scanKnoepfe(q.id)}</div>` : ''}
@@ -1041,7 +1064,7 @@
         <span class="leise klein">Kommandant: <b style="color:#E8E3B0">${g.kommandant && s.spieler[g.kommandant] ? esc(s.spieler[g.kommandant].name) : 'unbesetzt'}</b> · Troja ${g.troja} · Steuer ${g.steuer || 0} %${nAngr ? ` · <span style="color:#FF9F43">${nAngr} Angriff(e)</span>` : ''}</span>
       </div>
       <div class="karte2d">${galaxieKarte(g.id)}
-        <div class="legende"><span><b style="color:#FF9F43">▸</b> Angreifer</span><span><b style="color:#4CC9F0">◂</b> Verteidiger</span><span>Zahl = Ticks bis Ankunft, 3× = drei Spieler gemeinsam</span><span><b style="color:#C9B8F5">···</b> Roboterring</span><span><b style="color:#FFC58A">⟶ G3</b> eigener Flug in Galaxie 3</span></div></div>
+        <div class="legende"><span><b style="color:#FF9F43">▸</b> Angreifer</span><span><b style="color:#4CC9F0">◂</b> Verteidiger</span><span>Zahl = Ticks bis Ankunft, 3× = drei Spieler gemeinsam</span><span><b style="color:#F5C542">···</b> Roboter (Gold)</span><span><b style="color:#FFC58A">⟶ G3</b> eigener Flug in Galaxie 3</span></div></div>
       <aside class="seite2d">${alarm}${schnellPanel()}${karteWahl}${wellenBox(g.id)}${wasJetzt(p)}</aside>
     </div>
     <div class="panel"><details><summary>Mitgliederliste von ${esc(g.name)} (Tabelle)</summary>${galaxieTabelle(g.id)}</details></div>`;
@@ -1053,7 +1076,7 @@
     const zeilen = (liste) => liste.filter(frei).map((t) => {
       const e = E[t];
       const maxN = Math.floor(Math.min(p.metall / e.kosten.metall, p.kristall / e.kosten.kristall));
-      return `<tr title="${esc(zielText(t))}"><td><b>${e.name}</b> <span class="leise">${e.art}</span><br><span class="leise klein">${esc(zielText(t))}</span></td>
+      return `<tr><td data-einheit="${t}">${uic(t, 'gross')} <b>${e.name}</b> <span class="leise">${e.art}</span><br><span class="leise klein">${esc(zielText(t))}</span></td>
         <td class="z">${zahl(e.kosten.metall)} / ${zahl(e.kosten.kristall)}</td>
         <td class="z">${tickText(e.bauzeit)}</td><td class="z">${zahl(p.einheiten[t])}</td>
         <td><div class="zeile"><input type="number" id="bau_${t}" min="0" value="0" data-kosten="${t}">
@@ -1360,7 +1383,7 @@
     const karte = (u, x, y, farbe, links) => {
       const nach = u.vorher - u.verlust;
       const geschuetz = E[u.t].geschuetz;
-      return `<g transform="translate(${x},${y})">
+      return `<g transform="translate(${x},${y})" data-einheit="${u.t}">
         <rect width="210" height="52" rx="${geschuetz ? 3 : 10}" fill="#121A2E" stroke="${farbe}" stroke-width="${u.verlust ? 2 : 1}" ${u.verlust ? 'class="getroffen"' : ''}/>
         ${u.verlust ? `<rect width="210" height="52" rx="${geschuetz ? 3 : 10}" fill="#FFFFFF" class="blitz"/>` : ''}
         ${links || geschuetz ? `<use href="#u-${u.t}" x="${links ? 8 : 166}" y="12" width="28" height="28" style="color:${farbe}"/>`
@@ -1383,10 +1406,10 @@
         <defs><radialGradient id="kpz" cx="35%" cy="30%"><stop offset="0" stop-color="#9FDDF5"/><stop offset="1" stop-color="#1C2A4A"/></radialGradient></defs>
         ${linien.join('')}
         <circle cx="500" cy="${H / 2}" r="58" fill="url(#kpz)" stroke="#2C3B60"/>
-        <circle class="robring" cx="500" cy="${H / 2}" r="72" fill="none" stroke="#C9B8F5" stroke-width="${ringDicke(rob.metall + rob.kristall + 50).toFixed(1)}" stroke-dasharray="1 7" stroke-linecap="round" opacity=".8"/>
+        <circle class="robring" cx="500" cy="${H / 2}" r="72" fill="none" stroke="#F5C542" stroke-width="${ringDicke(rob.metall + rob.kristall + 50).toFixed(1)}" stroke-dasharray="1 7" stroke-linecap="round" opacity=".8"/>
         <text x="500" y="${H / 2 - 4}" text-anchor="middle" fill="#E6ECF8" font-size="14" font-weight="600">${esc(s.spieler[k.ziel] ? s.spieler[k.ziel].name : b.zielName)}</text>
-        <text x="500" y="${H / 2 + 16}" text-anchor="middle" fill="#C9B8F5" font-size="12">Roboter gekapert</text>
-        <text x="500" y="${H / 2 + 112}" text-anchor="middle" fill="#C9B8F5" font-size="26" font-weight="700" font-family="Space Grotesk, sans-serif">${zahl(rob.metall + rob.kristall)}${robJetzt ? `<tspan font-size="14" fill="#E6ECF8"> (+${zahl(robJetzt)})</tspan>` : ''}</text>
+        <text x="500" y="${H / 2 + 16}" text-anchor="middle" fill="#F5C542" font-size="12">Roboter gekapert</text>
+        <text x="500" y="${H / 2 + 112}" text-anchor="middle" fill="#F5C542" font-size="26" font-weight="700" font-family="Space Grotesk, sans-serif">${zahl(rob.metall + rob.kristall)}${robJetzt ? `<tspan font-size="14" fill="#E6ECF8"> (+${zahl(robJetzt)})</tspan>` : ''}</text>
         ${A.map((u, j) => karte(u, 40, yA(j), '#FF9F43', true)).join('')}
         ${V.map((u, j) => karte(u, 750, yV(j), '#4CC9F0', false)).join('')}
         ${!A.length ? '<text x="140" y="60" text-anchor="middle" fill="#9AA8C4">keine Angreifer</text>' : ''}
@@ -1840,6 +1863,27 @@
   document.addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-a]');
     if (b && AKTIONEN[b.dataset.a]) { ev.preventDefault(); AKTIONEN[b.dataset.a](b.dataset.w); }
+  });
+  // Tooltip mit Pixelbild, Stärken und Zielen für Einheiten (data-einheit)
+  function tippHtml(ty) {
+    const e = E[ty];
+    const ziele = (e.ziele || []).map(([z, w, a]) => `<li>${E[z].name}: ${a} % des Feuers, ${String(w).replace('.', ',')} Abschüsse je Einheit</li>`).join('');
+    const feinde = C.REIHENFOLGE.filter((t2) => (E[t2].ziele || []).some(([z]) => z === ty)).map((t2) => E[t2].name);
+    return `<div class="tk"><svg><use href="#u-${ty}"/></svg><div><b>${e.name}</b><br><span class="leise">${e.art}${e.geschuetz ? ' · Geschütz' : ' · Schiff'}</span><br>${zahl(e.kosten.metall)} M · ${zahl(e.kosten.kristall)} K</div></div>
+      ${ziele ? `<div style="margin-top:6px"><b style="font-size:12px">Schießt auf</b><ul>${ziele}</ul></div>` : '<p class="leise">Schießt nicht.</p>'}
+      ${feinde.length ? `<div class="leise">Wird beschossen von: ${feinde.join(', ')}</div>` : ''}
+      ${e.vorfeuer ? `<div class="leise">Vorfeuer: ${e.vorfeuer.map((v) => Math.round(v * 100) + ' %').join(' / ')} (3/2/1 Tick vorher)</div>` : ''}`;
+  }
+  document.addEventListener('mouseover', (ev) => {
+    const el = ev.target.closest && ev.target.closest('[data-einheit]');
+    let tipp = document.getElementById('tipp');
+    if (!el) { if (tipp) tipp.hidden = true; return; }
+    if (!tipp) { tipp = document.createElement('div'); tipp.id = 'tipp'; document.body.appendChild(tipp); }
+    tipp.innerHTML = tippHtml(el.dataset.einheit);
+    tipp.hidden = false;
+    const r = el.getBoundingClientRect();
+    tipp.style.left = Math.min(window.innerWidth - 300, r.right + 8) + 'px';
+    tipp.style.top = Math.max(8, Math.min(window.innerHeight - tipp.offsetHeight - 8, r.top)) + 'px';
   });
   document.addEventListener('change', (ev) => {
     if (ev.target.id === 'kampfWahl') { kampfAnsicht.id = ev.target.value; kampfAnsicht.schritt = 0; kampfAnsicht.spielt = true; zeichne(false); }
