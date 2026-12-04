@@ -1514,6 +1514,8 @@ pruefe('[N] Kampfbericht einreichen: letzte Zeile 80 % Galaxiekasse + 20 % Allia
   assert.ok(v > 0, 'Hektor verloren');
   assert.strictEqual(r.galaxie.metall, Math.floor(v * C.EINHEITEN.hektor.kosten.metall * 0.8));
   assert.strictEqual(r.allianz.metall, Math.floor(v * C.EINHEITEN.hektor.kosten.metall * 0.2));
+  // [N] Nur der Angegriffene darf einreichen
+  if (s.berichte.find((b) => b.id === ids[0]).beteiligte.includes(ps[0].id)) assert.throws(() => S.kbEinreichen(s, ps[0].id, ids), /nur der Angegriffene/);
   const an = S.kbEinreichen(s, opfer.id, ids);
   assert.throws(() => S.kbEinreichen(s, opfer.id, ids), /schon eingereicht/);
   // Kassenchef: Kommandant, bis einer ernannt ist [Lesart]; dann der ernannte

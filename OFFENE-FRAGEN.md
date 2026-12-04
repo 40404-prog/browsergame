@@ -190,7 +190,8 @@ Lesarten:
   Allianzkommandant; er wechselt nur, wenn jemand eine Mehrheit der Galaxiekommandanten hat.
 - Die 2 Vertreter ernennt der Allianzkommandant.
 - Kassenchef: solange keiner ernannt ist, entscheidet der Kommandant der Ebene.
-- Aufbauhilfe: jeder Beteiligte mit Verlusten kann einreichen (nicht nur nach Totalverlust);
+- Aufbauhilfe: ENTSCHIEDEN (Nuter, 04.12.2026): nur der Angegriffene darf einreichen, keine
+  Helfer, keine Angreifer. [Lesart] schon bei Verlusten, nicht erst nach Totalverlust (noch offen);
   gerechnet auf seine Verluste vor der Reparatur. Reicht die Kasse beim Abheben nicht,
   geht es erst später.
 - Gebäude eines nach dem anderen, Stufen nur bei der Kommandozentrale. Der Schutz der
@@ -213,7 +214,7 @@ Lesarten:
 - Scanblocker zeigt kein Scan direkt. Sie folgen aus der Genauigkeit deines letzten Scans:
   Blocker = Verstärker × (1 − Genauigkeit). Gescheitert heißt: mindestens so viele wie
   deine Verstärker.
-- Punkte bleiben für alle sichtbar (die Angriffsgrenze hängt davon ab).
+- Punkte: ENTSCHIEDEN (Nuter, 04.12.2026): bleiben ohne Scan für alle sichtbar.
 - Kampfvorschau: ENTSCHIEDEN (Nuter, 04.12.2026): rechnet nur mit gescannten oder selbst
   eingetragenen Werten. Umsetzung, [Lesart]: Schiffe im Orbit aus dem Militärscan (Zeile Orbit),
   sonst aus dem Einheitenscan (zählt auch Schiffe mit, die unterwegs sind). Geschütze aus dem

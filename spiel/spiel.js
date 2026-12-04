@@ -1496,6 +1496,8 @@
     const sp = s.spieler[id];
     if (sp.npc) fehler('NPCs reichen nichts ein.');
     if (!berichtIds.length || berichtIds.some((b) => !s.berichte.some((x) => x.id === b && x.beteiligte.includes(id)))) fehler('Kampfbericht nicht gefunden.');
+    // [N] (Nuter, 04.12.2026) Nur der Angegriffene darf einreichen, keine Helfer, keine Angreifer.
+    if (berichtIds.some((b) => s.berichte.find((x) => x.id === b).ziel !== id)) fehler('Einreichen darf nur der Angegriffene.');
     const r = aufbauhilfeRechnung(s, id, berichtIds);
     if (r.eingereicht) fehler('Diesen Kampf hast du schon eingereicht.');
     if (r.wert.metall + r.wert.kristall <= 0) fehler('Du hattest in diesem Kampf keine Verluste.');

@@ -2701,7 +2701,7 @@
         return `<span class="antragteil ${t.status}">${name}: <b>${zahl(t.betrag.metall)} M · ${zahl(t.betrag.kristall)} K</b> · ${st[t.status]}
           ${t.status === 'freigegeben' ? `<button data-a="abheben" data-w="${antrag.id}|${e}|1" class="vert mini">Abheben</button><button data-a="abheben" data-w="${antrag.id}|${e}|0" class="mini">Verzichten</button>` : ''}</span>`;
       };
-      const letzte = r.wert.metall + r.wert.kristall > 0 ? `<div class="letztezeile">${ic('kasse')}
+      const letzte = r.wert.metall + r.wert.kristall > 0 && k.ziel === ich ? `<div class="letztezeile">${ic('kasse')}
           <div><b>Aufbauhilfe:</b> Deine Verluste ${zahl(r.wert.metall)} M · ${zahl(r.wert.kristall)} K (vor der Reparatur).
           Höchstens <b>${zahl(r.galaxie.metall)} M · ${zahl(r.galaxie.kristall)} K</b> aus der Galaxiekasse (80 %)${r.allianz ? ` und <b>${zahl(r.allianz.metall)} M · ${zahl(r.allianz.kristall)} K</b> aus der Allianzkasse ${esc(r.allianzName)} (20 %)` : ' · keine Allianz, also keine 20 % Allianzkasse'}.
           ${antrag ? `<div class="zeile">${teilHtml('galaxie', 'Galaxiekasse')} ${teilHtml('allianz', 'Allianzkasse')}</div>` : ''}</div>
