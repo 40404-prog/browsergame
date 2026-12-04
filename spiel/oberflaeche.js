@@ -187,7 +187,7 @@
   }
   // Menü wie im Entwurf: Gruppen mit Buchstaben-Kachel, einzeln aufklappbar, ganz einklappbar.
   const REITER = [
-    ['G', 'Galaxie', '#9FDDF5', [['meinegalaxie', 'Übersicht'], ['bonusgalaxien', 'Bonusgalaxien'], ['taktik', 'Taktikschirm'], ['verwaltung', 'Verwaltung & Wahl'], ['gebaeude', 'Gebäude & Kasse'], ['forum', 'Forum']]],
+    ['G', 'Galaxie', '#9FDDF5', [['meinegalaxie', 'Übersicht'], ['ranglisten', 'Ranglisten'], ['bonusgalaxien', 'Bonusgalaxien'], ['taktik', 'Taktikschirm'], ['verwaltung', 'Verwaltung & Wahl'], ['gebaeude', 'Gebäude & Kasse'], ['forum', 'Forum']]],
     ['A', 'Allianz', '#C9B8F5', [['allianz', 'Allianz & Verwaltung'], ['allianzforum', 'Allianzforum']]],
     ['P', 'Mein Planet', '#A8E0C8', [['planet', 'Gebäude & Roboter'], ['konstruktion', 'Konstruktion'], ['forschung', 'Forschung'], ['techbaum', 'Technologiebaum'], ['bauen', 'Einheiten bauen'], ['entwicklung', 'Entwicklung']]],
     ['F', 'Flotten', '#4CC9F0', [['flotte', 'Flottenübersicht'], ['kommandeur', 'Flottenkommandant']]],
@@ -196,7 +196,7 @@
     ['K', 'Kampf', '#FF9F43', [['kampf', 'Kampf ansehen'], ['berichte', 'Kampfberichte'], ['rechner', 'Kampfrechner']]],
     ['W', 'Werkzeuge', '#9AA8C4', [['hilfe', 'Hilfe'], ['galaxien', 'Alle Galaxien (Liste)'], ['test', 'Testwerkzeuge'], ['werte', 'Werte'], ['neu', 'Neues Spiel']]],
   ];
-  const MSYM = { allianz: 'allianz', allianzforum: 'forum', gebaeude: 't-station', kommandeur: 't-kommandeur', meinegalaxie: 'galaxie', bonusgalaxien: 't-flagge', taktik: 'kampf', verwaltung: 'wahl', forum: 'forum', planet: 'planet', konstruktion: 'bau', forschung: 'forschung', techbaum: 't-labor', bauen: 'u-hektor', entwicklung: 'punkte', flotte: 'flotte',
+  const MSYM = { allianz: 'allianz', allianzforum: 'forum', gebaeude: 't-station', kommandeur: 't-kommandeur', meinegalaxie: 'galaxie', bonusgalaxien: 't-flagge', taktik: 'kampf', ranglisten: 'punkte', verwaltung: 'wahl', forum: 'forum', planet: 'planet', konstruktion: 'bau', forschung: 'forschung', techbaum: 't-labor', bauen: 'u-hektor', entwicklung: 'punkte', flotte: 'flotte',
     aufklaerung: 'scan', briefe: 'brief', kampf: 'kampf', berichte: 'kampf', rechner: 'punkte', hilfe: 'werkzeug', galaxien: 'galaxie', test: 'werkzeug', werte: 'punkte', neu: 'werkzeug' };
   const MENUE = 'browsergame-prototyp-menue2';
   let menueZustand = (() => { try { return JSON.parse(localStorage.getItem(MENUE)) || null; } catch (e) { return null; } })() || { offen: true, auf: { G: true, P: true, S: true, N: true, K: true } };
@@ -1305,7 +1305,7 @@
       const namen = [...new Set(S.SCANS[t].tech.map((k) => T[k].name))];
       return { text: `Für den ${S.SCANS[t].name} fehlt dir die Forschung ${namen.join(' oder ')}.`, tech: S.SCANS[t].tech[0] };
     }
-    if (!(p.verstaerker > 0)) return { text: 'Du hast noch keine Scanverstärker. Ohne Verstärker kein Scan. Baue sie unter Aufklärung (sie brauchen die Forschung Sektorscan).', aufkl: true };
+    if (!((p.verstaerker || 0) + S.allianzSVFuer(s, ich, t) > 0)) return { text: 'Du hast noch keine Scanverstärker. Ohne Verstärker kein Scan. Baue sie unter Aufklärung (sie brauchen die Forschung Sektorscan).', aufkl: true };
     if (C.SCAN_KOSTEN[t] > p.kristall) return { text: `Ein ${S.SCANS[t].name} kostet ${zahl(C.SCAN_KOSTEN[t])} Kristall, du hast ${zahl(p.kristall)}.` };
     return null;
   }
@@ -1535,12 +1535,12 @@
         <span style="flex:1"></span><button data-a="antrag" data-w="${an.id}|${ebene}|1" class="vert mini">Freigeben</button><button data-a="antrag" data-w="${an.id}|${ebene}|0" class="mini">Ablehnen</button></div>`;
     }).join('');
   }
-  function allianzSeite() {
+  function allianzSeite() { return allianzInfoHtml() + allianzSeiteInnen(); }
+  function allianzSeiteInnen() {
     const p = s.spieler[ich], g = S.galaxieVon(s, p);
     const a = S.allianzVon(s, g);
     const alle = (s.allianzen || []);
-    const liste = alle.length ? `<table><tr><th>Allianz</th><th>Galaxien</th><th>Kommandant</th></tr>${alle.map((x) => `<tr><td><b>${esc(x.name)}</b> <span class="tag">[${esc(x.tag)}]</span></td>
-      <td>${x.galaxien.map((gid) => 'G' + gid).join(', ')}</td><td>${x.kommandant && s.spieler[x.kommandant] ? esc(s.spieler[x.kommandant].name) : '<span class="leise">–</span>'}</td></tr>`).join('')}</table>` : '<p class="leise">Noch keine Allianzen.</p>';
+    const liste = allianzTabelle(S.ranglisten(s).allianzen) + (alle.some((x) => S.allianzMitglieder(s, x).length < C.RANGLISTE_ALLIANZ_MIN) ? `<p class="leise klein">Kleinere Allianzen: ${alle.filter((x) => S.allianzMitglieder(s, x).length < C.RANGLISTE_ALLIANZ_MIN).map((x) => esc(x.name) + ' [' + esc(x.tag) + ']').join(', ')}</p>` : '');
     if (!a) {
       const antrag = g.allianzAntrag;
       const aktiv = S.mitglieder(s, g.id).filter((q) => !q.npc && !q.inaktiv);
@@ -1600,9 +1600,93 @@
           <h3>Eingereichte Kampfberichte (20 %)</h3>${antraegeHtml('allianz')}</div>
         <div class="panel abschnitt"><h2>Allianzgebäude</h2>${gebaeudeListe(a, C.ALLIANZ_GEBAEUDE, chef, 'algebaeude')}
           ${S.gebaeudeStufe(a, 'kommunikation') && chef ? `<h3>Nachricht an die ganze Allianz</h3><p><input type="text" id="alRbBetreff" placeholder="Betreff" class="breit"></p><p><textarea id="alRbText" rows="3" placeholder="Text"></textarea></p><button data-a="allianzrundbrief">An alle schicken</button>` : ''}</div>
-        <div class="panel abschnitt"><h2>Alle Allianzen</h2>${liste}</div>
-      </div>`;
+        ${allianzPraesentationHtml(a, chef)}
+        ${allianzScannerHtml(a, chef)}
+      </div>
+      <div class="panel abschnitt"><h2>Alle Allianzen</h2>${liste}</div>`;
   }
+  // ---------------- Ranglisten und Allianz-Infoseite [GN] ----------------
+  let rangAnsicht = 'top';
+  let allianzInfoId = null;
+  const RANG_NAMEN = { allianz: 'Allianz Rangliste', galaxie: 'Galaxie Rangliste', spieler: 'Spieler Rangliste' };
+  function allianzNameLink(x) {
+    return x.propaganda ? `<a href="#" data-a="allianzinfo" data-w="${x.id}"><b>${esc(x.name)}</b></a>` : `<b title="Infoseite erst mit Propagandazentrum">${esc(x.name)}</b>`;
+  }
+  const admiralLink = (id) => (id && s.spieler[id] ? (id === ich ? `<b>${esc(s.spieler[id].name)}</b>` : `<a href="#" data-a="schreiben" data-w="${id}" title="Nachricht schreiben">${esc(s.spieler[id].name)}</a>`) : '<span class="leise">–</span>');
+  function allianzTabelle(liste, ab = 0) {
+    return liste.length ? `<table class="rang"><tr><th class="z">Rang</th><th>Allianzname</th><th>Tag</th><th class="z">Mitglieder</th><th class="z">Ø Punkte</th><th>Rekrutierung</th><th>Admiral</th></tr>
+      ${liste.map((x, i) => `<tr class="${S.allianzVonSpieler(s, s.spieler[ich]) && S.allianzVonSpieler(s, s.spieler[ich]).id === x.id ? 'rang-eigen' : ''}"><td class="z">${ab + i + 1}</td><td>${allianzNameLink(x)}</td><td class="tag">${esc(x.tag)}</td><td class="z">${x.mitglieder}</td><td class="z">${zahl(x.schnitt)}</td><td>${x.rekrutierung ? '<span class="gut">Ja</span>' : 'Nein'}</td><td>${admiralLink(x.admiral)}</td></tr>`).join('')}</table>`
+      : `<p class="leise">Noch keine Allianz mit ${C.RANGLISTE_ALLIANZ_MIN} oder mehr Mitgliedern.</p>`;
+  }
+  function galaxieTabelleRang(liste, ab = 0) {
+    const meine = s.spieler[ich].galaxie;
+    return `<table class="rang"><tr><th class="z">Rang</th><th>Galaxie</th><th>Name</th><th>Allianz</th><th>Kommodore</th><th class="z">Mitglieder</th><th class="z">Gesamtpunkte</th><th class="z">Ø Punkte</th></tr>
+      ${liste.map((x, i) => `<tr class="${x.id === meine ? 'rang-eigen' : ''}"><td class="z">${ab + i + 1}</td><td><a href="#" data-a="galzeige" data-w="${x.id}"><b>${x.id}</b></a></td><td>${esc(x.name)}</td><td class="tag">${esc(x.allianz)}</td><td>${admiralLink(x.kommodore)}</td><td class="z">${x.mitglieder}</td><td class="z">${zahl(x.gesamt)}</td><td class="z"><b>${zahl(x.schnitt)}</b></td></tr>`).join('')}</table>`;
+  }
+  function spielerTabelleRang(liste, ab = 0) {
+    return `<table class="rang"><tr><th class="z">Rang</th><th>Sektor</th><th>Name</th><th>Allianz</th><th class="z">Punkte</th></tr>
+      ${liste.map((x, i) => `<tr class="${x.id === ich ? 'rang-eigen' : ''}"><td class="z">${ab + i + 1}</td><td class="leise">${x.galaxie}:${x.platz}</td><td><a href="#" data-a="galspieler" data-w="${x.id}">${esc(x.name)}</a>${x.npc ? ' <span class="leise klein">NPC</span>' : ''}</td><td class="tag">${esc(x.allianz)}</td><td class="z">${zahl(x.punkte)}</td></tr>`).join('')}</table>`;
+  }
+  function allianzInfoHtml() {
+    if (!allianzInfoId) return '';
+    let i; try { i = S.allianzInfo(s, allianzInfoId); } catch (e) { allianzInfoId = null; return ''; }
+    const zeile = (k, v) => `<tr><th>${k}</th><td>${v}</td></tr>`;
+    return `<div class="panel ainfo"><div class="zeile" style="justify-content:space-between"><h2 style="margin:0">Übersicht der ${esc(i.name)}-Allianz</h2><button class="mini" data-a="allianzinfozu">✕ Schließen</button></div>
+      <table class="ainfo-tab">${zeile('Name', '<b>' + esc(i.name) + '</b>')}${zeile('Tag', '<span class="tag">' + esc(i.tag) + '</span>')}${zeile('Ø Punkte', zahl(i.schnitt))}
+        ${zeile('Admiral', admiralLink(i.admiral))}${zeile('Stellvertreter', i.vertreter.map(admiralLink).join(', ') || '–')}
+        ${zeile('Motto', i.motto ? '<i>„' + esc(i.motto) + '“</i>' : '<span class="leise">–</span>')}${zeile('Beschreibung', i.beschreibung ? mitLinks(i.beschreibung) : '<span class="leise">–</span>')}
+        ${zeile('Rekrutierung', i.rekrutierung ? '<span class="gut">Ja, sucht Mitglieder</span>' : 'Nein')}${zeile('Bündnisse', '<span class="leise">keine</span>')}${zeile('Nichtangriffspakte', '<span class="leise">keine</span>')}
+        ${zeile('Homepage', i.homepage ? esc(i.homepage) : '<span class="leise">–</span>')}</table>
+      <h3>Kriege dieser Runde</h3><p class="leise">Keine. Diplomatie und Krieg kommen später.</p></div>`;
+  }
+  function ranglistenSeite() {
+    const r = S.ranglisten(s);
+    const wahl = `<div class="panel"><span class="etikett">Ranglistenauswahl</span><div class="zeile">
+      <button data-a="rangwahl" data-w="top" class="${rangAnsicht === 'top' ? 'an' : ''}">Top 10</button>
+      ${Object.entries(RANG_NAMEN).map(([k, v]) => `<button data-a="rangwahl" data-w="${k}" class="${rangAnsicht === k ? 'an' : ''}">${v}</button>`).join('')}</div></div>`;
+    const eigen = (liste, id) => { const i = liste.findIndex((x) => x.id === id); return i < 0 ? '' : `<p class="klein">Dein Platz: <b>${i + 1}</b> von ${liste.length}</p>`; };
+    const al = S.allianzVonSpieler(s, s.spieler[ich]);
+    let inhalt;
+    if (rangAnsicht === 'top') inhalt = `<div class="panel"><h2>Top 10 Allianzen</h2>${allianzTabelle(r.allianzen.slice(0, 10))}${al ? eigen(r.allianzen, al.id) : ''}</div>
+      <div class="panel"><h2>Top 10 Galaxien</h2>${galaxieTabelleRang(r.galaxien.slice(0, 10))}${eigen(r.galaxien, s.spieler[ich].galaxie)}</div>
+      <div class="panel"><h2>Top 10 Spieler</h2>${spielerTabelleRang(r.spieler.slice(0, 10))}${eigen(r.spieler, ich)}</div>`;
+    else if (rangAnsicht === 'allianz') inhalt = `<div class="panel"><h2>${RANG_NAMEN.allianz}</h2><p class="leise klein">Alle Allianzen mit ${C.RANGLISTE_ALLIANZ_MIN} oder mehr Mitgliedern, sortiert nach Durchschnittspunkten. Klick auf den Admiral schreibt ihm, Klick auf den Namen zeigt die Infoseite (braucht Propagandazentrum).</p>${allianzTabelle(r.allianzen)}</div>`;
+    else if (rangAnsicht === 'galaxie') inhalt = `<div class="panel"><h2>${RANG_NAMEN.galaxie}</h2>${eigen(r.galaxien, s.spieler[ich].galaxie)}${galaxieTabelleRang(r.galaxien)}</div>`;
+    else inhalt = `<div class="panel"><h2>${RANG_NAMEN.spieler}</h2>${eigen(r.spieler, ich)}${spielerTabelleRang(r.spieler.slice(0, 200))}${r.spieler.length > 200 ? '<p class="leise klein">Die ersten 200.</p>' : ''}</div>`;
+    return `${allianzInfoHtml()}${wahl}${inhalt}<p class="leise klein">Galaxien und Allianzen nach Durchschnittspunkten (wie GN). NPCs zählen mit, Bonusgalaxien nicht. <span class="platz">Lesart</span></p>`;
+  }
+  // Allianz: Präsentation und Scannerverwaltung [GN]
+  function allianzPraesentationHtml(a, chef) {
+    if (!chef) return `<div class="panel abschnitt"><h2>Präsentation</h2><p><i>${a.motto ? '„' + esc(a.motto) + '“' : ''}</i></p><p class="klein">${a.beschreibung ? mitLinks(a.beschreibung) : '<span class="leise">Keine Beschreibung.</span>'}</p><p class="klein">Rekrutierung: ${a.rekrutierung ? 'Ja' : 'Nein'}${a.homepage ? ' · Homepage: ' + esc(a.homepage) : ''}</p></div>`;
+    return `<div class="panel abschnitt"><h2>Präsentation</h2>
+      <p><label>Motto<br><input type="text" id="alMotto" class="breit" maxlength="120" value="${esc(a.motto || '')}"></label></p>
+      <p><label>Beschreibung<br><textarea id="alBeschr" rows="4">${esc(a.beschreibung || '')}</textarea></label></p>
+      <p><label>Homepage<br><input type="text" id="alHome" class="breit" value="${esc(a.homepage || '')}"></label></p>
+      <p><label><input type="checkbox" id="alRekr" ${a.rekrutierung ? 'checked' : ''}> Rekrutierung: wir suchen Mitglieder</label></p>
+      <button data-a="allianzpraes" class="an">Speichern</button>
+      <p class="leise klein">${S.gebaeudeStufe(a, 'propaganda') ? 'Mit dem Propagandazentrum sehen alle das auf der Infoseite (Klick auf den Allianznamen in der Rangliste).' : 'Für alle sichtbar wird es erst mit dem Propagandazentrum.'}</p></div>`;
+  }
+  function allianzScannerHtml(a, chef) {
+    const sc = a.scanner || [];
+    const menschen = S.allianzMitglieder(s, a).filter((q) => !q.npc);
+    const kann = Math.floor(Math.min(a.kasse.metall / C.ALLIANZ_SV_KOSTEN.metall, a.kasse.kristall / C.ALLIANZ_SV_KOSTEN.kristall));
+    const verteilt = sc.reduce((x, y) => x + y.sv, 0);
+    const zeilen = sc.map((x) => `<tr><td>${S.SCANRICHTUNG[x.richtung].name}</td><td>${s.spieler[x.id].galaxie}:${s.spieler[x.id].platz} ${esc(s.spieler[x.id].name)}</td><td class="z">${zahl(x.sv)}</td><td>${chef ? `<button class="mini" data-a="alscannerweg" data-w="${x.id}" title="Abberufen; seine SV gehen zurück in den Vorrat">✕</button>` : ''}</td></tr>`).join('');
+    return `<div class="panel abschnitt"><h2>${ic('scan')} Allianzscannerverwaltung</h2>
+      <p class="klein">Die Allianz kann bis zu ${C.ALLIANZ_MAX_SCANNER} Scanner ernennen und ihnen die Allianzscanverstärker zuteilen.</p>
+      ${zeilen ? `<table><tr><th>Richtung</th><th>Scanner</th><th class="z">Allianz-SV</th><th></th></tr>${zeilen}</table>` : '<p class="leise">Noch keine Scanner.</p>'}
+      ${chef ? `<div class="zeile"><select id="alScWer">${menschen.map((q) => `<option value="${q.id}">${q.galaxie}:${q.platz} ${esc(q.name)}</option>`).join('')}</select>
+        <select id="alScRicht">${Object.entries(S.SCANRICHTUNG).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('')}</select><button data-a="alscanner">Scanner ernennen</button></div>` : ''}
+      <div class="raster sv-raster"><div class="karte-box"><span class="etikett">Neubau</span>
+          <p class="klein">Allianzreserven: ${kasseText(a.kasse)}<br>Kosten je SV: ${zahl(C.ALLIANZ_SV_KOSTEN.metall)} Metall, ${zahl(C.ALLIANZ_SV_KOSTEN.kristall)} Kristall<br>Höchstens möglich: <b>${zahl(kann)}</b></p>
+          ${chef ? `<div class="zeile"><input type="number" id="alSvN" min="1" value="1"><button data-a="alsvbau">Bauen</button></div>` : ''}</div>
+        <div class="karte-box"><span class="etikett">Verteilung</span>
+          <p class="klein">Verfügbare SV: <b>${zahl(a.sv || 0)}</b> · zugeteilt: ${zahl(verteilt)}</p>
+          ${chef && sc.length ? `<div class="zeile"><select id="alSvWer">${sc.map((x) => `<option value="${x.id}">${esc(s.spieler[x.id].name)}</option>`).join('')}</select><input type="number" id="alSvAnz" min="1" value="1">
+            <button data-a="alsvtransfer" data-w="1">hinzufügen</button><button data-a="alsvtransfer" data-w="0">abziehen</button></div>` : ''}</div></div>
+      <p class="leise klein">„Geschütz / News“ hilft beim Geschütz- und Nachrichtenscan, „Einheiten / Militär“ beim Einheiten- und Militärscan: die zugeteilten SV zählen dort zu den eigenen Verstärkern. Bauen und Zuteilen geht sofort. <span class="platz">Lesart</span></p></div>`;
+  }
+
   // ---------------- Galaxiegebäude und Lagebild [N/GN] ----------------
   function gebaeudeSeite() {
     const p = s.spieler[ich], g = S.galaxieVon(s, p);
@@ -2686,7 +2770,7 @@
         <span class="leise">(zweite Flotte dann offensiv)</span></div>
       <h3>Rohstoffe für ${esc(p.name)}</h3>
       <div class="zeile"><button data-a="ehregeben">+1.000 Ehre</button></div>
-      <div class="zeile"><button data-a="kassetest" title="Nur zum Testen der Galaxiegebäude">Galaxiekasse +1 Mio Metall und Kristall</button></div>
+      <div class="zeile"><button data-a="kassetest" title="Nur zum Testen der Galaxiegebäude">Galaxie- und Allianzkasse +1 Mio Metall und Kristall</button></div>
       <div class="zeile"><button data-a="geben" data-w="100000">+100.000 Metall und Kristall</button>
         <button data-a="geben" data-w="1000000">+1 Mio.</button><button data-a="geben" data-w="10000000">+10 Mio.</button></div>
       <h3>Einheiten sofort fertig (ohne Kosten)</h3>
@@ -2764,13 +2848,14 @@
     gesehenSetzen(reiter);
     document.getElementById('kopf').innerHTML = kopf();
     document.getElementById('reiter').innerHTML = menue();
-    const seiten = { allianz: allianzSeite, allianzforum: () => { forumBereich = 'allianz'; return forumSeite(); }, gebaeude: gebaeudeSeite, taktik: taktikSeite, kommandeur: kommandeurSeite, bonusgalaxien: bonusSeite, hilfe: hilfeSeite, planet, konstruktion: () => techSeite('gebaeude'), forschung: () => techSeite('forschung'), techbaum: techbaumSeite, entwicklung: entwicklungSeite, meinegalaxie: meineGalaxie, aufklaerung: aufklaerungSeite, briefe: briefeSeite, verwaltung: verwaltungSeite, forum: () => { forumBereich = 'galaxie'; return forumSeite(); }, bauen, flotte, galaxien, berichte, kampf: kampfSeite, rechner: rechnerSeite, test: testSeite, werte: werteSeite, neu: neuSeite };
+    const seiten = { allianz: allianzSeite, allianzforum: () => { forumBereich = 'allianz'; return forumSeite(); }, gebaeude: gebaeudeSeite, taktik: taktikSeite, ranglisten: ranglistenSeite, kommandeur: kommandeurSeite, bonusgalaxien: bonusSeite, hilfe: hilfeSeite, planet, konstruktion: () => techSeite('gebaeude'), forschung: () => techSeite('forschung'), techbaum: techbaumSeite, entwicklung: entwicklungSeite, meinegalaxie: meineGalaxie, aufklaerung: aufklaerungSeite, briefe: briefeSeite, verwaltung: verwaltungSeite, forum: () => { forumBereich = 'galaxie'; return forumSeite(); }, bauen, flotte, galaxien, berichte, kampf: kampfSeite, rechner: rechnerSeite, test: testSeite, werte: werteSeite, neu: neuSeite };
     // Jeder Bereich bekommt seinen eigenen Kopf mit Symbol und Farbe
     const KOEPFE = {
       allianz: ['allianz', '#C9B8F5', 'Allianz', 'Bis zu 6 Galaxien, eigene Chefs, Kasse und Gebäude'],
       allianzforum: ['forum', '#C9B8F5', 'Allianzforum', 'Nur für Mitglieder der Allianz (braucht das Komplexe Kommunikationsnetzwerk)'],
       gebaeude: ['t-station', '#A8E0C8', 'Galaxiegebäude & Kasse', 'Gebaut aus der Galaxiekasse, schalten Spalten im Taktikschirm frei'],
       taktik: ['kampf', '#9FDDF5', 'Taktikschirm', 'Wo eure Schiffe sind, wer angreift und verteidigt'],
+      ranglisten: ['punkte', '#9FDDF5', 'Ranglisten', 'Allianzen, Galaxien und Spieler im Vergleich'],
       kommandeur: ['t-kommandeur', '#4CC9F0', 'Flottenkommandant', 'Sammelt Erfahrung in Kämpfen. Je Level ein Fähigkeitspunkt, für alles reicht es nicht'],
       bonusgalaxien: ['t-flagge', '#F5C542', 'Bonusgalaxien', 'Tauchen zufällig auf. Wer sie hält, bekommt mit seiner ganzen Galaxie einen Bonus'],
       verwaltung: ['wahl', '#E8E3B0', 'Galaxie verwalten', 'Kommandant wählen, Steuer, Kasse und Galaxiegebäude'],
@@ -2846,7 +2931,7 @@
     galzeige: (w) => { galAnsicht = Number(w); reiter = 'meinegalaxie'; zeichne(false); },
     galwahl: (id) => { galWahl = id; zeichne(); },
     blurscan: (w) => blurScan(w),
-    kassetest: () => versuche(() => { const g = S.galaxieVon(s, s.spieler[ich]); g.kasse = g.kasse || { metall: 0, kristall: 0 }; g.kasse.metall += 1e6; g.kasse.kristall += 1e6; }, 'Galaxiekasse +1 Mio (nur Test).'),
+    kassetest: () => versuche(() => { const g = S.galaxieVon(s, s.spieler[ich]); g.kasse = g.kasse || { metall: 0, kristall: 0 }; g.kasse.metall += 1e6; g.kasse.kristall += 1e6; const a = S.allianzVon(s, g); if (a) { a.kasse.metall += 1e6; a.kasse.kristall += 1e6; } }, 'Galaxie- und Allianzkasse +1 Mio (nur Test).'),
     scanhilfezu: () => { scanHilfe = null; zeichne(); },
     entwzeit: (w) => { entwZeit = w; zeichne(false); },
     techzeigen: (k) => { techWahl = k; reiter = 'techbaum'; zeichne(false); },
@@ -2995,6 +3080,14 @@
     algebaeude: (k) => versuche(() => S.allianzGebaeudeBauen(s, ich, k), 'Bau gestartet: ' + C.ALLIANZ_GEBAEUDE[k].name + '.'),
     galgebaeude: (k) => versuche(() => S.galaxieGebaeudeBauen(s, ich, k), 'Bau gestartet: ' + C.GALAXIE_GEBAEUDE[k].name + '.'),
     allianzrundbrief: () => versuche(() => { const n = S.allianzRundbrief(s, ich, wert('alRbBetreff'), wert('alRbText')); melde('An ' + n + ' Mitglieder geschickt.', true); }),
+    rangwahl: (w) => { rangAnsicht = w; zeichne(false); },
+    allianzinfo: (id) => { allianzInfoId = id; zeichne(false); window.scrollTo(0, 0); },
+    allianzinfozu: () => { allianzInfoId = null; zeichne(false); },
+    allianzpraes: () => versuche(() => S.allianzPraesentation(s, ich, { motto: wert('alMotto'), beschreibung: wert('alBeschr'), homepage: wert('alHome'), rekrutierung: document.getElementById('alRekr').checked }), 'Präsentation gespeichert.'),
+    alscanner: () => versuche(() => S.allianzScannerErnennen(s, ich, wert('alScWer'), wert('alScRicht')), 'Scanner ernannt.'),
+    alscannerweg: (id) => versuche(() => S.allianzScannerEntfernen(s, ich, id), 'Scanner abberufen, seine SV sind wieder verfügbar.'),
+    alsvbau: () => versuche(() => { const n = S.allianzSVBauen(s, ich, zahlWert('alSvN')); melde('Gebaut. Verfügbar: ' + n + ' SV.', true); }),
+    alsvtransfer: (w) => versuche(() => { const n = S.allianzSVVerteilen(s, ich, wert('alSvWer'), zahlWert('alSvAnz'), w === '1'); melde('Erledigt. Der Scanner hat jetzt ' + n + ' Allianz-SV.', true); }),
     taktikliste: (id) => { taktikOffen = taktikOffen === id ? null : id; zeichne(false); },
     galrundbrief: (w) => versuche(() => { const n = S.galaxieRundbrief(s, ich, wert('gRbBetreff' + (w || '')), wert('gRbText' + (w || ''))); melde('An ' + n + ' Mitglieder geschickt.', true); }),
     kassenchef: (e) => versuche(() => S.kassenchefErnennen(s, ich, e, wert(e === 'galaxie' ? 'gKasse' : 'alKasse') || null), 'Kassenchef gesetzt.'),

@@ -115,6 +115,9 @@
     SCAN_KOSTEN: { sektor: 2000, einheiten: 4000, geschuetz: 4000, militaer: 8000, nachrichten: 8000 }, // [GN] Kristall je Scan
     VERSTAERKER_KOSTEN: { metall: 500, kristall: 1000 }, // [PLATZHALTER] je Scanverstärker
     BLOCKER_KOSTEN: { metall: 500, kristall: 1000 }, // [PLATZHALTER] je Scanblocker
+    ALLIANZ_SV_KOSTEN: { metall: 2000, kristall: 5000 }, // [GN] je Allianzscanverstärker (GN-Screenshot Allianzscannerverwaltung)
+    ALLIANZ_MAX_SCANNER: 6, // [GN] Die Allianz kann bis zu 6 Scanner ernennen
+    RANGLISTE_ALLIANZ_MIN: 4, // [GN] Allianzliste zeigt Allianzen mit 4 oder mehr Mitgliedern
     // [N] Genauigkeit = (V − B) / V, linear. Ab B ≥ V scheitert der Scan (Spielkonzept 2.7).
     NPC_BLOCKER_ANTEIL: 0.05, // [PLATZHALTER] Teil des NPC-Budgets für Scanblocker (GN: Vorlagen enthalten Scanblocker)
 

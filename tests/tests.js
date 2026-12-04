@@ -801,6 +801,45 @@ pruefe('[N] Nachrichten speichern und löschen; vorsortierte Reiter', () => {
   assert.strictEqual(S.briefKategorie({ von: 'system', art: 'system' }), 'gemeinschaft');
 });
 
+pruefe('[GN] Ranglisten: Allianzen und Galaxien nach Durchschnitt, Spieler nach Punkten', () => {
+  const { s, a, b } = zweiGalaxien();
+  const al = S.allianzAnlegen(s, 'Test', 'TT', [a.galaxie], a.id);
+  const r = S.ranglisten(s);
+  for (let i = 1; i < r.galaxien.length; i++) assert.ok(r.galaxien[i - 1].schnitt >= r.galaxien[i].schnitt);
+  for (let i = 1; i < r.spieler.length; i++) assert.ok(r.spieler[i - 1].punkte >= r.spieler[i].punkte);
+  const n = S.allianzMitglieder(s, al).length;
+  assert.strictEqual(r.allianzen.some((x) => x.id === al.id), n >= C.RANGLISTE_ALLIANZ_MIN);
+  // Infoseite nur mit Propagandazentrum
+  assert.throws(() => S.allianzInfo(s, al.id), /Propagandazentrum/);
+  al.gebaeude.propaganda = 1;
+  S.allianzPraesentation(s, a.id, { motto: 'Hallo', rekrutierung: true });
+  const info = S.allianzInfo(s, al.id);
+  assert.strictEqual(info.motto, 'Hallo'); assert.strictEqual(info.rekrutierung, true);
+  assert.throws(() => S.allianzPraesentation(s, b.id, { motto: 'x' }));
+});
+
+pruefe('[GN] Allianzscanner: bis 6, SV aus der Kasse bauen und zuteilen, wirken nur in ihrer Richtung', () => {
+  const { s, a, b } = zweiGalaxien();
+  const al = S.allianzAnlegen(s, 'Test', 'TT', [a.galaxie], a.id);
+  al.kasse = { metall: 20000, kristall: 50000 };
+  S.allianzScannerErnennen(s, a.id, a.id, 'einheiten_militaer');
+  assert.strictEqual(S.allianzSVBauen(s, a.id, 10), 10);
+  assert.deepStrictEqual(al.kasse, { metall: 0, kristall: 0 });
+  assert.throws(() => S.allianzSVBauen(s, a.id, 1), /Allianzkasse/);
+  S.allianzSVVerteilen(s, a.id, a.id, 4, true);
+  assert.strictEqual(S.allianzSVFuer(s, a.id, 'einheiten'), 4);
+  assert.strictEqual(S.allianzSVFuer(s, a.id, 'geschuetz'), 0);
+  assert.throws(() => S.allianzSVVerteilen(s, a.id, a.id, 7, true), /verfügbar/);
+  S.allianzSVVerteilen(s, a.id, a.id, 1, false);
+  assert.strictEqual(al.sv, 7);
+  // Scan mit nur Allianz-SV klappt in der Richtung
+  a.tech.einheitenscan = true; a.verstaerker = 0; a.kristall = 1e9;
+  const ber = S.scanne(s, a.id, b.id, 'einheiten');
+  assert.strictEqual(ber.verstaerker, 3);
+  S.allianzScannerEntfernen(s, a.id, a.id);
+  assert.strictEqual(al.sv, 10);
+});
+
 pruefe('[Nuter-Wunsch] Galaxie-Forum: nur Mitglieder lesen und schreiben', () => {
   const { s, a, b } = zweiGalaxien();
   const bereich = 'galaxie:' + a.galaxie;

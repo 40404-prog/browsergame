@@ -887,3 +887,9 @@ nav#reiter { align-self: stretch; }
 .tk-tab th { white-space: nowrap; font-size: 12px; } .tk-tab td div { white-space: nowrap; font-size: 13px; }
 .tk-eigen { color: var(--eigen); } .tk-fuss td { font-weight: 700; background: #0E1528; border-top: 2px solid var(--rand2); }
 .tk-zahl { background: transparent; border: 0; padding: 0; color: var(--hell); text-decoration: underline dotted; font-variant-numeric: tabular-nums; }
+
+/* Ranglisten, Allianz-Infoseite, Scannerverwaltung */
+table.rang td, table.rang th { white-space: nowrap; } table.rang tr.rang-eigen td { background: rgba(111,214,168,.08); }
+table.rang a { color: var(--hell); }
+.ainfo { border-color: var(--akzent); } .ainfo-tab th { width: 170px; color: var(--leise); font-weight: 500; }
+.sv-raster { margin: 10px 0; }

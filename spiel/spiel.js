@@ -782,6 +782,102 @@
     return anzahl;
   }
 
+  // ---------------- Ranglisten [GN] ----------------
+  // [GN] Allianzen und Galaxien nach Durchschnittspunkten, Spieler nach Punkten.
+  // [Lesart] Mitglieder einer Allianz = Spieler ihrer Galaxien. NPCs zählen mit (sie sind Planeten
+  //          der Galaxien). Bonusgalaxien stehen nicht in der Liste.
+  function ranglisten(s) {
+    const pk = {};
+    for (const sp of Object.values(s.spieler)) pk[sp.id] = punkte(s, sp.id);
+    const schnitt = (liste) => (liste.length ? Math.round(liste.reduce((a, q) => a + pk[q.id], 0) / liste.length) : 0);
+    const allianzen = (s.allianzen || []).map((a) => { const m = allianzMitglieder(s, a); return { id: a.id, name: a.name, tag: a.tag, mitglieder: m.length, schnitt: schnitt(m), rekrutierung: !!a.rekrutierung, admiral: a.kommandant, propaganda: !!gebaeudeStufe(a, 'propaganda') }; })
+      .filter((x) => x.mitglieder >= C.RANGLISTE_ALLIANZ_MIN).sort((x, y) => y.schnitt - x.schnitt);
+    const galaxien = s.galaxien.filter((g) => !g.selten).map((g) => { const m = mitglieder(s, g.id); const a = allianzVon(s, g); return { id: g.id, name: g.name, allianz: a ? a.tag : '', allianzId: a ? a.id : null, kommodore: g.kommandant, mitglieder: m.length, gesamt: m.reduce((x, q) => x + pk[q.id], 0), schnitt: schnitt(m) }; })
+      .filter((x) => x.mitglieder).sort((x, y) => y.schnitt - x.schnitt);
+    const spieler = Object.values(s.spieler).filter((q) => !q.selten).map((q) => { const a = allianzVonSpieler(s, q); return { id: q.id, name: q.name, galaxie: q.galaxie, platz: q.platz, npc: !!q.npc, allianz: a ? a.tag : '', punkte: pk[q.id] }; })
+      .sort((x, y) => y.punkte - x.punkte);
+    return { allianzen, galaxien, spieler };
+  }
+  // [GN] Präsentation der Allianz: Motto, Beschreibung, Rekrutierung, Homepage (legen die Allianzchefs fest).
+  function allianzPraesentation(s, id, daten) {
+    if (!istAllianzChef(s, id)) fehler('Die Präsentation ändern die Allianzchefs.');
+    const a = allianzVonSpieler(s, s.spieler[id]);
+    const txt = (v, n) => String(v || '').trim().slice(0, n);
+    a.motto = txt(daten.motto, 120);
+    a.beschreibung = txt(daten.beschreibung, 3000);
+    a.homepage = txt(daten.homepage, 200);
+    a.rekrutierung = !!daten.rekrutierung;
+    return a;
+  }
+  // [GN] Infoseite einer Allianz: nur wenn sie ein Propagandazentrum hat.
+  function allianzInfo(s, aid) {
+    const a = (s.allianzen || []).find((x) => x.id === aid);
+    if (!a) fehler('Allianz unbekannt.');
+    if (!gebaeudeStufe(a, 'propaganda')) fehler('Die Infoseite gibt es erst mit Propagandazentrum.');
+    const m = allianzMitglieder(s, a);
+    return { name: a.name, tag: a.tag, schnitt: m.length ? Math.round(m.reduce((x, q) => x + punkte(s, q.id), 0) / m.length) : 0, admiral: a.kommandant, vertreter: [...(a.vertreter || [])],
+      motto: a.motto || '', beschreibung: a.beschreibung || '', rekrutierung: !!a.rekrutierung, homepage: a.homepage || '', buendnisse: [], naps: [], kriege: [] };
+  }
+
+  // ---------------- Allianzscanner [GN] ----------------
+  // [GN] Die Allianz ernennt bis zu 6 Scanner mit einer Scanrichtung und teilt ihnen
+  //      Allianzscanverstärker (SV) zu, gebaut aus der Allianzkasse.
+  // [Lesart] Richtung „Geschütz / News“ hilft beim Geschütz- und Nachrichtenscan, „Einheiten / Militär“
+  //      beim Einheiten- und Militärscan. Die zugeteilten SV zählen dort zu den eigenen Verstärkern.
+  //      SV sind sofort fertig und sofort zugeteilt (wie eigene Blocker im Prototyp).
+  const SCANRICHTUNG = { geschuetz_news: { name: 'Geschütz / News', typen: ['geschuetz', 'nachrichten'] }, einheiten_militaer: { name: 'Einheiten / Militär', typen: ['einheiten', 'militaer'] } };
+  function allianzScannerErnennen(s, id, wen, richtung) {
+    if (!istAllianzChef(s, id)) fehler('Scanner ernennen die Allianzchefs.');
+    const a = allianzVonSpieler(s, s.spieler[id]);
+    const w = s.spieler[wen];
+    if (!w || w.npc || allianzVonSpieler(s, w) !== a) fehler('Scanner muss ein Spieler der Allianz sein.');
+    if (!SCANRICHTUNG[richtung]) fehler('Unbekannte Scanrichtung.');
+    a.scanner = a.scanner || [];
+    const da = a.scanner.find((x) => x.id === wen);
+    if (da) { da.richtung = richtung; return da; }
+    if (a.scanner.length >= C.ALLIANZ_MAX_SCANNER) fehler('Die Allianz kann bis zu ' + C.ALLIANZ_MAX_SCANNER + ' Scanner ernennen.');
+    const neu = { id: wen, richtung, sv: 0 };
+    a.scanner.push(neu);
+    systemBrief(s, wen, 'Du bist Allianzscanner', 'Die Allianz ' + a.name + ' hat dich zum Scanner ernannt (Richtung ' + SCANRICHTUNG[richtung].name + ').', { art: 'system' });
+    return neu;
+  }
+  function allianzScannerEntfernen(s, id, wen) {
+    if (!istAllianzChef(s, id)) fehler('Scanner abberufen die Allianzchefs.');
+    const a = allianzVonSpieler(s, s.spieler[id]);
+    const x = (a.scanner || []).find((y) => y.id === wen);
+    if (!x) fehler('Kein Scanner.');
+    a.sv = (a.sv || 0) + x.sv; // zugeteilte SV gehen zurück in den Vorrat
+    a.scanner = a.scanner.filter((y) => y !== x);
+  }
+  function allianzSVBauen(s, id, anzahl) {
+    if (!istAllianzChef(s, id)) fehler('Allianzscanverstärker bauen die Allianzchefs.');
+    const a = allianzVonSpieler(s, s.spieler[id]);
+    anzahl = Math.floor(Number(anzahl) || 0);
+    if (anzahl < 1) fehler('Anzahl fehlt.');
+    const m = C.ALLIANZ_SV_KOSTEN.metall * anzahl, k = C.ALLIANZ_SV_KOSTEN.kristall * anzahl;
+    if (m > a.kasse.metall || k > a.kasse.kristall) fehler('Nicht genug in der Allianzkasse (' + m + ' Metall, ' + k + ' Kristall nötig).');
+    a.kasse.metall -= m; a.kasse.kristall -= k;
+    a.sv = (a.sv || 0) + anzahl;
+    return a.sv;
+  }
+  function allianzSVVerteilen(s, id, wen, anzahl, hinzu) {
+    if (!istAllianzChef(s, id)) fehler('Verteilen können die Allianzchefs.');
+    const a = allianzVonSpieler(s, s.spieler[id]);
+    const x = (a.scanner || []).find((y) => y.id === wen);
+    if (!x) fehler('Das ist kein Scanner der Allianz.');
+    anzahl = Math.floor(Number(anzahl) || 0);
+    if (anzahl < 1) fehler('Anzahl fehlt.');
+    if (hinzu) { if (anzahl > (a.sv || 0)) fehler('Nur ' + (a.sv || 0) + ' SV verfügbar.'); a.sv -= anzahl; x.sv += anzahl; }
+    else { if (anzahl > x.sv) fehler(s.spieler[wen].name + ' hat nur ' + x.sv + ' SV.'); x.sv -= anzahl; a.sv = (a.sv || 0) + anzahl; }
+    return x.sv;
+  }
+  // Zugeteilte Allianz-SV eines Spielers für eine Scanart
+  function allianzSVFuer(s, id, typ) {
+    const sp = s.spieler[id], a = sp && allianzVonSpieler(s, sp);
+    const x = a && (a.scanner || []).find((y) => y.id === id);
+    return x && SCANRICHTUNG[x.richtung].typen.includes(typ) ? x.sv : 0;
+  }
+
   // ---------------- Tick ----------------
   function tick(s) {
     s.tick++;
@@ -1537,17 +1633,18 @@
     if (ziel === id) fehler('Dich selbst musst du nicht scannen.');
     if (!SCANS[typ]) fehler('Unbekannte Scanart.');
     if (!kannScan(sp, typ)) fehler(SCANS[typ].name + ' ist noch nicht erforscht.');
-    if (!(sp.verstaerker > 0)) fehler('Ohne Scanverstärker kein Scan. Baue zuerst Verstärker.');
+    const vstk = (sp.verstaerker || 0) + allianzSVFuer(s, id, typ); // [GN] plus zugeteilte Allianz-SV
+    if (!(vstk > 0)) fehler('Ohne Scanverstärker kein Scan. Baue zuerst Verstärker.');
     const kosten = C.SCAN_KOSTEN[typ];
     if (kosten > sp.kristall) fehler('Nicht genug Kristall (' + kosten + ' nötig).');
     sp.kristall -= kosten;
     const b = blockerVon(s, ziel);
-    const g = genauigkeit(sp.verstaerker, b);
+    const g = genauigkeit(vstk, b);
     if (g <= 0) {
       // [GN] Der Gegner erfährt vom gescheiterten Scan und von wem er kam.
       nachricht(s, zp, 'Deine Scanblocker haben einen ' + SCANS[typ].name + ' von ' + sp.name + ' abgewehrt.');
       systemBrief(s, ziel, 'Scan abgewehrt: ' + SCANS[typ].name + ' von ' + sp.name, 'Deine Scanblocker haben einen ' + SCANS[typ].name + ' von ' + sp.name + ' abgewehrt.', { art: 'scan' });
-      const fb = scanSpeichern(s, id, { erfolg: false, typ, ziel, tick: s.tick, genauigkeit: 0, verstaerker: sp.verstaerker });
+      const fb = scanSpeichern(s, id, { erfolg: false, typ, ziel, tick: s.tick, genauigkeit: 0, verstaerker: vstk });
       systemBrief(s, id, SCANS[typ].name + ' bei ' + zp.name + ' gescheitert', 'Die Scanblocker von ' + zp.name + ' waren stärker als deine Verstärker. ' + scanLink(fb), { art: 'scan', gelesen: true });
       return fb;
     }
@@ -1582,7 +1679,7 @@
       // [Lesart] Jede Nachricht ist mit der Wahrscheinlichkeit der Genauigkeit lesbar, sonst verstümmelt.
       daten = { nachrichten: zp.nachrichten.slice(0, 15).map((n) => ({ tick: n.tick, text: zufall(s) < g ? n.text : n.text.replace(/[^ ]/g, (c) => (zufall(s) < g ? c : '#')) })) };
     }
-    const bericht = scanSpeichern(s, id, { erfolg: true, typ, ziel, tick: s.tick, genauigkeit: g, verstaerker: sp.verstaerker, daten });
+    const bericht = scanSpeichern(s, id, { erfolg: true, typ, ziel, tick: s.tick, genauigkeit: g, verstaerker: vstk, daten });
     // [Lesart] Jeder eigene Scan landet als gelesene Nachricht im Reiter „Scans“ (mit Link zum Bericht).
     systemBrief(s, id, SCANS[typ].name + ' bei ' + zp.name + ' (' + Math.round(g * 100) + ' % genau)', 'Scanbericht: ' + scanLink(bericht), { art: 'scan', gelesen: true });
     return bericht;
@@ -1976,7 +2073,7 @@
     neuesSpiel, neuerSpieler, auffuellen, testAngriffsWelle, gebaeudeStufe, galaxieGebaeudeBauen, galaxieRundbrief, roboterSchutzProzent, allianzVon, allianzVonSpieler, istAllianzChef, allianzGruendenStimme, beitrittStimme, allianzAnlegen, allianzMitglieder, allianzEinladen, allianzWaehlen, allianzKommandantErmitteln, allianzVertreter, allianzSteuer, allianzGebaeudeBauen, allianzRundbrief, kassenchefErnennen, galaxieKassenchef, allianzKassenchef, eigeneVerluste, aufbauhilfeRechnung, kbEinreichen, antragEntscheiden, antragAbheben, antraegeFuer, kommandeurInfo, faehigkeitLernen, erfahrungGeben, artefaktWurf, seltenAnlegen, seltenErscheinen, seltenVerschwinden, seltenTick, seltenEnde, postenLage, seltenePosten, aktiveBoni, bonusWert, flugzeit, eroberungPruefen, darfPostenBauen, ernenneVertreter, postenBauen, tick, punkte, roboterPreis, roboterGesamtpreis, roboterEhre, kaufeRoboter,
     baue, sendeFlotte, rueckruf, mitglieder, galaxieVon, globalerDurchschnitt, istNeuling, kosten,
     einkommen, techStatus, erfuellt, starteTech, brichAb, allesFreischalten, einheitForschung, macht,
-    vormerken, ausSchlange, kampfVorschau, vorschauAnnahme, verlauf, forum, forumDarf, forumThema, forumAntwort, forumBewerten,
+    vormerken, ausSchlange, kampfVorschau, vorschauAnnahme, verlauf, ranglisten, allianzPraesentation, allianzInfo, SCANRICHTUNG, allianzScannerErnennen, allianzScannerEntfernen, allianzSVBauen, allianzSVVerteilen, allianzSVFuer, forum, forumDarf, forumThema, forumAntwort, forumBewerten,
     SCANS, kannScan, blockerVon, genauigkeit, baueAufklaerung, scanne, letzterScan, scanLink, scanNachId, offenSichtbar, GEBAEUDE_SICHT, scanEinfuegen, bekannteScans,
     sendeBrief, berichtNachId, posteingang, postausgang, briefLesen, briefLoeschen, briefeLoeschen, briefSpeichern, briefKategorie,
     blockieren, blockiert, privatKanal, chatDarf, chatLesen, chatSchreiben, privatChats,
