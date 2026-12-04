@@ -94,7 +94,7 @@ Oben siehst du deine Bergbauroboter (Gold), deinen Scanschutz, die Rohstoffe und
   Wenn Konstruktion, Forschung, Einheiten oder Galaxie- und Allianzgebäude fertig sind, kommt
   eine Nachricht (Reiter „Fertig gebaut“), dazu kurz ein Hinweis unten rechts.
   Chat unten rechts (Alle, Galaxie, privat); Blockieren.
-- **Taktikschirm** (unter Galaxie): wie in GN. Flottenbewegungen und Galaxiemitglieder mit Gesamt
+- **Übersicht (Taktik)** (unter Galaxie): wie in GN. Flottenbewegungen und Galaxiemitglieder mit Gesamt
   und Durchschnitt. Jedes Galaxiegebäude schaltet Spalten frei, * = gerade aktiv.
 - **Ranglisten** (unter Galaxie): Top 10 und ganze Listen für Allianzen, Galaxien, Spieler.
   Admiral anklicken = Brief; Allianzname anklicken = Infoseite (mit Propagandazentrum).

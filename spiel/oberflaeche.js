@@ -190,7 +190,7 @@
   }
   // Menü wie im Entwurf: Gruppen mit Buchstaben-Kachel, einzeln aufklappbar, ganz einklappbar.
   const REITER = [
-    ['G', 'Galaxie', '#9FDDF5', [['meinegalaxie', 'Übersicht'], ['ranglisten', 'Ranglisten'], ['bonusgalaxien', 'Bonusgalaxien'], ['taktik', 'Taktikschirm'], ['verwaltung', 'Verwaltung & Wahl'], ['gebaeude', 'Gebäude & Kasse'], ['forum', 'Forum']]],
+    ['G', 'Galaxie', '#9FDDF5', [['meinegalaxie', 'Übersicht'], ['ranglisten', 'Ranglisten'], ['bonusgalaxien', 'Bonusgalaxien'], ['verwaltung', 'Verwaltung & Wahl'], ['gebaeude', 'Gebäude & Kasse'], ['forum', 'Forum']]],
     ['A', 'Allianz', '#C9B8F5', [['allianz', 'Allianz & Verwaltung'], ['allianzforum', 'Allianzforum']]],
     ['P', 'Mein Planet', '#A8E0C8', [['planet', 'Gebäude & Roboter'], ['konstruktion', 'Konstruktion'], ['forschung', 'Forschung'], ['techbaum', 'Technologiebaum'], ['bauen', 'Einheiten bauen'], ['entwicklung', 'Entwicklung']]],
     ['F', 'Flotten', '#4CC9F0', [['flotte', 'Flottenübersicht'], ['einsatzplaner', 'Einsatzplaner'], ['expeditionen', 'Expeditionen'], ['kommandeur', 'Flottenkommandant']]],
@@ -1522,7 +1522,7 @@
         <div class="legende"><span><b style="color:#FF9F43">▸</b> Angreifer</span><span><b style="color:#4CC9F0">◂</b> Verteidiger</span><span>Zahl = Ticks bis Ankunft, 3× = drei Spieler gemeinsam</span><span>Roter Rand = wird angegriffen</span><span>Flotte G3 = fliegt in Galaxie 3</span></div></div>
       <aside class="seite2d">${alarm}${schnellPanel()}${karteWahl}${wellenBox(g.id)}${wasJetzt(p)}</aside>
     </div>
-    <div class="panel"><details><summary>Mitgliederliste von ${esc(g.name)} (Tabelle)</summary>${galaxieTabelle(g.id)}</details></div>`;
+    ${g.id === p.galaxie ? taktikSeite() : `<div class="panel"><details><summary>Mitgliederliste von ${esc(g.name)} (Tabelle)</summary>${galaxieTabelle(g.id)}</details></div>`}`;
   }
 
   // ---------------- Allianz [N] ----------------
@@ -1535,10 +1535,10 @@
     const rob = p.roboter.metall + p.roboter.kristall;
     switch (key) {
       case 'kommandozentrale': return `${st} % der Roboter jedes Mitglieds sind vor Kapern geschützt, zusätzlich zu den ersten ${zahl(C.GESCHUETZTE_ROBOTER)}. Bei dir: ${zahl(Math.floor(rob * st / 100))} Roboter mehr geschützt.` + zu('planet', 'Auf meinem Planeten ansehen');
-      case 'taktikzentrum': return 'Im Taktikschirm siehst du bei jedem Mitglied, ob seine Schiffe zu Hause oder unterwegs sind, mit Flugzeit.' + zu('taktik', 'Zum Taktikschirm');
-      case 'operationszentrale': return 'Im Taktikschirm siehst du jetzt auch, wer eure Mitglieder angreift oder verteidigt, mit Restflugzeit.' + zu('taktik', 'Zum Taktikschirm');
+      case 'taktikzentrum': return 'In der Übersicht (Taktik) siehst du bei jedem Mitglied, ob seine Schiffe zu Hause oder unterwegs sind, mit Flugzeit.' + zu('meinegalaxie', 'Zur Übersicht');
+      case 'operationszentrale': return 'In der Übersicht siehst du jetzt auch, wer eure Mitglieder angreift oder verteidigt, mit Restflugzeit.' + zu('meinegalaxie', 'Zur Übersicht');
       case 'fuehrungssystem': return 'Schiffe, Flottenstärke und Geschütze aller Mitglieder sind in der Galaxieübersicht offen, nicht mehr verschwommen.' + zu('meinegalaxie', 'Zur Galaxieübersicht');
-      case 'relaisstation': return 'Im Taktikschirm: „Nachricht an die gesamte Galaxie senden“.' + zu('taktik', 'Zum Taktikschirm');
+      case 'relaisstation': return 'In der Übersicht: „Nachricht an die gesamte Galaxie senden“.' + zu('meinegalaxie', 'Zur Übersicht');
       case 'datenbank': return 'Die Scans aller Mitglieder zählen für alle: in der Galaxieübersicht und unter Aufklärung.' + zu('aufklaerung', 'Zur Aufklärung');
       case 'kommunikation': return 'Die Allianzchefs können einen Rundbrief an alle Mitglieder schicken (Allianzseite).';
       case 'kommunikation_komplex': return 'Allianzforum und Allianzchat sind offen.' + zu('allianzforum', 'Zum Allianzforum');
@@ -1744,7 +1744,7 @@
           <p class="klein">Mitglieder reichen Kampfberichte ein (unter Kampfberichte). Die Galaxiekasse übernimmt bis zu 80 %, die Allianzkasse bis zu 20 % der Verluste vor der Reparatur. Der Kassenchef gibt frei, dann hebt der Spieler selbst ab.</p>
           <h3>Eingereichte Kampfberichte (80 %)</h3>${antraegeHtml('galaxie')}</div>
       </div>
-      <div class="panel"><p>${ic('kampf')} Was die Gebäude freischalten, siehst du im <b>Taktikschirm</b>. <button data-a="reiter" data-w="taktik">Zum Taktikschirm</button></p></div>`;
+      <div class="panel"><p>${ic('kampf')} Was die Gebäude freischalten, siehst du in der <b>Übersicht</b> unter der Karte. <button data-a="reiter" data-w="meinegalaxie">Zur Übersicht</button></p></div>`;
   }
 
   // ---------------- Taktikschirm nach GN-Ingame-Hilfe [GN] ----------------
@@ -1799,14 +1799,14 @@
       <p><input type="text" id="gRbBetreff" placeholder="Betreff" class="breit"></p><p><textarea id="gRbText" rows="3" placeholder="Text an die ganze Galaxie"></textarea></p><button data-a="galrundbrief">An alle schicken</button></details>`
       : `<p class="leise klein">🔒 Nachricht an die gesamte Galaxie: braucht die ${esc(C.GALAXIE_GEBAEUDE.relaisstation.name)}.</p>`;
     const stufe = (k, frei, was) => `<span class="tk-stufe ${frei ? 'an' : ''}" title="${esc(was)}">${tic(k)} ${esc(C.GALAXIE_GEBAEUDE[k].name)}${frei ? ' ✓' : ' 🔒'}</span>`;
-    return `${S.sabotageAktiv(s, g, 'lagebild') ? `<div class="panel sab-alarm"><b>${ic('alarm')} Lagebild gestört:</b> Taktikzentrum und Operationszentrale sind sabotiert, noch ${tickText(g.sabotage.lagebild.bis - s.tick)}.</div>` : ''}<div class="panel"><div class="tk-stufen">${stufe('taktikzentrum', tz, 'Greift an / Verteidigt mit Zeit')}${stufe('operationszentrale', oz, 'Wird angegriffen / Wird verteidigt mit Zeit')}${stufe('fuehrungssystem', fs, 'Flottenstärke, Orbitalgeschütze, Roboter; Klick auf die Zahl zeigt die Einheiten')}${stufe('relaisstation', rs, 'Nachricht an die gesamte Galaxie')}
+    return `${S.sabotageAktiv(s, g, 'lagebild') ? `<div class="panel sab-alarm"><b>${ic('alarm')} Lagebild gestört:</b> Taktikzentrum und Operationszentrale sind sabotiert, noch ${tickText(g.sabotage.lagebild.bis - s.tick)}.</div>` : ''}<div class="panel tk-kopf"><h2>${ic('kampf')} Taktik deiner Galaxie</h2><div class="tk-stufen">${stufe('taktikzentrum', tz, 'Greift an / Verteidigt mit Zeit')}${stufe('operationszentrale', oz, 'Wird angegriffen / Wird verteidigt mit Zeit')}${stufe('fuehrungssystem', fs, 'Flottenstärke, Orbitalgeschütze, Roboter; Klick auf die Zahl zeigt die Einheiten')}${stufe('relaisstation', rs, 'Nachricht an die gesamte Galaxie')}
         <button class="mini" data-a="reiter" data-w="gebaeude">Gebäude bauen</button></div>
-        <p class="leise klein">Ohne Gebäude siehst du nur Sektor, Name und Punkte. Jedes Gebäude schaltet Spalten frei (🔒 = fehlt noch). * = gerade aktiv.</p></div>
+        <p class="leise klein">Übersicht und Taktikschirm sind jetzt eins: oben die Karte, hier die Tabellen. Ohne Gebäude siehst du nur Sektor, Name und Punkte. Jedes Gebäude schaltet Spalten frei (🔒 = fehlt noch). * = gerade aktiv. <span class="platz">Lesart</span></p></div>
       <div class="panel"><h2>Flottenbewegungen</h2><div class="overflow"><table class="tk-tab">
         <tr><th>Sektor</th><th>Kommandant</th><th>Greift an</th><th class="z">Zeit</th><th>Verteidigt</th><th class="z">Zeit</th><th>Wird angegriffen von</th><th class="z">Zeit</th><th>Wird verteidigt von</th><th class="z">Zeit</th></tr>${bewegung}</table></div>${relais}</div>
       <div class="panel"><h2>Galaxiemitglieder</h2><div class="overflow"><table class="tk-tab">
         <tr><th>Sektor</th><th>Kommandant</th><th class="z">Punkte</th><th class="z">Flottenstärke</th><th class="z">Orbitalgeschütze</th><th class="z">Roboter [Metall/Kristall]</th></tr>${mitglieder}
-        ${fuss('Gesamt:', summe)}${fuss('Durchschnitt:', schnitt)}</table></div>${relais.replace('id="gRbBetreff"', 'id="gRbBetreff2"').replace('id="gRbText"', 'id="gRbText2"').replace('data-a="galrundbrief"', 'data-a="galrundbrief" data-w="2"')}</div>
+        ${fuss('Gesamt:', summe)}${fuss('Durchschnitt:', schnitt)}</table></div></div>
       <p class="leise klein">Wie in GN: Flottenstärke = Zahl der Schiffe, Orbitalgeschütze = Zahl der Geschütze. Statt Extraktoren stehen hier die Bergbauroboter. Asteroiden gibt es bei uns nicht (Entscheidung: keine Obergrenze). Aktiv = hat in diesem oder dem letzten Tick etwas getan. <span class="platz">Lesart</span></p>`;
   }
 
@@ -3079,15 +3079,15 @@
     const fokus = document.activeElement && document.activeElement.id;
     if (!s.spieler[ich]) ich = Object.keys(s.spieler)[0];
     gesehenSetzen(reiter);
+    if (reiter === 'taktik') reiter = 'meinegalaxie'; // [N] Taktikschirm ist jetzt Teil der Übersicht
     document.getElementById('kopf').innerHTML = kopf();
     document.getElementById('reiter').innerHTML = menue();
-    const seiten = { allianz: allianzSeite, allianzforum: () => { forumBereich = 'allianz'; return forumSeite(); }, gebaeude: gebaeudeSeite, taktik: taktikSeite, ranglisten: ranglistenSeite, kommandeur: kommandeurSeite, bonusgalaxien: bonusSeite, hilfe: hilfeSeite, planet, konstruktion: () => techSeite('gebaeude'), forschung: () => techSeite('forschung'), techbaum: techbaumSeite, einsatzplaner: planerSeite, sabotage: sabotageSeite, expeditionen: expeditionSeite, entwicklung: entwicklungSeite, meinegalaxie: meineGalaxie, aufklaerung: aufklaerungSeite, briefe: briefeSeite, verwaltung: verwaltungSeite, forum: () => { forumBereich = 'galaxie'; return forumSeite(); }, bauen, flotte, galaxien, berichte, kampf: kampfSeite, rechner: rechnerSeite, test: testSeite, werte: werteSeite, neu: neuSeite };
+    const seiten = { allianz: allianzSeite, allianzforum: () => { forumBereich = 'allianz'; return forumSeite(); }, gebaeude: gebaeudeSeite, taktik: meineGalaxie, ranglisten: ranglistenSeite, kommandeur: kommandeurSeite, bonusgalaxien: bonusSeite, hilfe: hilfeSeite, planet, konstruktion: () => techSeite('gebaeude'), forschung: () => techSeite('forschung'), techbaum: techbaumSeite, einsatzplaner: planerSeite, sabotage: sabotageSeite, expeditionen: expeditionSeite, entwicklung: entwicklungSeite, meinegalaxie: meineGalaxie, aufklaerung: aufklaerungSeite, briefe: briefeSeite, verwaltung: verwaltungSeite, forum: () => { forumBereich = 'galaxie'; return forumSeite(); }, bauen, flotte, galaxien, berichte, kampf: kampfSeite, rechner: rechnerSeite, test: testSeite, werte: werteSeite, neu: neuSeite };
     // Jeder Bereich bekommt seinen eigenen Kopf mit Symbol und Farbe
     const KOEPFE = {
       allianz: ['allianz', '#C9B8F5', 'Allianz', 'Bis zu 6 Galaxien, eigene Chefs, Kasse und Gebäude'],
       allianzforum: ['forum', '#C9B8F5', 'Allianzforum', 'Nur für Mitglieder der Allianz (braucht das Komplexe Kommunikationsnetzwerk)'],
-      gebaeude: ['t-station', '#A8E0C8', 'Galaxiegebäude & Kasse', 'Gebaut aus der Galaxiekasse, schalten Spalten im Taktikschirm frei'],
-      taktik: ['kampf', '#9FDDF5', 'Taktikschirm', 'Wo eure Schiffe sind, wer angreift und verteidigt'],
+      gebaeude: ['t-station', '#A8E0C8', 'Galaxiegebäude & Kasse', 'Gebaut aus der Galaxiekasse, schalten Spalten in der Übersicht frei'],
       ranglisten: ['punkte', '#9FDDF5', 'Ranglisten', 'Allianzen, Galaxien und Spieler im Vergleich'],
       kommandeur: ['t-kommandeur', '#4CC9F0', 'Flottenkommandant', 'Sammelt Erfahrung in Kämpfen. Je Level ein Fähigkeitspunkt, für alles reicht es nicht'],
       bonusgalaxien: ['t-flagge', '#F5C542', 'Bonusgalaxien', 'Tauchen zufällig auf. Wer sie hält, bekommt mit seiner ganzen Galaxie einen Bonus'],
