@@ -934,3 +934,16 @@ svg.gb.gb-gross { width: 40px; height: 40px; vertical-align: middle; margin-righ
 .pl-schiffe label { display: flex; align-items: center; gap: 6px; font-size: 13px; }
 .pl-schiffe input { width: 80px; margin-left: auto; }
 .bq-mini { font-size: 11px; color: #FFE08A; }
+
+/* Expeditionen [N] */
+.ex-teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin: 8px 0; }
+.ex-team { border: 1px solid #22344A; border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
+.ex-team.frei { border-color: rgba(95,211,141,.5); }
+.ex-team.unterwegs { border-color: rgba(76,201,240,.5); }
+.ex-team.neu { border-style: dashed; }
+.ex-ziele { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 10px; }
+.ex-ziel { border: 1px solid #22344A; border-radius: 8px; padding: 10px; }
+.ex-ziel h3 { margin: 0 0 6px; }
+.ex-ziel p { margin: 4px 0; }
+.ex-fund { display: flex; justify-content: space-between; gap: 12px; align-items: center; border: 1px solid rgba(255,224,138,.4); border-radius: 8px; padding: 10px; margin: 8px 0; }
+.ex-gesperrt { text-align: center; }

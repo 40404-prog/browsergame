@@ -64,6 +64,24 @@
       { id: 'maktol', abschnitt: 'Meilenstein', name: "Mak'Tol Werften", art: 'tech', key: 'maktol_werften', gross: true },
       { id: 'schiffe', abschnitt: 'Meilenstein', name: 'Alle Schiffstypen gebaut', art: 'alle', liste: ['ikarus', 'ajax', 'jason', 'odysseus', 'leonidas', 'prometheus', 'atlas', 'agamemnon', 'patroklos', 'autolykos'], gross: true },
     ],
+    // [N] Expeditionen (Nuter, 04.12.2026): Brücke für die Anfangsbauzeit, sie bringen Schiffe.
+    // Freigeschaltet durch das Artefakt „Sternentor“, gefunden scheinbar zufällig nach der ersten Metallmine.
+    // Mehr gleichzeitige Expeditionen durch zusätzlich eingestellte Teams. Alle Zahlen [PLATZHALTER].
+    STERNENTOR_FUND_TICKS: [2, 12], // [PLATZHALTER] so viele Ticks nach der ersten Metallmine
+    EXP_TEAMS: ['Aurora', 'Boreas', 'Cygnus', 'Draco', 'Eridanus'], // [N] 1 bis 5 Teams; Namen [Lesart]
+    EXP_TEAM_KOSTEN: [0, 20000, 60000, 150000, 400000], // [PLATZHALTER] Metall und Kristall je eingestelltem Team
+    // [N] nah/mittel/fern: je weiter, desto bessere Schiffe, länger, mehr Risiko für die Begleitflotte.
+    EXP_ZIELE: {
+      nah: { name: 'Nah', dauer: 8, wert: 30000, verlustMax: 0.05, fundChance: 0.05, schiffe: ['ikarus', 'ajax', 'patroklos', 'autolykos'] },
+      mittel: { name: 'Mittel', dauer: 24, wert: 120000, verlustMax: 0.15, fundChance: 0.10, schiffe: ['jason', 'odysseus', 'atlas'] },
+      fern: { name: 'Fern', dauer: 48, wert: 400000, verlustMax: 0.30, fundChance: 0.20, schiffe: ['leonidas', 'prometheus'] },
+    }, // [PLATZHALTER] dauer in Ticks, wert = Rohstoffwert des Funds, verlustMax = höchster Verlust der Begleitflotte
+    // [N] Nur Brücke für den Anfang: der Ertrag sinkt mit den eigenen Punkten.
+    EXP_PUNKTE_NULL: 10000000, // [PLATZHALTER] bei so vielen Punkten nur noch der Mindestertrag
+    EXP_MIN_FAKTOR: 0.1, // [PLATZHALTER]
+    // [N] Umkämpfte Fundorte (Wrackfeld, verlassene Flotte), für alle sichtbar. Wer zuerst da ist, holt sie.
+    FUNDORT_WERT_FAKTOR: 3, // [PLATZHALTER] Fundort = so viel mal der Wert eines normalen Funds dieses Ziels
+    FUNDORT_OFFEN: 96, // [PLATZHALTER] so viele Ticks bleibt ein Fundort sichtbar
     GALAXIE_NAME_MIN: 3, GALAXIE_NAME_MAX: 30, // [Lesart]
 
     // ---------------------------------------------------------------

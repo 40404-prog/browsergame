@@ -893,6 +893,7 @@ pruefe('[N] Angriffe auf Galaxiemitglieder erst mit der Operationszentrale sicht
 pruefe('[N] Kommandant legt Galaxiename und Bild aus der Auswahl fest', () => {
   const { s, a, b } = zweiGalaxien();
   const g = s.galaxien.find((x) => x.id === a.galaxie); g.kommandant = a.id;
+  s.galaxien.find((x) => x.id === b.galaxie).kommandant = null;
   assert.throws(() => S.galaxieGestalten(s, b.id, 'Fremd', 'stern'), /Kommandant/);
   assert.throws(() => S.galaxieGestalten(s, a.id, 'Nord', 'eigenesbild'), /Auswahl/);
   assert.throws(() => S.galaxieGestalten(s, a.id, 'ab', 'stern'), /Zeichen/);
@@ -982,6 +983,61 @@ pruefe('[N] Einsatzplaner: gemeinsame Ankunft, Abflug je Teilnehmer, automatisch
   assert.throws(() => S.planLoeschen(s, c.id, plan.id), /angelegt/);
   S.planLoeschen(s, a.id, plan.id);
   assert.ok(!S.planeFuer(s, a.id).length);
+});
+
+pruefe('[N] Sternentor: nach der ersten Metallmine gefunden, schaltet Expeditionen frei', () => {
+  const { s, a } = zweiGalaxien();
+  assert.throws(() => S.expeditionStarten(s, a.id, 'nah', { jason: 1 }), /Sternentor/);
+  a.tech.metallmine = false; a.konstruktion = { key: 'metallmine', start: s.tick, fertig: s.tick + 1 };
+  S.tick(s);
+  assert.ok(a.sternentorFund >= s.tick + C.STERNENTOR_FUND_TICKS[0] - 1 && a.sternentorFund <= s.tick + C.STERNENTOR_FUND_TICKS[1]);
+  while (!a.sternentor) S.tick(s);
+  assert.strictEqual(S.expTeams(a), 1);
+  assert.ok(s.briefe.some((b) => b.an === a.id && /Sternentor/.test(b.betreff)));
+});
+
+pruefe('[N] Expedition: Begleitflotte nötig, bringt Schiffe, Risiko, Teams begrenzen', () => {
+  const { s, a } = zweiGalaxien();
+  a.sternentor = { gefunden: 0 }; a.expTeams = 1; a.einheiten.jason = 100;
+  assert.throws(() => S.expeditionStarten(s, a.id, 'nah', {}), /Begleitflotte/);
+  const x = S.expeditionStarten(s, a.id, 'fern', { jason: 100 });
+  assert.strictEqual(a.einheiten.jason, 0, 'Begleitflotte ist weg');
+  assert.throws(() => S.expeditionStarten(s, a.id, 'nah', { jason: 0, odysseus: 0 }), /Teams|Begleitflotte/);
+  a.einheiten.ikarus = 5;
+  assert.throws(() => S.expeditionStarten(s, a.id, 'nah', { ikarus: 5 }), /Teams/);
+  a.metall = a.kristall = 1e7;
+  assert.strictEqual(S.teamEinstellen(s, a.id), C.EXP_TEAMS[1]);
+  S.expeditionStarten(s, a.id, 'nah', { ikarus: 5 });
+  const vorher = Object.fromEntries(Object.entries(a.einheiten));
+  while (S.expeditionenVon(s, a.id).length) S.tick(s);
+  const neu = Object.keys(a.einheiten).filter((t) => a.einheiten[t] > vorher[t] && t !== 'jason' && t !== 'ikarus');
+  assert.ok(C.EXP_ZIELE.fern.schiffe.some((t) => a.einheiten[t] > (vorher[t] || 0)) || neu.length, 'Schiffe gefunden');
+  assert.ok(a.einheiten.jason >= Math.ceil(100 * (1 - C.EXP_ZIELE.fern.verlustMax)) - 1 && a.einheiten.jason <= 100, 'Verlust höchstens verlustMax');
+  assert.ok((s.expBestenliste || []).length >= 2, 'Rangliste der Funde');
+  void x;
+});
+
+pruefe('[N] Expedition: Ertrag sinkt mit den eigenen Punkten', () => {
+  const { s, a } = zweiGalaxien();
+  const f1 = S.expFaktor(s, a.id);
+  a.metall += 1e9; a.roboter.metall += 1e5;
+  const f2 = S.expFaktor(s, a.id);
+  assert.ok(f2 <= f1 && f2 >= C.EXP_MIN_FAKTOR);
+});
+
+pruefe('[N] Fundort: wer zuerst da ist, holt ihn; gleichzeitig = Kampf', () => {
+  const { s, a, b } = zweiGalaxien();
+  for (const p of [a, b]) { p.sternentor = { gefunden: 0 }; p.expTeams = 1; }
+  s.fundorte = [{ id: 'foX', name: 'Wrackfeld X', ziel: 'nah', schiffe: { jason: 10 }, finder: a.id, seit: s.tick, bis: s.tick + 500, weg: false }];
+  a.einheiten.odysseus = 50; b.einheiten.ikarus = 10;
+  S.fundortAnfliegen(s, a.id, 'foX', { odysseus: 50 });
+  S.fundortAnfliegen(s, b.id, 'foX', { ikarus: 10 });
+  const ja = a.einheiten.jason;
+  while ((s.expeditionen || []).length) S.tick(s);
+  assert.strictEqual(a.einheiten.jason, ja + 10, 'die stärkere Flotte holt den Fund');
+  assert.ok(s.fundorte[0].weg);
+  assert.ok(s.briefe.some((x) => x.an === b.id && /Kampf am Fundort/.test(x.betreff)));
+  assert.throws(() => S.fundortAnfliegen(s, a.id, 'foX', { odysseus: 1 }), /nicht mehr/);
 });
 
 pruefe('[N] Steuer für Metall und Kristall getrennt, je höchstens 40 %', () => {

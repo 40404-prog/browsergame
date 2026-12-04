@@ -191,13 +191,13 @@
     ['G', 'Galaxie', '#9FDDF5', [['meinegalaxie', 'Übersicht'], ['ranglisten', 'Ranglisten'], ['bonusgalaxien', 'Bonusgalaxien'], ['taktik', 'Taktikschirm'], ['verwaltung', 'Verwaltung & Wahl'], ['gebaeude', 'Gebäude & Kasse'], ['forum', 'Forum']]],
     ['A', 'Allianz', '#C9B8F5', [['allianz', 'Allianz & Verwaltung'], ['allianzforum', 'Allianzforum']]],
     ['P', 'Mein Planet', '#A8E0C8', [['planet', 'Gebäude & Roboter'], ['konstruktion', 'Konstruktion'], ['forschung', 'Forschung'], ['techbaum', 'Technologiebaum'], ['bauen', 'Einheiten bauen'], ['entwicklung', 'Entwicklung']]],
-    ['F', 'Flotten', '#4CC9F0', [['flotte', 'Flottenübersicht'], ['einsatzplaner', 'Einsatzplaner'], ['kommandeur', 'Flottenkommandant']]],
+    ['F', 'Flotten', '#4CC9F0', [['flotte', 'Flottenübersicht'], ['einsatzplaner', 'Einsatzplaner'], ['expeditionen', 'Expeditionen'], ['kommandeur', 'Flottenkommandant']]],
     ['S', 'Aufklärung', '#9FDDF5', [['aufklaerung', 'Scannen & Scanschutz']]],
     ['N', 'Nachrichten', '#E8E3B0', [['briefe', 'Nachrichtenfach'], ['chat', 'Chat']]],
     ['K', 'Kampf', '#FF9F43', [['kampf', 'Kampf ansehen'], ['berichte', 'Kampfberichte'], ['rechner', 'Kampfrechner']]],
     ['W', 'Werkzeuge', '#9AA8C4', [['hilfe', 'Hilfe'], ['galaxien', 'Alle Galaxien (Liste)'], ['test', 'Testwerkzeuge'], ['werte', 'Werte'], ['neu', 'Neues Spiel']]],
   ];
-  const MSYM = { allianz: 'allianz', allianzforum: 'forum', gebaeude: 't-station', kommandeur: 't-kommandeur', meinegalaxie: 'galaxie', bonusgalaxien: 't-flagge', taktik: 'kampf', ranglisten: 'punkte', verwaltung: 'wahl', forum: 'forum', planet: 'planet', konstruktion: 'bau', forschung: 'forschung', techbaum: 't-labor', bauen: 'u-hektor', einsatzplaner: 'uhr', entwicklung: 'punkte', flotte: 'flotte',
+  const MSYM = { allianz: 'allianz', allianzforum: 'forum', gebaeude: 't-station', kommandeur: 't-kommandeur', meinegalaxie: 'galaxie', bonusgalaxien: 't-flagge', taktik: 'kampf', ranglisten: 'punkte', verwaltung: 'wahl', forum: 'forum', planet: 'planet', konstruktion: 'bau', forschung: 'forschung', techbaum: 't-labor', bauen: 'u-hektor', einsatzplaner: 'uhr', expeditionen: 'galaxie', entwicklung: 'punkte', flotte: 'flotte',
     aufklaerung: 'scan', briefe: 'brief', kampf: 'kampf', berichte: 'kampf', rechner: 'punkte', hilfe: 'werkzeug', galaxien: 'galaxie', test: 'werkzeug', werte: 'punkte', neu: 'werkzeug' };
   const MENUE = 'browsergame-prototyp-menue2';
   let menueZustand = (() => { try { return JSON.parse(localStorage.getItem(MENUE)) || null; } catch (e) { return null; } })() || { offen: true, auf: { G: true, P: true, S: true, N: true, K: true } };
@@ -256,9 +256,10 @@
     const ungelesen = S.posteingang(s, ich).filter((b) => !b.gelesen).length;
     const nBonus = S.seltenePosten(s).length;
     const qAb = s.spieler[ich] ? S.bauquests(s, ich).filter((q) => q.status === 'abholbar') : [];
+    const nFund = (s.fundorte || []).filter((f) => !f.weg).length;
     const nQuestT = qAb.filter((q) => q.art === 'tech').length, nQuestE = qAb.length - nQuestT;
     const kInfo = S.kommandeurInfo(s.spieler[ich]);
-    const extra = { kommandeur: kInfo.frei > 0 ? kInfo.frei + ' Punkt' + (kInfo.frei > 1 ? 'e' : '') : '', bonusgalaxien: nBonus ? nBonus + ' offen' : '', briefe: ungelesen ? ungelesen + ' neu' : '', berichte: zahlBerichte || '', forum: themen ? themen + (themen === 1 ? ' Thema' : ' Themen') : '', konstruktion: nQuestT ? 'Belohnung' : '', bauen: nQuestE ? 'Belohnung' : '' };
+    const extra = { kommandeur: kInfo.frei > 0 ? kInfo.frei + ' Punkt' + (kInfo.frei > 1 ? 'e' : '') : '', bonusgalaxien: nBonus ? nBonus + ' offen' : '', briefe: ungelesen ? ungelesen + ' neu' : '', berichte: zahlBerichte || '', forum: themen ? themen + (themen === 1 ? ' Thema' : ' Themen') : '', expeditionen: nFund ? nFund + ' Fundort' + (nFund > 1 ? 'e' : '') : '', konstruktion: nQuestT ? 'Belohnung' : '', bauen: nQuestE ? 'Belohnung' : '' };
     const neu = neuigkeiten();
     if (ungelesen) neu.briefe = { text: ungelesen + ' neu', art: 'info' };
     if (kInfo.frei > 0) neu.kommandeur = { text: extra.kommandeur, art: 'gold' };
@@ -2321,6 +2322,58 @@
       <g class="vhover" hidden><line class="vkreuz" y1="${O}" y2="${H - U}"/><circle r="4" class="vpt"/></g>
       <rect x="${L}" y="0" width="${W - L - R}" height="${H - U}" fill="transparent" class="vfang"/></svg>`;
   }
+  // ---------------- Expeditionen [N] ----------------
+  function expeditionSeite() {
+    const p = s.spieler[ich];
+    const fundorte = (s.fundorte || []).filter((f) => !f.weg);
+    const besten = (s.expBestenliste || []).slice(0, 10);
+    const bestenHtml = `<div class="panel"><h2>Beste Funde der Runde</h2>${besten.length ? `<table class="rang"><tr><th class="z">#</th><th>Spieler</th><th>Fund</th><th>Ziel</th><th class="z">Wert</th></tr>${besten.map((x, i) => `<tr class="${x.spieler === ich ? 'rang-eigen' : ''}"><td class="z">${i + 1}</td><td>${esc(x.name)}</td><td>${esc(x.wie)}</td><td>${esc(C.EXP_ZIELE[x.ziel].name)}</td><td class="z"><b>${zahl(x.wert)}</b></td></tr>`).join('')}</table>` : '<p class="leise">Noch keine Funde.</p>'}</div>`;
+    if (!p.sternentor) {
+      return `<div class="panel abschnitt ex-gesperrt"><h2>Kein Sternentor</h2>
+        <p>${p.tech.metallmine ? 'Deine Arbeiter graben noch für die Metallmine. Vielleicht stoßen sie dabei auf etwas …' : 'Bau zuerst deine erste Metallmine. Beim Graben findet man manchmal Erstaunliches.'}</p>
+        <p class="leise klein">Expeditionen öffnet das Sternentor, ein Artefakt. Es wird scheinbar zufällig gefunden, kurz nachdem die erste Metallmine steht.</p></div>
+        ${fundorte.length ? `<div class="panel"><h2>Fundorte (${fundorte.length})</h2><p class="leise">Andere haben Fundorte entdeckt. Erreichen kannst du sie nur durch ein Sternentor.</p></div>` : ''}${bestenHtml}`;
+    }
+    const meine = S.expeditionenVon(s, ich);
+    const teams = S.expTeams(p);
+    const teamZeilen = C.EXP_TEAMS.slice(0, teams).map((name, i) => {
+      const x = meine.find((y) => y.art === 'expedition' && y.team === i);
+      return `<div class="ex-team ${x ? 'unterwegs' : 'frei'}"><b>Team ${esc(name)}</b><span class="klein">${x ? `${esc(C.EXP_ZIELE[x.ziel].name)} · zurück in ${tickText(x.ende - s.tick)}<br><span class="leise">${einheitenText(x.begleitung)}</span>` : '<span class="gut">bereit</span>'}</span></div>`;
+    }).join('');
+    const naechstes = teams < C.EXP_TEAMS.length ? `<div class="ex-team neu"><b>Team ${esc(C.EXP_TEAMS[teams])}</b><span class="klein">${zahl(C.EXP_TEAM_KOSTEN[teams])} Metall und Kristall</span><button data-a="exteam" class="mini">Einstellen</button></div>` : '';
+    const freiT = C.EXP_TEAMS.slice(0, teams).some((n, i) => !meine.some((y) => y.art === 'expedition' && y.team === i));
+    const schiffe = C.SCHIFFE.filter((t) => (p.einheiten[t] || 0) > 0);
+    const f = S.expFaktor(s, ich);
+    const zielKarte = ([k, z]) => `<div class="ex-ziel">
+      <h3>${esc(z.name)}</h3>
+      <p class="klein">${ic('uhr')} ${tickText(z.dauer)} hin und zurück</p>
+      <p class="klein">Fund: Schiffe im Wert von etwa <b>${zahl(Math.floor(z.wert * f))}</b><br><span class="leise">${z.schiffe.map((t) => uic(t) + ' ' + esc(E[t].name)).join(', ')}</span></p>
+      <p class="klein">Risiko: bis <b>${Math.round(z.verlustMax * 100)} %</b> der Begleitflotte · Fundort-Chance ${Math.round(z.fundChance * 100)} %</p>
+      <button data-a="exstart" data-w="${k}" ${freiT && schiffe.length ? '' : 'disabled'}>${esc(z.name)} starten</button></div>`;
+    const begleit = schiffe.length ? `<div class="pl-schiffe">${schiffe.map((t) => `<label>${uic(t)} ${esc(E[t].name)} <input type="number" min="0" max="${p.einheiten[t]}" value="0" data-exbegleit="${t}"> <span class="leise klein">/ ${zahl(p.einheiten[t])}</span></label>`).join('')}</div>`
+      : '<p class="schlecht klein">Keine Schiffe im Orbit. Jede Expedition braucht eine Begleitflotte.</p>';
+    const bergungen = meine.filter((x) => x.art === 'bergung');
+    const fundHtml = fundorte.map((fo) => {
+      const z = C.EXP_ZIELE[fo.ziel];
+      const unterwegs = (s.expeditionen || []).filter((x) => x.art === 'bergung' && x.fundort === fo.id && x.ankunft > s.tick).length;
+      return `<div class="ex-fund"><div><b>${esc(fo.name)}</b> <span class="leise klein">${esc(z.name)} · entdeckt von ${personName(fo.finder)} · noch ${tickText(fo.bis - s.tick)} sichtbar</span><br>
+        ${Object.entries(fo.schiffe).map(([t, n]) => `${uic(t)} <b>${zahl(n)}</b> ${esc(E[t].name)}`).join(' ')} <span class="leise klein">(Wert ${zahl(Object.entries(fo.schiffe).reduce((a, [t, n]) => a + n * S.kosten(t), 0))})</span>
+        <br><span class="klein">${unterwegs ? `<span class="warn">${unterwegs} Flotte(n) unterwegs dorthin</span>` : '<span class="leise">noch niemand unterwegs</span>'} · Flugzeit ${tickText(z.dauer)}</span></div>
+        <button data-a="exfund" data-w="${fo.id}" ${schiffe.length ? '' : 'disabled'}>Hinfliegen</button></div>`;
+    }).join('');
+    return `<div class="panel abschnitt"><h2>${ic('galaxie')} Sternentor <span class="leise klein">gefunden ${spielzeit(p.sternentor.gefunden)}</span></h2>
+        <div class="ex-teams">${teamZeilen}${naechstes}</div>
+        <p class="leise klein">Je Team eine Expedition zur gleichen Zeit, bis zu ${C.EXP_TEAMS.length} Teams. Der Ertrag sinkt mit deinen Punkten (gerade ${Math.round(f * 100)} %), Expeditionen sind eine Brücke für den Anfang. Alle Zahlen sind Platzhalter. <span class="platz">Platzhalter</span></p></div>
+      <div class="panel abschnitt"><h2>Begleitflotte</h2>${begleit}
+        <p class="leise klein">Gilt für die Expedition und für Fundorte. Die Schiffe sind unterwegs, bis sie zurück sind. <span class="platz">Lesart</span></p>
+        <div class="ex-ziele">${Object.entries(C.EXP_ZIELE).map(zielKarte).join('')}</div></div>
+      <div class="panel abschnitt"><h2>Fundorte <span class="leise">(${fundorte.length}, für alle sichtbar)</span></h2>
+        ${fundHtml || '<p class="leise">Gerade kein Fundort. Manche Expeditionen entdecken ein Wrackfeld oder eine verlassene Flotte.</p>'}
+        ${bergungen.length ? `<p class="klein">Deine Bergungsflotten: ${bergungen.map((x) => `${einheitenText(x.begleitung)} → ${x.ankunft > s.tick ? 'Ankunft in ' + tickText(x.ankunft - s.tick) : 'zurück in ' + tickText(x.ende - s.tick)}`).join(' · ')}</p>` : ''}
+        <p class="leise klein">Wer zuerst ankommt, holt den Fund. Kommen mehrere im selben Tick an, kämpfen sie einen Kampftick nach dem normalen Kampfsystem; wer danach die stärkste Flotte hat, holt ihn. <span class="platz">Lesart</span></p></div>
+      ${bestenHtml}`;
+  }
+
   // ---------------- Einsatzplaner [N] ----------------
   function planerSeite() {
     const p = s.spieler[ich];
@@ -2985,7 +3038,7 @@
     gesehenSetzen(reiter);
     document.getElementById('kopf').innerHTML = kopf();
     document.getElementById('reiter').innerHTML = menue();
-    const seiten = { allianz: allianzSeite, allianzforum: () => { forumBereich = 'allianz'; return forumSeite(); }, gebaeude: gebaeudeSeite, taktik: taktikSeite, ranglisten: ranglistenSeite, kommandeur: kommandeurSeite, bonusgalaxien: bonusSeite, hilfe: hilfeSeite, planet, konstruktion: () => techSeite('gebaeude'), forschung: () => techSeite('forschung'), techbaum: techbaumSeite, einsatzplaner: planerSeite, entwicklung: entwicklungSeite, meinegalaxie: meineGalaxie, aufklaerung: aufklaerungSeite, briefe: briefeSeite, verwaltung: verwaltungSeite, forum: () => { forumBereich = 'galaxie'; return forumSeite(); }, bauen, flotte, galaxien, berichte, kampf: kampfSeite, rechner: rechnerSeite, test: testSeite, werte: werteSeite, neu: neuSeite };
+    const seiten = { allianz: allianzSeite, allianzforum: () => { forumBereich = 'allianz'; return forumSeite(); }, gebaeude: gebaeudeSeite, taktik: taktikSeite, ranglisten: ranglistenSeite, kommandeur: kommandeurSeite, bonusgalaxien: bonusSeite, hilfe: hilfeSeite, planet, konstruktion: () => techSeite('gebaeude'), forschung: () => techSeite('forschung'), techbaum: techbaumSeite, einsatzplaner: planerSeite, expeditionen: expeditionSeite, entwicklung: entwicklungSeite, meinegalaxie: meineGalaxie, aufklaerung: aufklaerungSeite, briefe: briefeSeite, verwaltung: verwaltungSeite, forum: () => { forumBereich = 'galaxie'; return forumSeite(); }, bauen, flotte, galaxien, berichte, kampf: kampfSeite, rechner: rechnerSeite, test: testSeite, werte: werteSeite, neu: neuSeite };
     // Jeder Bereich bekommt seinen eigenen Kopf mit Symbol und Farbe
     const KOEPFE = {
       allianz: ['allianz', '#C9B8F5', 'Allianz', 'Bis zu 6 Galaxien, eigene Chefs, Kasse und Gebäude'],
@@ -3001,6 +3054,7 @@
       konstruktion: ['bau', '#A8E0C8', 'Konstruktion', 'Gebäude bauen, eins nach dem anderen'],
       forschung: ['forschung', '#A8E0C8', 'Forschung', 'Neue Technik freischalten'],
       techbaum: ['t-labor', '#A8E0C8', 'Technologiebaum', 'Alle Gebäude, Forschungen und Einheiten mit ihren Abhängigkeiten'],
+      expeditionen: ['galaxie', '#4CC9F0', 'Expeditionen', 'Durch das Sternentor: Teams holen Schiffe, Fundorte für alle sichtbar'],
       einsatzplaner: ['uhr', '#4CC9F0', 'Einsatzplaner', 'Gemeinsame Angriffe und Verteidigungen: ein Ziel, eine Ankunft, jeder sieht, wann er losfliegen muss'],
       entwicklung: ['punkte', '#A8E0C8', 'Entwicklung', 'Alles, was du über die Zeit sammelst: Punkte, Rang, Rohstoffe, Kämpfe, Beute'],
       bauen: ['u-hektor', '#A8E0C8', 'Einheiten bauen', 'Geschütze schützen deinen Planeten, Schiffe fliegen los'],
@@ -3055,6 +3109,7 @@
   }
 
   // ---------------- Knöpfe ----------------
+  const exBegleitung = () => { const e = {}; document.querySelectorAll('[data-exbegleit]').forEach((el) => { e[el.dataset.exbegleit] = Number(el.value) || 0; }); return e; };
   const AKTIONEN = {
     reiter: (w) => { reiter = w; zeichne(false); window.scrollTo(0, 0); },
     baumax: (t) => {
@@ -3137,6 +3192,9 @@
     }),
     daumen: (w) => { const [id, nr, d] = w.split('|'); versuche(() => S.forumBewerten(s, ich, forumKey(), id, Number(nr), Number(d))); },
     waehlen: (id) => versuche(() => S.waehle(s, ich, id || null), id ? 'Stimme abgegeben für ' + s.spieler[id].name + '.' : 'Stimme zurückgezogen.'),
+    exteam: () => versuche(() => S.teamEinstellen(s, ich), 'Neues Team eingestellt.'),
+    exstart: (w) => versuche(() => S.expeditionStarten(s, ich, w, exBegleitung()), 'Expedition gestartet.'),
+    exfund: (w) => versuche(() => S.fundortAnfliegen(s, ich, w, exBegleitung()), 'Bergungsflotte gestartet.'),
     planneu: () => versuche(() => S.planAnlegen(s, ich, { art: wert('plArt'), ziel: wert('plZiel'), ankunft: s.tick + Math.max(1, Math.round(Number(wert('plStunden')) * 60 / C.TICK_MINUTEN)), bereich: wert('plBereich'), notiz: wert('plNotiz') }), 'Plan angelegt. Alle Mitglieder wurden benachrichtigt.'),
     planzusagen: (w) => versuche(() => { const e = {}; document.querySelectorAll(`[data-plan="${w}"]`).forEach((el) => { e[el.dataset.typ] = Number(el.value) || 0; }); S.planZusagen(s, ich, w, e, document.getElementById('plAuto_' + w).checked); }, 'Zugesagt.'),
     planabsagen: (w) => versuche(() => S.planAbsagen(s, ich, w), 'Abgesagt.'),
