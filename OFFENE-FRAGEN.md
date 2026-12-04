@@ -11,8 +11,8 @@ Alle in `spiel/config.js`, markiert mit `[PLATZHALTER]`.
 |---|---|
 | Start-Rohstoffe | 300.000 Metall, 300.000 Kristall |
 | Start-Roboter | 30 Metall, 30 Kristall |
-| Kosten und Dauer aller Gebäude und Forschungen | 4.000 Metall + 4.000 Kristall × 1,45 je Stufe im Baum, 2 Ticks je Stufe |
-| Roboter-Preisformel | Grundpreis 1.000 Metall × (1 + 0,01 × globaler Durchschnitt) × 1,02 ^ eigene Roboter |
+| Kosten und Dauer aller Gebäude und Forschungen | 40.000 Metall + 40.000 Kristall × 1,5 je Stufe im Baum, 10 Ticks je Stufe (alles fertig nach etwa 32,8 Tagen, Ziel 5 Wochen [N]) |
+| Roboter-Preisformel | Grundpreis 1.000 Metall × (1 + 0,01 × globaler Durchschnitt) × 1,002 ^ eigene Roboter (0,2 % je Roboter entschieden [N], Grundpreis und Aufschlag Platzhalter) |
 | Neulingsrabatt | 50 % für die ersten 7 Tage |
 | Kaperquote je Kampftick | fest 3 % (du sagtest: etwa 2 bis 5 %, Formel offen) |
 | Kosten aller Einheiten | frei gewählt, außer Hektor 8.000 und Autolykos 2.500 (GN-Punkte); Aufteilung auf Metall/Kristall je zur Hälfte |
@@ -93,9 +93,8 @@ Noch meine Deutung [Lesart]:
   wichtig für die spätere „dynamische“ Kaperformel.
 - Beim Schutz der ersten 200: [Lesart] Die 3 % werden vom ganzen Bestand
   gerechnet und dann auf den Teil über 200 gekürzt (bei 205 Robotern höchstens 5).
-- Die Platzhalter-Preisformel (+2 % je eigenem Roboter, aufgezinst) wird bei 2.000 Robotern
-  astronomisch (über 10^17-fach). Die Formel muss beim Balancing anders werden, sonst erreicht
-  niemand die Ehre-Grenze.
+- Erledigt (04.12.2026): Die alte Formel (+2 % je eigenem Roboter) wurde bei 2.000 Robotern
+  astronomisch. Du hast 0,2 % entschieden.
 - Die Platzhalter-Kosten machen die Automatischen Minen sehr billig im Verhältnis
   zu ihrem Ertrag. Das ist beim Balancing zu ändern.
 
@@ -251,7 +250,7 @@ Lesarten:
 ## K. Abgleich mit der GN-Ingame-Hilfe und deinen GN-Screenshots (04.12.2026)
 
 Umgesetzt nach GN:
-- Taktikschirm wie im Screenshot „Galaxie Taktik“: Flottenbewegungen (greift an, verteidigt,
+- Taktikschirm wie im Screenshot „Galaxie Taktik“ (seit Runde 9 Teil der Übersicht, keine eigene Seite mehr): Flottenbewegungen (greift an, verteidigt,
   wird angegriffen von, wird verteidigt von, jeweils mit Zeit) und Galaxiemitglieder (Punkte,
   Flottenstärke, Orbitalgeschütze, Roboter) mit Gesamt und Durchschnitt. Ohne Gebäude nur Sektor,
   Name, Punkte. Taktikzentrum: greift an/verteidigt. Operationszentrale: wird angegriffen/verteidigt.
@@ -364,3 +363,10 @@ Bitte prüfen. Alles hier ist gebaut, aber so von mir ausgelegt oder mit Platzha
 - Rechtzeitig = spätestens 1 Tick vor dem Angriff da. Wer später kommt, kämpft im Rechner erst ab seiner Ankunft mit.
 - "Verteidigung mit der Galaxie planen" legt einen Einsatzplan an (Ankunft 1 Tick vor dem Angriff), alle in der Galaxie sehen ihn.
 - Alle/Keine: kleine Icons ⇈ und ∅, für alle Schiffe und je Schiffstyp (Flugfenster, Flottenseite, Expedition, Einsatzplaner).
+
+**Prüfung (04.12.2026 nachts): was sich geändert hat**
+- Simulierte Testspieler forschen zuerst auf die ersten Schiffe hin (vorher hatte nach 14 Tagen
+  niemand ein Schiff, weil sie immer das Billigste bauten) [Lesart]. Ohne Kommandant stimmen sie für den
+  stärksten Testspieler ihrer Galaxie [Lesart].
+- Verteidigungsgrenze 1/12 entfällt jetzt auch in der eigenen Allianz (Punkt 12, war nur für die Galaxie eingebaut).
+- Verschwundene Bonusgalaxien stehen nicht mehr in der Galaxienliste.

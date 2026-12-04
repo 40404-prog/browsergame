@@ -57,8 +57,8 @@ Oben siehst du deine Bergbauroboter (Gold), deinen Scanschutz, die Rohstoffe und
   Das Etikett zeigt die Ticks bis zur Ankunft, „3×“ heißt: drei Spieler gemeinsam.
   Planeten unter Angriff pulsieren rot. Das Pixel-Raumschiff ist der wertvollste Schiffstyp der Welle.
 - Klick auf einen Planeten zeigt rechts seine Karte: Roboter, Flotten, Knöpfe.
-- **Angreifen / Verteidigen**: rechts öffnet sich das Flugfenster. Schiffe wählen (Alle,
-  Hälfte, Keine), Ankunft sehen, bei Angriffen die **Kampfvorschau**, bei Verteidigung
+- **Angreifen / Verteidigen**: rechts öffnet sich das Flugfenster. Schiffe wählen (kleine
+  Icons ⇈ alle, ½ Hälfte, ∅ keine, auch je Schiffstyp), Ankunft sehen, bei Angriffen die **Kampfvorschau**, bei Verteidigung
   die Dauer (bis 24 Std). Die Kampfvorschau rechnet nur mit dem, was du über das Ziel
   weißt: Werte aus deinen Scans (oder eingefügten Scans) oder Zahlen, die du unter
   „Werte des Ziels“ selbst einträgst. Ohne Scan steht dort alles auf 0. Das Fenster sagt dir auch, ob du rechtzeitig zu einer laufenden
@@ -94,8 +94,9 @@ Oben siehst du deine Bergbauroboter (Gold), deinen Scanschutz, die Rohstoffe und
   Wenn Konstruktion, Forschung, Einheiten oder Galaxie- und Allianzgebäude fertig sind, kommt
   eine Nachricht (Reiter „Fertig gebaut“), dazu kurz ein Hinweis unten rechts.
   Chat unten rechts (Alle, Galaxie, privat); Blockieren.
-- **Übersicht (Taktik)** (unter Galaxie): wie in GN. Flottenbewegungen und Galaxiemitglieder mit Gesamt
-  und Durchschnitt. Jedes Galaxiegebäude schaltet Spalten frei, * = gerade aktiv.
+- **Übersicht** (unter Galaxie) ist zugleich der Taktikschirm: über der Liste die vier
+  Taktik-Gebäude (✓ oder 🔒) und Summe/Durchschnitt; in jeder Zeile, wohin die Flotten des
+  Spielers fliegen (mit Restzeit), * = gerade aktiv. Jedes Galaxiegebäude schaltet mehr frei.
 - **Ranglisten** (unter Galaxie): Top 10 und ganze Listen für Allianzen, Galaxien, Spieler.
   Admiral anklicken = Brief; Allianzname anklicken = Infoseite (mit Propagandazentrum).
 - **Allianz**: zusätzlich Präsentation (Motto, Beschreibung, Rekrutierung, Homepage) und
@@ -118,14 +119,16 @@ Oben siehst du deine Bergbauroboter (Gold), deinen Scanschutz, die Rohstoffe und
   alle Infos zum gewählten Spieler, je Scanart ein Block. Einen geteilten Scan kannst du
   einfügen. Auch in der eigenen Galaxie ist alles verschwommen, bis die Galaxiegebäude
   stehen (Taktikzentrum: Flotten, Führungssystem: Schiffe und Geschütze).
-- **Galaxie → Gebäude & Lagebild**: bei jedem fertigen Gebäude steht grün „Wirkt jetzt“
+  **Komplette Übersicht** (Knopf in der rechten Karte): alles über den Spieler auf einer Seite,
+  mit seinen Flottenbewegungen, so wie es zum Zeitpunkt deiner Scans war (Stand steht oben).
+- **Galaxie → Gebäude & Kasse**: bei jedem fertigen Gebäude steht grün „Wirkt jetzt“
   mit der konkreten Wirkung und einem Knopf dorthin. Fertige Gebäude stehen als kleine
   Symbole oben in der Galaxieübersicht. Zum Testen: Werkzeuge → Testwerkzeuge →
   „Galaxiekasse +1 Mio“.
 - **Menü**: Bereiche mit Neuigkeiten leuchten und tragen eine Marke (z. B. „fertig“,
   „neu“, „Angriff!“). Der Buchstabe der Gruppe leuchtet mit. Beim Öffnen verschwindet sie.
 - **Galaxie**: Verwaltung und Wahl des Kommandanten, Steuer, Kasse, Troja, Ausschluss,
-  Vertreter; **Gebäude & Lagebild** (Kommandozentrale, Taktikzentrum, Operationszentrale,
+  Vertreter; **Gebäude & Kasse** (Kommandozentrale, Taktikzentrum, Operationszentrale,
   Führungssystem, Relaisstation, Datenbank, Kassenchef, eingereichte Kampfberichte); Forum.
 - **Bonusgalaxien** (Galaxie-Menü, oben blinkt ein goldener Hinweis, wenn eine offen ist):
   Bonus, Wache, Halten-Balken (8 Ticks), Restzeit, Angreifen mit einem Klick, Posten bauen.
@@ -143,7 +146,20 @@ Oben siehst du deine Bergbauroboter (Gold), deinen Scanschutz, die Rohstoffe und
   Allianzkasse. „Kampfbericht einreichen“, der Kassenchef gibt frei, dann hebst du ab.
 - **Werkzeuge**: Hilfe, alle Galaxien als Liste, Testwerkzeuge, Werte, Neues Spiel.
 
-### Neu in dieser Runde
+### Neu in dieser Runde (Runde 9)
+
+- **Übersicht und Taktikschirm sind eins** (siehe oben). Der eigene Menüpunkt Taktik ist weg.
+- **Kampf**: alle Einheiten schießen gleichzeitig auf den Bestand vom Tickbeginn; überzählige
+  Schüsse verpuffen.
+- **Verteidigen**: in jeder angegriffenen Zeile steht ein Knopf **Verteidigen**. Im Flugfenster
+  rechnet der **Verteidigungsrechner** aus, wer mit welchen Schiffen kommt (aus Militär- oder
+  Einheitenscan, sonst Scan-Knopf daneben), ob du rechtzeitig bist und wie viele Roboter ohne
+  Hilfe verloren gehen. Dazu ein **Vorschlag** (so viele Schiffe, dass keiner verloren geht,
+  plus 10 % Reserve), „Vorschlag sofort losschicken“ und „Verteidigung mit der Galaxie
+  planen“ (legt einen Einsatzplan an). Zum Ausprobieren: Testwerkzeuge → „Galaxiemitglied wird
+  angegriffen“.
+
+### Runde 8
 
 - **Flotten → Einsatzplaner**: gemeinsame Angriffe und Verteidigungen planen. Ziel und
   Ankunftszeit festlegen, die anderen sagen Schiffe zu, auf Wunsch startet die Flotte
@@ -197,5 +213,5 @@ starten. Jede Zahl ist markiert: `[GN]`, `[N]` (von dir) oder `[PLATZHALTER]`.
 ## 5. Automatische Prüfungen (nur falls gewünscht)
 
 Wer Node.js installiert hat, kann im Ordner `node tests/tests.js` ausführen.
-Das prüft 83 Regeln, darunter das GN-Rechenbeispiel. Für das Spielen ist das
+Das prüft 142 Regeln, darunter das GN-Rechenbeispiel. Für das Spielen ist das
 nicht nötig.
