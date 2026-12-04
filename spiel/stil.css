@@ -909,24 +909,16 @@ svg.gb.gb-gross { width: 40px; height: 40px; vertical-align: middle; margin-righ
 .umzug-bed { list-style: none; padding: 0; margin: 6px 0; }
 .umzug-bed li { padding: 2px 0; }
 
-/* Bauquests [N] */
-.bq-raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
-.bq-karte { border: 1px solid #22344A; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 6px; background: rgba(255,255,255,.02); }
-.bq-kopf { display: flex; align-items: center; gap: 8px; }
-.bq-kopf .ic { width: 22px; height: 22px; }
-.bq-gross { margin-left: auto; color: #FFE08A; }
-.bq-lohn { font-size: 13px; }
-.bq-fuss { display: flex; justify-content: space-between; align-items: center; min-height: 28px; }
-.bq-status { font-size: 12px; color: #9AA8C4; }
-.bq-abholbar { border-color: #5FD38D; box-shadow: 0 0 0 1px rgba(95,211,141,.35) inset; }
-.bq-abholbar .bq-status { color: #5FD38D; font-weight: 600; }
-.bq-erledigt { opacity: .55; }
-.bq-fort { display: flex; align-items: center; gap: 8px; }
-.bq-balken { flex: 1; height: 6px; background: #1A2638; border-radius: 3px; overflow: hidden; min-width: 80px; }
+/* Bauquests [N]: direkt vor Ort */
+.bq-chip { margin-top: 6px; font-size: 12px; color: #FFE08A; border: 1px dashed rgba(255,224,138,.45); border-radius: 6px; padding: 3px 8px; display: inline-flex; gap: 4px; align-items: center; }
+.bq-chip .ic { width: 12px; height: 12px; }
+.bq-leiste { border-color: rgba(95,211,141,.5); display: flex; flex-direction: column; gap: 8px; }
+.bq-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.bq-zeile.bq-abholbar b { color: #5FD38D; }
+.bq-lohn { font-size: 13px; display: inline-flex; align-items: center; gap: 3px; }
+.bq-lohn .ic { width: 13px; height: 13px; }
+.bq-balken { flex: 0 1 200px; height: 6px; background: #1A2638; border-radius: 3px; overflow: hidden; min-width: 80px; }
 .bq-balken i { display: block; height: 100%; background: #5FD38D; border-radius: 3px; }
-.steuer-form { display: grid; grid-template-columns: auto; gap: 6px; justify-items: start; margin: 6px 0; }
-.steuer-form label { display: flex; align-items: center; gap: 8px; }
-.steuer-form input { width: 80px; }
 
 /* Einsatzplaner [N] */
 .pl-form { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; }
@@ -941,3 +933,4 @@ svg.gb.gb-gross { width: 40px; height: 40px; vertical-align: middle; margin-righ
 .pl-schiffe { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 14px; margin: 6px 0; }
 .pl-schiffe label { display: flex; align-items: center; gap: 6px; font-size: 13px; }
 .pl-schiffe input { width: 80px; margin-left: auto; }
+.bq-mini { font-size: 11px; color: #FFE08A; }

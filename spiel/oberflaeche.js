@@ -190,14 +190,14 @@
   const REITER = [
     ['G', 'Galaxie', '#9FDDF5', [['meinegalaxie', 'Übersicht'], ['ranglisten', 'Ranglisten'], ['bonusgalaxien', 'Bonusgalaxien'], ['taktik', 'Taktikschirm'], ['verwaltung', 'Verwaltung & Wahl'], ['gebaeude', 'Gebäude & Kasse'], ['forum', 'Forum']]],
     ['A', 'Allianz', '#C9B8F5', [['allianz', 'Allianz & Verwaltung'], ['allianzforum', 'Allianzforum']]],
-    ['P', 'Mein Planet', '#A8E0C8', [['planet', 'Gebäude & Roboter'], ['konstruktion', 'Konstruktion'], ['forschung', 'Forschung'], ['techbaum', 'Technologiebaum'], ['bauen', 'Einheiten bauen'], ['bauquests', 'Bauquests'], ['entwicklung', 'Entwicklung']]],
+    ['P', 'Mein Planet', '#A8E0C8', [['planet', 'Gebäude & Roboter'], ['konstruktion', 'Konstruktion'], ['forschung', 'Forschung'], ['techbaum', 'Technologiebaum'], ['bauen', 'Einheiten bauen'], ['entwicklung', 'Entwicklung']]],
     ['F', 'Flotten', '#4CC9F0', [['flotte', 'Flottenübersicht'], ['einsatzplaner', 'Einsatzplaner'], ['kommandeur', 'Flottenkommandant']]],
     ['S', 'Aufklärung', '#9FDDF5', [['aufklaerung', 'Scannen & Scanschutz']]],
     ['N', 'Nachrichten', '#E8E3B0', [['briefe', 'Nachrichtenfach'], ['chat', 'Chat']]],
     ['K', 'Kampf', '#FF9F43', [['kampf', 'Kampf ansehen'], ['berichte', 'Kampfberichte'], ['rechner', 'Kampfrechner']]],
     ['W', 'Werkzeuge', '#9AA8C4', [['hilfe', 'Hilfe'], ['galaxien', 'Alle Galaxien (Liste)'], ['test', 'Testwerkzeuge'], ['werte', 'Werte'], ['neu', 'Neues Spiel']]],
   ];
-  const MSYM = { allianz: 'allianz', allianzforum: 'forum', gebaeude: 't-station', kommandeur: 't-kommandeur', meinegalaxie: 'galaxie', bonusgalaxien: 't-flagge', taktik: 'kampf', ranglisten: 'punkte', verwaltung: 'wahl', forum: 'forum', planet: 'planet', konstruktion: 'bau', forschung: 'forschung', techbaum: 't-labor', bauen: 'u-hektor', bauquests: 'kasse', einsatzplaner: 'uhr', entwicklung: 'punkte', flotte: 'flotte',
+  const MSYM = { allianz: 'allianz', allianzforum: 'forum', gebaeude: 't-station', kommandeur: 't-kommandeur', meinegalaxie: 'galaxie', bonusgalaxien: 't-flagge', taktik: 'kampf', ranglisten: 'punkte', verwaltung: 'wahl', forum: 'forum', planet: 'planet', konstruktion: 'bau', forschung: 'forschung', techbaum: 't-labor', bauen: 'u-hektor', einsatzplaner: 'uhr', entwicklung: 'punkte', flotte: 'flotte',
     aufklaerung: 'scan', briefe: 'brief', kampf: 'kampf', berichte: 'kampf', rechner: 'punkte', hilfe: 'werkzeug', galaxien: 'galaxie', test: 'werkzeug', werte: 'punkte', neu: 'werkzeug' };
   const MENUE = 'browsergame-prototyp-menue2';
   let menueZustand = (() => { try { return JSON.parse(localStorage.getItem(MENUE)) || null; } catch (e) { return null; } })() || { offen: true, auf: { G: true, P: true, S: true, N: true, K: true } };
@@ -255,9 +255,10 @@
     const themen = (s.foren && s.foren['galaxie:' + s.spieler[ich].galaxie] || []).length;
     const ungelesen = S.posteingang(s, ich).filter((b) => !b.gelesen).length;
     const nBonus = S.seltenePosten(s).length;
-    const nQuest = s.spieler[ich] ? Object.values(s.spieler[ich].bauquests || {}).filter((x) => x === 'abholbar').length : 0;
+    const qAb = s.spieler[ich] ? S.bauquests(s, ich).filter((q) => q.status === 'abholbar') : [];
+    const nQuestT = qAb.filter((q) => q.art === 'tech').length, nQuestE = qAb.length - nQuestT;
     const kInfo = S.kommandeurInfo(s.spieler[ich]);
-    const extra = { kommandeur: kInfo.frei > 0 ? kInfo.frei + ' Punkt' + (kInfo.frei > 1 ? 'e' : '') : '', bonusgalaxien: nBonus ? nBonus + ' offen' : '', briefe: ungelesen ? ungelesen + ' neu' : '', berichte: zahlBerichte || '', forum: themen ? themen + (themen === 1 ? ' Thema' : ' Themen') : '', bauquests: nQuest ? nQuest + ' abholbar' : '' };
+    const extra = { kommandeur: kInfo.frei > 0 ? kInfo.frei + ' Punkt' + (kInfo.frei > 1 ? 'e' : '') : '', bonusgalaxien: nBonus ? nBonus + ' offen' : '', briefe: ungelesen ? ungelesen + ' neu' : '', berichte: zahlBerichte || '', forum: themen ? themen + (themen === 1 ? ' Thema' : ' Themen') : '', konstruktion: nQuestT ? 'Belohnung' : '', bauen: nQuestE ? 'Belohnung' : '' };
     const neu = neuigkeiten();
     if (ungelesen) neu.briefe = { text: ungelesen + ' neu', art: 'info' };
     if (kInfo.frei > 0) neu.kommandeur = { text: extra.kommandeur, art: 'gold' };
@@ -600,6 +601,7 @@
       return `<div class="karte"><h3>${tic(k)} ${b.name}${b.oder ? ' <span class="warn" title="Du kannst nur eines aus dieser Gruppe wählen">oder</span>' : ''}</h3>
         <p class="leise klein">${esc(b.wirkung || 'noch ohne Wirkung im Prototyp')}</p>
         <p class="werte"><b>${zahl(b.kosten.metall)}</b> Metall · <b>${zahl(b.kosten.kristall)}</b> Kristall<br><span class="leise">Dauer ${tickText(b.dauer)}</span></p>
+        ${art === 'gebaeude' ? questChip(questsFuer('tech').find((x) => x.key === k || (x.oder || []).includes(k))) : ''}
         ${jetzt ? `<button data-a="tech" data-w="${k}" class="an">${art === 'forschung' ? 'Jetzt erforschen' : 'Jetzt bauen'}</button>`
           : `<button data-a="vormerken" data-w="${k}">Vormerken</button>`}
         ${offen.length ? `<p class="warn klein">Startet nach: ${offen.join(', ')}</p>` : !jetzt && fehltText(p, b.kosten.metall, b.kosten.kristall) ? `<p class="schlecht klein">${fehltText(p, b.kosten.metall, b.kosten.kristall)}</p>` : ''}</div>`;
@@ -609,10 +611,11 @@
     const gesperrtKeys = keys.filter((k) => ['gesperrt', 'ausgeschlossen', 'aus'].includes(S.techStatus(p, k)) && !planbar(k));
     const gesperrt = gesperrtKeys.map((k) => {
       const b = T[k], st = S.techStatus(p, k);
-      return `<tr><td>${tic(k)} <b>${b.name}</b><br><span class="leise">${esc(b.wirkung || '')}</span></td><td class="leise">${STATUS[st][0]}</td><td>${braucht(b)}</td><td class="z">${zahl(b.kosten.metall)} / ${zahl(b.kosten.kristall)}</td></tr>`;
+      const qq = art === 'gebaeude' ? questsFuer('tech').find((x) => (x.key === k || (x.oder || []).includes(k)) && x.status === 'offen') : null;
+      return `<tr><td>${tic(k)} <b>${b.name}</b>${qq ? ` <span class="bq-mini" title="Bauquest: ${esc(qq.name)}">${qq.gross ? '★' : '◆'} Bauquest</span>` : ''}<br><span class="leise">${esc(b.wirkung || '')}</span></td><td class="leise">${STATUS[st][0]}</td><td>${braucht(b)}</td><td class="z">${zahl(b.kosten.metall)} / ${zahl(b.kosten.kristall)}</td></tr>`;
     }).join('');
     const fertig = keys.filter((k) => S.techStatus(p, k) === 'fertig').map((k) => T[k].name);
-    return `${baustelle(art === 'forschung' ? 'forschung' : 'konstruktion')}${oben}
+    return `${baustelle(art === 'forschung' ? 'forschung' : 'konstruktion')}${art === 'gebaeude' ? questLeiste('tech') : ''}${oben}
       <div class="panel abschnitt"><h2>Jetzt möglich <span class="leise">(${moeglich.length})</span></h2>
       ${moeglich.length ? `<div class="karten">${moeglich.map(karte).join('')}</div>` : '<p class="leise">Gerade ist nichts Neues möglich. Schau unten, was fehlt.</p>'}</div>
       ${spaeter.length ? `<div class="panel abschnitt"><h2>Danach möglich <span class="leise">(${spaeter.length}, Voraussetzungen laufen oder sind vorgemerkt)</span></h2>
@@ -1936,7 +1939,7 @@
         <div class="ek-bau"><input type="number" id="bau_${t}" min="0" value="0" data-kosten="${t}" aria-label="Anzahl ${e.name}">
           <button class="mini" data-a="baumax" data-w="${t}" title="So viele, wie du bezahlen kannst">max ${zahl(maxN)}</button>
           <button data-a="bau" data-w="${t}" class="an">Bauen</button></div>
-        <div class="ek-preis leise klein" id="bk_${t}"></div></div>`;
+        <div class="ek-preis leise klein" id="bk_${t}"></div>${questsFuer('einheit').filter((x) => x.art === 'einheit' && x.typ === t).map(questChip).join('')}</div>`;
     }).join('');
     const gesperrt = C.REIHENFOLGE.filter((t) => !frei(t)).map((t) => {
       const e = E[t];
@@ -1949,7 +1952,7 @@
       const anteil = Math.max(0, Math.min(1, 1 - (x.fertig - s.tick) / Math.max(1, E[x.typ].bauzeit)));
       return `<div class="ek-auftrag">${uic(x.typ)}<b>${zahl(x.anzahl)} × ${E[x.typ].name}</b><div class="ek-balken"><i style="width:${Math.round(anteil * 100)}%"></i></div><span class="leise klein">fertig in ${tickText(x.fertig - s.tick)}</span></div>`;
     }).join('');
-    return `${baustelle('einheiten')}
+    return `${baustelle('einheiten')}${questLeiste('einheit')}
       ${auftraege ? `<div class="panel"><h2>${ic('bau')} Im Bau <span class="leise">(${p.bau.length} Aufträge, laufen gleichzeitig)</span></h2><div class="ek-auftraege">${auftraege}</div></div>` : ''}
       <div class="panel"><h2>${ic('u-hektor')} Geschütze <span class="leise">bleiben auf dem Planeten und verteidigen</span></h2>
         ${g ? `<div class="ek-raster">${g}</div>` : '<p class="leise">Noch keine Geschütze freigeschaltet. Siehe unten, was fehlt.</p>'}</div>
@@ -2379,32 +2382,25 @@
   }
 
   // ---------------- Bauquests [N] ----------------
-  function bauquestSeite() {
-    const liste = S.bauquests(s, ich);
-    const abholbar = liste.filter((q) => q.status === 'abholbar');
-    const summe = abholbar.reduce((a, q) => ({ metall: a.metall + q.belohnung.metall, kristall: a.kristall + q.belohnung.kristall, ehre: a.ehre + q.belohnung.ehre }), { metall: 0, kristall: 0, ehre: 0 });
-    const erledigt = liste.filter((q) => q.status === 'abgeholt').length;
-    const STATUS = { abholbar: ['Erfüllt, abholen', 'bq-abholbar'], offen: ['Offen', 'bq-offen'], abgeholt: ['Erledigt', 'bq-erledigt'] };
-    const symbol = (q) => q.art === 'tech' ? tic(q.key) : q.art === 'einheit' ? uic(q.typ) : uic(q.liste[0]);
-    const karte = (q) => {
-      const [txt, cls] = STATUS[q.status];
-      const pz = Math.round(q.erreicht / q.ziel * 100);
-      const fort = q.art === 'tech' ? '' : `<div class="bq-fort"><div class="bq-balken"><i style="width:${pz}%"></i></div><span class="klein">${zahl(q.erreicht)} / ${zahl(q.ziel)}</span></div>`;
-      return `<div class="bq-karte ${cls}">
-        <div class="bq-kopf">${symbol(q)}<b>${esc(q.name)}</b>${q.gross ? '<span class="bq-gross" title="Großer Meilenstein">★</span>' : ''}</div>
-        ${fort}
-        <div class="bq-lohn">${ic('metall')} ${zahl(q.belohnung.metall)} · ${ic('kristall')} ${zahl(q.belohnung.kristall)}${q.belohnung.ehre ? ` · ${ic('ehre')} ${zahl(q.belohnung.ehre)}` : ''}</div>
-        <div class="bq-fuss"><span class="bq-status">${txt}</span>${q.status === 'abholbar' ? `<button data-a="bqabholen" data-w="${q.id}">Abholen</button>` : ''}</div></div>`;
-    };
-    const abschnitte = [...new Set(liste.map((q) => q.abschnitt))];
-    return `<div class="panel abschnitt">
-      <div class="bilanz">
-        <div><span class="etikett">Erledigt</span><b class="gross-wert">${erledigt} von ${liste.length}</b><div class="bq-balken"><i style="width:${Math.round(erledigt / liste.length * 100)}%"></i></div></div>
-        <div><span class="etikett">Zum Abholen</span><b class="gross-wert">${abholbar.length}</b>${abholbar.length ? `<span class="klein">${kasseText(summe)}${summe.ehre ? ` · <b>${zahl(summe.ehre)}</b> Ehre` : ''}</span>` : ''}</div>
-        <div>${abholbar.length > 1 ? '<button data-a="bqabholen" data-w="">Alle abholen</button>' : ''}</div>
-      </div>
-      <p class="leise klein">Jede Quest belohnt mit Rohstoffen in Höhe von ${Math.round(C.BAUQUEST_ANTEIL * 100)} % ihrer Bausumme. Große Meilensteine (★) geben zusätzlich ${C.BAUQUEST_EHRE_GROSS} Ehre <span class="platz">Platzhalter</span>. Am Anfang gibt es viele Quests, später seltener. Einheiten zählen, sobald sie fertig gebaut sind. Die Liste ist ein Vorschlag. <span class="platz">Lesart</span></p></div>
-    ${abschnitte.map((a) => `<div class="panel"><h2>${esc(a)}</h2><div class="bq-raster">${liste.filter((q) => q.abschnitt === a).map(karte).join('')}</div></div>`).join('')}`;
+  // [N] Abholen direkt dort, wo die Quest entsteht: Gebäude in der Konstruktion, Einheiten beim Bauen.
+  const lohnText = (b) => `+${zahl(b.metall)} ${ic('metall')} +${zahl(b.kristall)} ${ic('kristall')}${b.ehre ? ` +${zahl(b.ehre)} ${ic('ehre')}` : ''}`;
+  function questsFuer(nurArt) { return S.bauquests(s, ich).filter((q) => nurArt === 'tech' ? q.art === 'tech' : q.art !== 'tech'); }
+  // Chip auf einer Karte (Gebäude oder Einheit): offene Quest mit Belohnung, bei Einheiten mit Fortschritt
+  function questChip(q) {
+    if (!q || q.status !== 'offen') return '';
+    return `<div class="bq-chip" title="Bauquest: ${esc(q.name)}. Belohnung: ${Math.round(C.BAUQUEST_ANTEIL * 100)} % der Bausumme">${q.gross ? '★' : '◆'} Bauquest${q.art === 'tech' ? '' : ` ${zahl(q.erreicht)}/${zahl(q.ziel)}`} · ${lohnText(q.belohnung)}</div>`;
+  }
+  // Leiste oben auf der Seite: erfüllte Quests zum Abholen, bei Einheiten auch die großen Meilensteine
+  function questLeiste(nurArt) {
+    const qs = questsFuer(nurArt);
+    const ab = qs.filter((q) => q.status === 'abholbar');
+    const meilen = nurArt === 'tech' ? [] : qs.filter((q) => q.art === 'alle' && q.status === 'offen');
+    if (!ab.length && !meilen.length) return '';
+    return `<div class="panel bq-leiste">
+      ${ab.map((q) => `<div class="bq-zeile bq-abholbar"><span>${q.gross ? '★' : '◆'} <b>Bauquest erfüllt: ${esc(q.name)}</b></span><span class="bq-lohn">${lohnText(q.belohnung)}</span><button data-a="bqabholen" data-w="${q.id}">Abholen</button></div>`).join('')}
+      ${ab.length > 1 ? '<div class="zeile"><button data-a="bqabholen" data-w="">Alle abholen</button></div>' : ''}
+      ${meilen.map((q) => `<div class="bq-zeile"><span>★ <b>${esc(q.name)}</b></span><div class="bq-balken"><i style="width:${Math.round(q.erreicht / q.ziel * 100)}%"></i></div><span class="klein">${q.erreicht} / ${q.ziel}</span><span class="bq-lohn">${lohnText(q.belohnung)}</span></div>`).join('')}
+      <p class="leise klein">Bauquests belohnen mit ${Math.round(C.BAUQUEST_ANTEIL * 100)} % der Bausumme, große Meilensteine (★) zusätzlich mit ${C.BAUQUEST_EHRE_GROSS} Ehre <span class="platz">Platzhalter</span>. Die Liste der Quests ist ein Vorschlag. <span class="platz">Lesart</span></p></div>`;
   }
   function entwicklungSeite() {
     const p = s.spieler[ich];
@@ -2989,7 +2985,7 @@
     gesehenSetzen(reiter);
     document.getElementById('kopf').innerHTML = kopf();
     document.getElementById('reiter').innerHTML = menue();
-    const seiten = { allianz: allianzSeite, allianzforum: () => { forumBereich = 'allianz'; return forumSeite(); }, gebaeude: gebaeudeSeite, taktik: taktikSeite, ranglisten: ranglistenSeite, kommandeur: kommandeurSeite, bonusgalaxien: bonusSeite, hilfe: hilfeSeite, planet, konstruktion: () => techSeite('gebaeude'), forschung: () => techSeite('forschung'), techbaum: techbaumSeite, bauquests: bauquestSeite, einsatzplaner: planerSeite, entwicklung: entwicklungSeite, meinegalaxie: meineGalaxie, aufklaerung: aufklaerungSeite, briefe: briefeSeite, verwaltung: verwaltungSeite, forum: () => { forumBereich = 'galaxie'; return forumSeite(); }, bauen, flotte, galaxien, berichte, kampf: kampfSeite, rechner: rechnerSeite, test: testSeite, werte: werteSeite, neu: neuSeite };
+    const seiten = { allianz: allianzSeite, allianzforum: () => { forumBereich = 'allianz'; return forumSeite(); }, gebaeude: gebaeudeSeite, taktik: taktikSeite, ranglisten: ranglistenSeite, kommandeur: kommandeurSeite, bonusgalaxien: bonusSeite, hilfe: hilfeSeite, planet, konstruktion: () => techSeite('gebaeude'), forschung: () => techSeite('forschung'), techbaum: techbaumSeite, einsatzplaner: planerSeite, entwicklung: entwicklungSeite, meinegalaxie: meineGalaxie, aufklaerung: aufklaerungSeite, briefe: briefeSeite, verwaltung: verwaltungSeite, forum: () => { forumBereich = 'galaxie'; return forumSeite(); }, bauen, flotte, galaxien, berichte, kampf: kampfSeite, rechner: rechnerSeite, test: testSeite, werte: werteSeite, neu: neuSeite };
     // Jeder Bereich bekommt seinen eigenen Kopf mit Symbol und Farbe
     const KOEPFE = {
       allianz: ['allianz', '#C9B8F5', 'Allianz', 'Bis zu 6 Galaxien, eigene Chefs, Kasse und Gebäude'],
@@ -3006,7 +3002,6 @@
       forschung: ['forschung', '#A8E0C8', 'Forschung', 'Neue Technik freischalten'],
       techbaum: ['t-labor', '#A8E0C8', 'Technologiebaum', 'Alle Gebäude, Forschungen und Einheiten mit ihren Abhängigkeiten'],
       einsatzplaner: ['uhr', '#4CC9F0', 'Einsatzplaner', 'Gemeinsame Angriffe und Verteidigungen: ein Ziel, eine Ankunft, jeder sieht, wann er losfliegen muss'],
-      bauquests: ['kasse', '#A8E0C8', 'Bauquests', 'Ziele und Meilensteine: jede erfüllte Quest bringt die Hälfte ihrer Bausumme zurück'],
       entwicklung: ['punkte', '#A8E0C8', 'Entwicklung', 'Alles, was du über die Zeit sammelst: Punkte, Rang, Rohstoffe, Kämpfe, Beute'],
       bauen: ['u-hektor', '#A8E0C8', 'Einheiten bauen', 'Geschütze schützen deinen Planeten, Schiffe fliegen los'],
       flotte: ['flotte', '#FF9F43', 'Flottenübersicht', 'Alle deine Schiffe auf einen Blick: zu Hause, unterwegs und was auf dich zufliegt'],
