@@ -209,7 +209,7 @@ Lesarten:
   Galaxiegebäude frei, nach dem GN-Taktikschirm: Taktikzentrum = wo die Flotten sind
   (ohne Zusammensetzung), Führungssystem = Schiffe und Geschütze mit Auflistung.
   Du hast „Allianzgebäude“ gesagt; im Prototyp sind es diese Galaxiegebäude.
-- Roboter, Rohstoffe, Scanblocker und Nachrichten zeigt kein Gebäude, nur ein Scan.
+- Roboter der Mitglieder: offen mit dem Führungssystem (geändert nach deinem GN-Screenshot „Galaxie Taktik“, dort stehen die Extraktoren in der Mitgliederliste). Rohstoffe, Scanblocker und Nachrichten zeigt kein Gebäude, nur ein Scan.
 - Scanblocker zeigt kein Scan direkt. Sie folgen aus der Genauigkeit deines letzten Scans:
   Blocker = Verstärker × (1 − Genauigkeit). Gescheitert heißt: mindestens so viele wie
   deine Verstärker.

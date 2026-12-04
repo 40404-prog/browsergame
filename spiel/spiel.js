@@ -1618,8 +1618,9 @@
   // [N] Ohne Scan sieht man nur sich selbst. Auch in der eigenen Galaxie bleibt alles verschwommen,
   //     bis die Gebäude stehen. [Lesart nach GN-Taktikschirm]: Taktikzentrum = wo die Flotten sind
   //     (Militär ohne Zusammensetzung), Führungssystem = Schiffe und Geschütze mit Auflistung.
-  //     Roboter, Rohstoffe, Blocker und Nachrichten zeigt kein Gebäude, nur ein Scan.
-  const GEBAEUDE_SICHT = { militaer: 'taktikzentrum', einheiten: 'fuehrungssystem', geschuetz: 'fuehrungssystem' };
+  //     Roboter: Führungssystem (nach GN-Screenshot Galaxie Taktik). Rohstoffe, Blocker und Nachrichten zeigt kein Gebäude, nur ein Scan.
+  // [Lesart nach GN-Screenshot Galaxie Taktik, 04.12.2026] Extraktoren (bei uns Roboter) der Mitglieder: mit Führungssystem.
+  const GEBAEUDE_SICHT = { militaer: 'taktikzentrum', einheiten: 'fuehrungssystem', geschuetz: 'fuehrungssystem', roboter: 'fuehrungssystem' };
   function offenSichtbar(s, id, ziel, typ) {
     if (id === ziel) return true;
     const sp = s.spieler[id], zp = s.spieler[ziel];
@@ -1906,7 +1907,8 @@
       nimm(scans.geschuetz.bericht.daten.einheiten || {}); quellen.geschuetze = info(scans.geschuetz);
     }
     let roboter = { metall: 0, kristall: 0 };
-    if (scans.sektor) { const d = scans.sektor.bericht.daten; roboter = { metall: d.roboterMetall || 0, kristall: d.roboterKristall || 0 }; quellen.roboter = info(scans.sektor); }
+    if (offenSichtbar(s, id, ziel, 'roboter')) { roboter = { ...zp.roboter }; quellen.roboter = { offen: true }; }
+    else if (scans.sektor) { const d = scans.sektor.bericht.daten; roboter = { metall: d.roboterMetall || 0, kristall: d.roboterKristall || 0 }; quellen.roboter = info(scans.sektor); }
     return { einheiten, roboter, quellen };
   }
   // Rechnet einen Angriff durch: Vorfeuer 3, 2, 1 Tick vorher, dann alle Kampfticks.

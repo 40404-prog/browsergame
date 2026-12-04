@@ -869,3 +869,21 @@ nav .mpunkt.hat-neu:not(.n-leise) > span:first-child { color: #fff; font-weight:
 .ek-balken i { display: block; height: 100%; background: var(--eigen); }
 .uhr { white-space: nowrap; } .kopfzeile .wert-leise { white-space: nowrap; }
 nav#reiter { align-self: stretch; }
+
+/* Taktikschirm nach GN */
+.tk-stufen { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.tk-stufe { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 14px; border: 1px dashed var(--rand2); color: var(--leise); font-size: 13px; }
+.tk-stufe.an { border-style: solid; border-color: var(--eigen); color: var(--text); }
+.tk-stufe svg.ic { width: 16px; height: 16px; }
+.tk-tab td { vertical-align: middle; } .tk-tab tr.tk-ich td { background: rgba(111,214,168,.06); }
+.tk-stern { width: 14px; color: var(--eigen); font-weight: 700; font-size: 18px; text-align: center; }
+.tk-zelle span { display: block; white-space: nowrap; font-size: 13px; } .tk-zelle small { color: var(--leise); margin-left: 4px; }
+.tk-zelle svg.ic { width: 14px; height: 14px; vertical-align: -2px; }
+.tk-angr { color: var(--angriff); } .tk-vert { color: var(--vert); } .tk-heim { color: var(--eigen); }
+.tk-zu { color: var(--leise); font-size: 12px; white-space: nowrap; opacity: .8; }
+.tk-zahlen { white-space: nowrap; } .tk-zahl svg.ic { width: 14px; height: 14px; vertical-align: -2px; }
+.tk-liste td { background: #0B1020; font-size: 13px; }
+.tk-relais { margin-top: 10px; } .tk-relais summary { cursor: pointer; }
+.tk-tab th { white-space: nowrap; font-size: 12px; } .tk-tab td div { white-space: nowrap; font-size: 13px; }
+.tk-eigen { color: var(--eigen); } .tk-fuss td { font-weight: 700; background: #0E1528; border-top: 2px solid var(--rand2); }
+.tk-zahl { background: transparent; border: 0; padding: 0; color: var(--hell); text-decoration: underline dotted; font-variant-numeric: tabular-nums; }

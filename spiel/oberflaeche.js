@@ -187,7 +187,7 @@
   }
   // Menü wie im Entwurf: Gruppen mit Buchstaben-Kachel, einzeln aufklappbar, ganz einklappbar.
   const REITER = [
-    ['G', 'Galaxie', '#9FDDF5', [['meinegalaxie', 'Übersicht'], ['bonusgalaxien', 'Bonusgalaxien'], ['verwaltung', 'Verwaltung & Wahl'], ['gebaeude', 'Gebäude & Lagebild'], ['forum', 'Forum']]],
+    ['G', 'Galaxie', '#9FDDF5', [['meinegalaxie', 'Übersicht'], ['bonusgalaxien', 'Bonusgalaxien'], ['taktik', 'Taktikschirm'], ['verwaltung', 'Verwaltung & Wahl'], ['gebaeude', 'Gebäude & Kasse'], ['forum', 'Forum']]],
     ['A', 'Allianz', '#C9B8F5', [['allianz', 'Allianz & Verwaltung'], ['allianzforum', 'Allianzforum']]],
     ['P', 'Mein Planet', '#A8E0C8', [['planet', 'Gebäude & Roboter'], ['konstruktion', 'Konstruktion'], ['forschung', 'Forschung'], ['techbaum', 'Technologiebaum'], ['bauen', 'Einheiten bauen'], ['entwicklung', 'Entwicklung']]],
     ['F', 'Flotten', '#4CC9F0', [['flotte', 'Flottenübersicht'], ['kommandeur', 'Flottenkommandant']]],
@@ -196,7 +196,7 @@
     ['K', 'Kampf', '#FF9F43', [['kampf', 'Kampf ansehen'], ['berichte', 'Kampfberichte'], ['rechner', 'Kampfrechner']]],
     ['W', 'Werkzeuge', '#9AA8C4', [['hilfe', 'Hilfe'], ['galaxien', 'Alle Galaxien (Liste)'], ['test', 'Testwerkzeuge'], ['werte', 'Werte'], ['neu', 'Neues Spiel']]],
   ];
-  const MSYM = { allianz: 'allianz', allianzforum: 'forum', gebaeude: 't-station', kommandeur: 't-kommandeur', meinegalaxie: 'galaxie', bonusgalaxien: 't-flagge', verwaltung: 'wahl', forum: 'forum', planet: 'planet', konstruktion: 'bau', forschung: 'forschung', techbaum: 't-labor', bauen: 'u-hektor', entwicklung: 'punkte', flotte: 'flotte',
+  const MSYM = { allianz: 'allianz', allianzforum: 'forum', gebaeude: 't-station', kommandeur: 't-kommandeur', meinegalaxie: 'galaxie', bonusgalaxien: 't-flagge', taktik: 'kampf', verwaltung: 'wahl', forum: 'forum', planet: 'planet', konstruktion: 'bau', forschung: 'forschung', techbaum: 't-labor', bauen: 'u-hektor', entwicklung: 'punkte', flotte: 'flotte',
     aufklaerung: 'scan', briefe: 'brief', kampf: 'kampf', berichte: 'kampf', rechner: 'punkte', hilfe: 'werkzeug', galaxien: 'galaxie', test: 'werkzeug', werte: 'punkte', neu: 'werkzeug' };
   const MENUE = 'browsergame-prototyp-menue2';
   let menueZustand = (() => { try { return JSON.parse(localStorage.getItem(MENUE)) || null; } catch (e) { return null; } })() || { offen: true, auf: { G: true, P: true, S: true, N: true, K: true } };
@@ -1293,7 +1293,7 @@
   };
   // Roboterzahl, wie ich sie sehen darf
   function roboterSicht(q, w = wissen(q)) {
-    if (w.offen.sektor) return { n: q.roboter.metall + q.roboter.kristall, text: zahl(q.roboter.metall + q.roboter.kristall) };
+    if (w.offen.sektor || S.offenSichtbar(s, ich, q.id, 'roboter')) return { n: q.roboter.metall + q.roboter.kristall, text: zahl(q.roboter.metall + q.roboter.kristall) };
     const sk = w.scans.sektor;
     if (sk) return { n: sk.bericht.daten.roboterMetall + sk.bericht.daten.roboterKristall, text: '~' + zahl(sk.bericht.daten.roboterMetall + sk.bericht.daten.roboterKristall), scan: sk };
     return null;
@@ -1398,7 +1398,7 @@
     const teile = SCAN_REIHE.map((t) => `<div class="sinfo-teil"><div class="sinfo-kopf"><b>${S.SCANS[t].name}</b><small>${SCAN_WAS[t]}</small></div>${scanTeil(q, t, w)}</div>`).join('');
     const g = S.galaxieVon(s, s.spieler[ich]);
     const geb = (k, was) => `<span class="${S.gebaeudeStufe(g, k) ? 'gut' : 'leise'}">${S.gebaeudeStufe(g, k) ? '✓' : '○'} ${C.GALAXIE_GEBAEUDE[k].name}: ${was}</span>`;
-    const gebHinweis = w.eigeneGal ? `<div class="sinfo-geb klein">${geb('taktikzentrum', 'wo die Flotten sind')}${geb('fuehrungssystem', 'Schiffe und Geschütze')}<span class="leise">Roboter, Rohstoffe, Blocker und Nachrichten nur per Scan <span class="platz">Lesart</span></span>
+    const gebHinweis = w.eigeneGal ? `<div class="sinfo-geb klein">${geb('taktikzentrum', 'wo die Flotten sind')}${geb('fuehrungssystem', 'Schiffe, Geschütze und Roboter')}<span class="leise">Rohstoffe, Blocker und Nachrichten nur per Scan <span class="platz">Lesart</span></span>
       <button class="mini" data-a="reiter" data-w="gebaeude">${ic('t-station')} Galaxiegebäude</button></div>` : '';
     return `<div class="karte-box sinfo">
       <span class="etikett">${ic('scan')} ${w.eigeneGal ? 'Mitglied deiner Galaxie: offen, was eure Gebäude zeigen' : 'Fremder Spieler: sichtbar nach Scan'}</span>
@@ -1496,10 +1496,10 @@
     const rob = p.roboter.metall + p.roboter.kristall;
     switch (key) {
       case 'kommandozentrale': return `${st} % der Roboter jedes Mitglieds sind vor Kapern geschützt, zusätzlich zu den ersten ${zahl(C.GESCHUETZTE_ROBOTER)}. Bei dir: ${zahl(Math.floor(rob * st / 100))} Roboter mehr geschützt.` + zu('planet', 'Auf meinem Planeten ansehen');
-      case 'taktikzentrum': return 'In der Galaxieübersicht siehst du bei jedem Mitglied, wo seine Flotten sind (Block Militärscan). Lagebild unten.' + zu('meinegalaxie', 'Zur Galaxieübersicht');
-      case 'operationszentrale': return 'Unten: alle Flotten, die auf eure Mitglieder zufliegen, mit Restflugzeit.';
+      case 'taktikzentrum': return 'Im Taktikschirm siehst du bei jedem Mitglied, ob seine Schiffe zu Hause oder unterwegs sind, mit Flugzeit.' + zu('taktik', 'Zum Taktikschirm');
+      case 'operationszentrale': return 'Im Taktikschirm siehst du jetzt auch, wer eure Mitglieder angreift oder verteidigt, mit Restflugzeit.' + zu('taktik', 'Zum Taktikschirm');
       case 'fuehrungssystem': return 'Schiffe, Flottenstärke und Geschütze aller Mitglieder sind in der Galaxieübersicht offen, nicht mehr verschwommen.' + zu('meinegalaxie', 'Zur Galaxieübersicht');
-      case 'relaisstation': return 'Unten kannst du eine Nachricht an die ganze Galaxie schicken.';
+      case 'relaisstation': return 'Im Taktikschirm: „Nachricht an die gesamte Galaxie senden“.' + zu('taktik', 'Zum Taktikschirm');
       case 'datenbank': return 'Die Scans aller Mitglieder zählen für alle: in der Galaxieübersicht und unter Aufklärung.' + zu('aufklaerung', 'Zur Aufklärung');
       case 'kommunikation': return 'Die Allianzchefs können einen Rundbrief an alle Mitglieder schicken (Allianzseite).';
       case 'kommunikation_komplex': return 'Allianzforum und Allianzchat sind offen.' + zu('allianzforum', 'Zum Allianzforum');
@@ -1610,20 +1610,6 @@
     const st = (k) => S.gebaeudeStufe(g, k);
     const mit = S.mitglieder(s, g.id);
     const fl = (q) => s.flotten.filter((f) => f.besitzer === q.id);
-    const lage = [];
-    if (st('taktikzentrum')) lage.push(`<div class="panel abschnitt"><h2>${tic('taktikzentrum')} Taktikzentrum: wo sind die Schiffe?</h2><table><tr><th>Mitglied</th><th>zu Hause</th><th>unterwegs</th></tr>
-      ${mit.map((q) => `<tr><td>${esc(q.name)}</td><td class="klein">${einheitenText(Object.fromEntries(C.SCHIFFE.map((t) => [t, q.einheiten[t] || 0])))}</td>
-        <td class="klein">${fl(q).map((f) => `${f.auftrag === 'angriff' ? '⚔' : '🛡'} ${esc(s.spieler[f.ziel] ? s.spieler[f.ziel].name : '?')} (${f.status === 'hinflug' ? 'Ankunft in ' + tickText(f.ankunft - s.tick) : f.status === 'im_ziel' ? 'im Orbit' : 'zurück in ' + tickText(f.rueckkehr - s.tick)})`).join('<br>') || '–'}</td></tr>`).join('')}</table></div>`);
-    if (st('operationszentrale')) {
-      const rein = s.flotten.filter((f) => s.spieler[f.ziel] && s.spieler[f.ziel].galaxie === g.id && f.status !== 'rueckflug');
-      lage.push(`<div class="panel abschnitt"><h2>${tic('operationszentrale')} Operationszentrale: Flotten auf eure Mitglieder</h2>${rein.length ? `<table><tr><th>Ziel</th><th>von</th><th>Auftrag</th><th>Restflugzeit</th></tr>
-        ${rein.sort((a, b) => a.ankunft - b.ankunft).map((f) => `<tr><td>${esc(s.spieler[f.ziel].name)}</td><td>${esc(s.spieler[f.besitzer].name)} (G${s.spieler[f.besitzer].galaxie})</td><td class="${f.auftrag === 'angriff' ? 'angr-text' : 'vert-text'}">${f.auftrag === 'angriff' ? 'Angriff' : 'Verteidigung'}</td><td>${f.status === 'im_ziel' ? 'im Orbit' : tickText(f.ankunft - s.tick)}</td></tr>`).join('')}</table>` : '<p class="leise">Keine Flotten im Anflug.</p>'}</div>`);
-    }
-    if (st('fuehrungssystem')) lage.push(`<div class="panel abschnitt"><h2>${tic('fuehrungssystem')} Führungssystem: Aufstellung aller Mitglieder</h2><table><tr><th>Mitglied</th><th>Geschütze</th><th>Schiffe</th></tr>
-      ${mit.map((q) => `<tr><td>${esc(q.name)}</td><td class="klein">${einheitenText(Object.fromEntries(C.GESCHUETZE.map((t) => [t, q.einheiten[t] || 0])))}</td><td class="klein">${einheitenText(Object.fromEntries(C.SCHIFFE.map((t) => [t, q.einheiten[t] || 0])))}</td></tr>`).join('')}</table></div>`);
-    if (st('relaisstation')) lage.push(`<div class="panel abschnitt"><h2>${tic('relaisstation')} Subraum-Relaisstation: Nachricht an alle</h2>
-      <p><input type="text" id="gRbBetreff" placeholder="Betreff" class="breit"></p><p><textarea id="gRbText" rows="3" placeholder="Text an die ganze Galaxie"></textarea></p><button data-a="galrundbrief">An alle schicken</button></div>`);
-    if (st('datenbank')) lage.push(`<div class="panel"><p>${tic('datenbank')} <b>Interstellare Datenbank:</b> Unter Aufklärung siehst du die Scans aller Mitglieder.</p></div>`);
     return `<div class="raster">
         <div class="panel abschnitt"><h2>Galaxiegebäude</h2><p><span class="etikett">Galaxiekasse</span>${kasseText(g.kasse)}</p>
           ${gebaeudeListe(g, C.GALAXIE_GEBAEUDE, ichKom, 'galgebaeude')}${ichKom ? '' : '<p class="leise klein">Bauen kann der Kommandant.</p>'}</div>
@@ -1633,7 +1619,70 @@
           <p class="klein">Mitglieder reichen Kampfberichte ein (unter Kampfberichte). Die Galaxiekasse übernimmt bis zu 80 %, die Allianzkasse bis zu 20 % der Verluste vor der Reparatur. Der Kassenchef gibt frei, dann hebt der Spieler selbst ab.</p>
           <h3>Eingereichte Kampfberichte (80 %)</h3>${antraegeHtml('galaxie')}</div>
       </div>
-      ${lage.join('') || '<div class="panel"><p class="leise">Mit Taktikzentrum, Operationszentrale und Führungssystem erscheinen hier Lagebilder eurer Galaxie, und in der Galaxieübersicht werden die Infos eurer Mitglieder sichtbar.</p></div>'}`;
+      <div class="panel"><p>${ic('kampf')} Was die Gebäude freischalten, siehst du im <b>Taktikschirm</b>. <button data-a="reiter" data-w="taktik">Zum Taktikschirm</button></p></div>`;
+  }
+
+  // ---------------- Taktikschirm nach GN-Ingame-Hilfe [GN] ----------------
+  // Ohne Gebäude: ID, Name, Punkte. Taktikzentrum: wo die Schiffe sind (mit Flugzeit).
+  // Operationszentrale: wer angreift oder verteidigt (mit Restflugzeit). Führungssystem: Zahl der
+  // Schiffe und Geschütze, Klick zeigt die Auflistung. Relaisstation: Nachricht an alle. * = aktiv.
+  let taktikOffen = null;
+  const istAktiv = (q) => !q.npc && q.zuletztAktiv != null && s.tick - q.zuletztAktiv <= 1;
+  function taktikSeite() {
+    const p = s.spieler[ich], g = S.galaxieVon(s, p);
+    const st = (k) => !!S.gebaeudeStufe(g, k);
+    const tz = st('taktikzentrum'), oz = st('operationszentrale'), fs = st('fuehrungssystem'), rs = st('relaisstation');
+    const mit = S.mitglieder(s, g.id).sort((a, b) => a.platz - b.platz);
+    const zu = (k) => `<span class="tk-zu" title="Braucht ${esc(C.GALAXIE_GEBAEUDE[k].name)}">🔒</span>`;
+    const wer = (q) => `${q.galaxie}:${q.platz} ${esc(q.name)}`;
+    const zeit = (f) => (f.status === 'im_ziel' ? 'im Orbit' : zahl((f.ankunft - s.tick) * C.TICK_MINUTEN) + ' Min');
+    const kommandant = (q) => `<b class="${q.id === ich ? 'tk-eigen' : ''}">${esc(q.name)}</b>${istAktiv(q) ? ' <span class="tk-stern" title="gerade aktiv">*</span>' : ''}${q.npc ? ' <span class="leise klein">NPC</span>' : ''}`;
+    // Flottenbewegungen: je Spalte untereinander, falls mehrere
+    const zellen = (liste, sicht, gebaeude, cls) => {
+      if (!sicht) return `<td>${zu(gebaeude)}</td><td></td>`;
+      if (!liste.length) return '<td></td><td></td>';
+      return `<td class="${cls}">${liste.map((x) => `<div>${x[0]}</div>`).join('')}</td><td class="z ${cls}">${liste.map((x) => `<div>${x[1]}</div>`).join('')}</td>`;
+    };
+    const unterwegs = (f) => f.status !== 'rueckflug';
+    const bewegung = mit.map((q) => {
+      const raus = s.flotten.filter((f) => f.besitzer === q.id && unterwegs(f));
+      const rein = s.flotten.filter((f) => f.ziel === q.id && f.besitzer !== q.id && unterwegs(f));
+      const z = (liste, feld) => liste.map((f) => [wer(s.spieler[f[feld]]), zeit(f)]);
+      return `<tr><td class="leise">${q.galaxie}:${q.platz}</td><td>${kommandant(q)}</td>
+        ${zellen(z(raus.filter((f) => f.auftrag === 'angriff'), 'ziel'), tz, 'taktikzentrum', 'tk-angr')}
+        ${zellen(z(raus.filter((f) => f.auftrag === 'verteidigung'), 'ziel'), tz, 'taktikzentrum', 'tk-vert')}
+        ${zellen(z(rein.filter((f) => f.auftrag === 'angriff'), 'besitzer'), oz, 'operationszentrale', 'tk-angr')}
+        ${zellen(z(rein.filter((f) => f.auftrag === 'verteidigung'), 'besitzer'), oz, 'operationszentrale', 'tk-vert')}</tr>`;
+    }).join('');
+    // Galaxiemitglieder: Punkte, Flottenstärke, Orbitalgeschütze, Roboter (statt Extraktoren)
+    const werte = mit.map((q) => {
+      const schiffe = C.SCHIFFE.reduce((a, t) => a + (q.einheiten[t] || 0), 0) + s.flotten.filter((f) => f.besitzer === q.id).reduce((a, f) => a + Object.values(f.einheiten).reduce((x, n) => x + n, 0), 0);
+      const gesch = C.GESCHUETZE.reduce((a, t) => a + (q.einheiten[t] || 0), 0);
+      return { q, punkte: S.punkte(s, q.id), schiffe, gesch, rm: q.roboter.metall, rk: q.roboter.kristall };
+    });
+    const summe = (k) => werte.reduce((a, w) => a + w[k], 0);
+    const schnitt = (k) => (werte.length ? Math.round(summe(k) / werte.length) : 0);
+    const knopf = (w, n) => `<button class="tk-zahl" data-a="taktikliste" data-w="${w.q.id}" title="Klick zeigt die einzelnen Einheiten">${zahl(n)}</button>`;
+    const mitglieder = werte.map((w) => {
+      const offen = fs && taktikOffen === w.q.id ? `<tr class="tk-liste"><td colspan="6"><div class="raster"><div><span class="etikett">Schiffe (zu Hause und unterwegs)</span>${einheitenText(Object.fromEntries(C.SCHIFFE.map((t) => [t, (w.q.einheiten[t] || 0) + s.flotten.filter((f) => f.besitzer === w.q.id).reduce((a, f) => a + (f.einheiten[t] || 0), 0)])))}</div><div><span class="etikett">Orbitalgeschütze</span>${einheitenText(Object.fromEntries(C.GESCHUETZE.map((t) => [t, w.q.einheiten[t] || 0])))}</div></div></td></tr>` : '';
+      return `<tr class="${w.q.id === ich ? 'tk-ich' : ''}"><td class="leise">${w.q.galaxie}:${w.q.platz}</td><td>${kommandant(w.q)}</td><td class="z">${zahl(w.punkte)}</td>
+        <td class="z">${fs ? knopf(w, w.schiffe) : zu('fuehrungssystem')}</td><td class="z">${fs ? knopf(w, w.gesch) : zu('fuehrungssystem')}</td>
+        <td class="z">${fs ? zahl(w.rm) + ' / ' + zahl(w.rk) : zu('fuehrungssystem')}</td></tr>${offen}`;
+    }).join('');
+    const fuss = (wort, f) => `<tr class="tk-fuss"><td colspan="2">${wort}</td><td class="z">${zahl(f('punkte'))}</td><td class="z">${fs ? zahl(f('schiffe')) : ''}</td><td class="z">${fs ? zahl(f('gesch')) : ''}</td><td class="z">${fs ? zahl(f('rm')) + ' / ' + zahl(f('rk')) : ''}</td></tr>`;
+    const relais = rs ? `<details class="tk-relais"><summary>Nachricht an die gesamte Galaxie senden »</summary>
+      <p><input type="text" id="gRbBetreff" placeholder="Betreff" class="breit"></p><p><textarea id="gRbText" rows="3" placeholder="Text an die ganze Galaxie"></textarea></p><button data-a="galrundbrief">An alle schicken</button></details>`
+      : `<p class="leise klein">🔒 Nachricht an die gesamte Galaxie: braucht die ${esc(C.GALAXIE_GEBAEUDE.relaisstation.name)}.</p>`;
+    const stufe = (k, frei, was) => `<span class="tk-stufe ${frei ? 'an' : ''}" title="${esc(was)}">${tic(k)} ${esc(C.GALAXIE_GEBAEUDE[k].name)}${frei ? ' ✓' : ' 🔒'}</span>`;
+    return `<div class="panel"><div class="tk-stufen">${stufe('taktikzentrum', tz, 'Greift an / Verteidigt mit Zeit')}${stufe('operationszentrale', oz, 'Wird angegriffen / Wird verteidigt mit Zeit')}${stufe('fuehrungssystem', fs, 'Flottenstärke, Orbitalgeschütze, Roboter; Klick auf die Zahl zeigt die Einheiten')}${stufe('relaisstation', rs, 'Nachricht an die gesamte Galaxie')}
+        <button class="mini" data-a="reiter" data-w="gebaeude">Gebäude bauen</button></div>
+        <p class="leise klein">Ohne Gebäude siehst du nur Sektor, Name und Punkte. Jedes Gebäude schaltet Spalten frei (🔒 = fehlt noch). * = gerade aktiv.</p></div>
+      <div class="panel"><h2>Flottenbewegungen</h2><div class="overflow"><table class="tk-tab">
+        <tr><th>Sektor</th><th>Kommandant</th><th>Greift an</th><th class="z">Zeit</th><th>Verteidigt</th><th class="z">Zeit</th><th>Wird angegriffen von</th><th class="z">Zeit</th><th>Wird verteidigt von</th><th class="z">Zeit</th></tr>${bewegung}</table></div>${relais}</div>
+      <div class="panel"><h2>Galaxiemitglieder</h2><div class="overflow"><table class="tk-tab">
+        <tr><th>Sektor</th><th>Kommandant</th><th class="z">Punkte</th><th class="z">Flottenstärke</th><th class="z">Orbitalgeschütze</th><th class="z">Roboter [Metall/Kristall]</th></tr>${mitglieder}
+        ${fuss('Gesamt:', summe)}${fuss('Durchschnitt:', schnitt)}</table></div>${relais.replace('id="gRbBetreff"', 'id="gRbBetreff2"').replace('id="gRbText"', 'id="gRbText2"').replace('data-a="galrundbrief"', 'data-a="galrundbrief" data-w="2"')}</div>
+      <p class="leise klein">Wie in GN: Flottenstärke = Zahl der Schiffe, Orbitalgeschütze = Zahl der Geschütze. Statt Extraktoren stehen hier die Bergbauroboter. Asteroiden gibt es bei uns nicht (Entscheidung: keine Obergrenze). Aktiv = hat in diesem oder dem letzten Tick etwas getan. <span class="platz">Lesart</span></p>`;
   }
 
   // ---------------- Artefakte und Flottenkommandant [N] ----------------
@@ -2715,12 +2764,13 @@
     gesehenSetzen(reiter);
     document.getElementById('kopf').innerHTML = kopf();
     document.getElementById('reiter').innerHTML = menue();
-    const seiten = { allianz: allianzSeite, allianzforum: () => { forumBereich = 'allianz'; return forumSeite(); }, gebaeude: gebaeudeSeite, kommandeur: kommandeurSeite, bonusgalaxien: bonusSeite, hilfe: hilfeSeite, planet, konstruktion: () => techSeite('gebaeude'), forschung: () => techSeite('forschung'), techbaum: techbaumSeite, entwicklung: entwicklungSeite, meinegalaxie: meineGalaxie, aufklaerung: aufklaerungSeite, briefe: briefeSeite, verwaltung: verwaltungSeite, forum: () => { forumBereich = 'galaxie'; return forumSeite(); }, bauen, flotte, galaxien, berichte, kampf: kampfSeite, rechner: rechnerSeite, test: testSeite, werte: werteSeite, neu: neuSeite };
+    const seiten = { allianz: allianzSeite, allianzforum: () => { forumBereich = 'allianz'; return forumSeite(); }, gebaeude: gebaeudeSeite, taktik: taktikSeite, kommandeur: kommandeurSeite, bonusgalaxien: bonusSeite, hilfe: hilfeSeite, planet, konstruktion: () => techSeite('gebaeude'), forschung: () => techSeite('forschung'), techbaum: techbaumSeite, entwicklung: entwicklungSeite, meinegalaxie: meineGalaxie, aufklaerung: aufklaerungSeite, briefe: briefeSeite, verwaltung: verwaltungSeite, forum: () => { forumBereich = 'galaxie'; return forumSeite(); }, bauen, flotte, galaxien, berichte, kampf: kampfSeite, rechner: rechnerSeite, test: testSeite, werte: werteSeite, neu: neuSeite };
     // Jeder Bereich bekommt seinen eigenen Kopf mit Symbol und Farbe
     const KOEPFE = {
       allianz: ['allianz', '#C9B8F5', 'Allianz', 'Bis zu 6 Galaxien, eigene Chefs, Kasse und Gebäude'],
       allianzforum: ['forum', '#C9B8F5', 'Allianzforum', 'Nur für Mitglieder der Allianz (braucht das Komplexe Kommunikationsnetzwerk)'],
-      gebaeude: ['t-station', '#A8E0C8', 'Galaxiegebäude & Lagebild', 'Gebaut aus der Galaxiekasse, schalten Lagebilder frei'],
+      gebaeude: ['t-station', '#A8E0C8', 'Galaxiegebäude & Kasse', 'Gebaut aus der Galaxiekasse, schalten Spalten im Taktikschirm frei'],
+      taktik: ['kampf', '#9FDDF5', 'Taktikschirm', 'Wo eure Schiffe sind, wer angreift und verteidigt'],
       kommandeur: ['t-kommandeur', '#4CC9F0', 'Flottenkommandant', 'Sammelt Erfahrung in Kämpfen. Je Level ein Fähigkeitspunkt, für alles reicht es nicht'],
       bonusgalaxien: ['t-flagge', '#F5C542', 'Bonusgalaxien', 'Tauchen zufällig auf. Wer sie hält, bekommt mit seiner ganzen Galaxie einen Bonus'],
       verwaltung: ['wahl', '#E8E3B0', 'Galaxie verwalten', 'Kommandant wählen, Steuer, Kasse und Galaxiegebäude'],
@@ -2945,7 +2995,8 @@
     algebaeude: (k) => versuche(() => S.allianzGebaeudeBauen(s, ich, k), 'Bau gestartet: ' + C.ALLIANZ_GEBAEUDE[k].name + '.'),
     galgebaeude: (k) => versuche(() => S.galaxieGebaeudeBauen(s, ich, k), 'Bau gestartet: ' + C.GALAXIE_GEBAEUDE[k].name + '.'),
     allianzrundbrief: () => versuche(() => { const n = S.allianzRundbrief(s, ich, wert('alRbBetreff'), wert('alRbText')); melde('An ' + n + ' Mitglieder geschickt.', true); }),
-    galrundbrief: () => versuche(() => { const n = S.galaxieRundbrief(s, ich, wert('gRbBetreff'), wert('gRbText')); melde('An ' + n + ' Mitglieder geschickt.', true); }),
+    taktikliste: (id) => { taktikOffen = taktikOffen === id ? null : id; zeichne(false); },
+    galrundbrief: (w) => versuche(() => { const n = S.galaxieRundbrief(s, ich, wert('gRbBetreff' + (w || '')), wert('gRbText' + (w || ''))); melde('An ' + n + ' Mitglieder geschickt.', true); }),
     kassenchef: (e) => versuche(() => S.kassenchefErnennen(s, ich, e, wert(e === 'galaxie' ? 'gKasse' : 'alKasse') || null), 'Kassenchef gesetzt.'),
     antrag: (w) => { const [id, e, ja] = w.split('|'); versuche(() => S.antragEntscheiden(s, ich, id, e, ja === '1'), ja === '1' ? 'Freigegeben.' : 'Abgelehnt.'); },
     kbeinreichen: (w) => versuche(() => S.kbEinreichen(s, ich, w.split(',')), 'Eingereicht. Die Kassenchefs entscheiden.'),
@@ -3013,7 +3064,7 @@
 
   document.addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-a]');
-    if (b && AKTIONEN[b.dataset.a]) { ev.preventDefault(); AKTIONEN[b.dataset.a](b.dataset.w); }
+    if (b && AKTIONEN[b.dataset.a]) { ev.preventDefault(); if (s.spieler[ich]) s.spieler[ich].zuletztAktiv = s.tick; AKTIONEN[b.dataset.a](b.dataset.w); }
   });
   // Tooltip mit Pixelbild, Stärken und Zielen für Einheiten (data-einheit)
   function tippHtml(ty) {
