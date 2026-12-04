@@ -290,7 +290,7 @@ Urlaubsmodus, echte Inaktivität, Ionensturm, Rundenende,
 Handyansicht.
 
 
-## F. Runde 8 (04.12.2026): Lesarten und Platzhalter
+## L. Runde 8 (04.12.2026): Lesarten und Platzhalter
 
 Bitte prüfen. Alles hier ist gebaut, aber so von mir ausgelegt oder mit Platzhalter-Zahlen.
 
