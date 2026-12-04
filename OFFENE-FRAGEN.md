@@ -42,7 +42,10 @@ Alle in `spiel/config.js`, markiert mit `[PLATZHALTER]`.
 Von dir bestätigt (eingebaut):
 1. ✓ **Feuerverteilung bei teilweise anwesenden Zielen**: Anteile werden hochgerechnet
    (35/30/35 ohne den ersten → 46/54).
-2. ✓ **Gleichzeitiges Feuer** mit dem Bestand vom Tickbeginn. Neu dazu: Die Verteidiger
+2. ✓ **Gleichzeitiges Feuer** mit dem Bestand vom Tickbeginn. Seit 04.12.2026 auch innerhalb
+   einer Seite ohne Reihenfolge (vorher schoss die Einheitenliste nacheinander auf denselben Bestand).
+   [Lesart] Wollen mehrere Typen zusammen mehr Ziele zerstören, als da sind, sterben alle und der
+   Rest der Schüsse verpufft. Neu dazu: Die Verteidiger
    haben die erste Salve. Geschütze können bis zu 3 Ticks vor Ankunft feuern, die
    verteidigende Flotte 1 Tick vorher. Die Angreifer schießen im Vorfeuer nicht zurück.
    Zuordnung [N]: die GN-Werte einen Tick nach vorne gerückt; die Flotte feuert 1 Tick

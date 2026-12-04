@@ -22,6 +22,13 @@ pruefe('[GN] Beispiel Feuerverteilung: 2500 Achilles gegen 200 Odysseus + 1500 A
   assert.deepStrictEqual(K.feuer(C.EINHEITEN.achilles.ziele, 2500, { odysseus: 200, autolykos: 1500 }), { odysseus: 11, autolykos: 491 });
 });
 
+pruefe('[N] Alles feuert gleichzeitig: die Reihenfolge der Einheiten ändert nichts', () => {
+  const ein = { phase: 'voll', angreifer: [{ id: 'a', einheiten: { jason: 300, odysseus: 200, leonidas: 80, autolykos: 400 } }], verteidiger: [{ id: 'v', einheiten: { achilles: 2000, hektor: 600, perseus: 500, patroklos: 300, jason: 150 } }], roboter: { metall: 0, kristall: 0 } };
+  const r1 = K.kampftick(C, ein);
+  const alt = C.REIHENFOLGE.slice(); C.REIHENFOLGE.reverse();
+  try { const r2 = K.kampftick(C, ein); assert.deepStrictEqual(r2.verlusteAngreifer, r1.verlusteAngreifer); assert.deepStrictEqual(r2.verlusteVerteidiger, r1.verlusteVerteidiger); }
+  finally { C.REIHENFOLGE.splice(0, C.REIHENFOLGE.length, ...alt); }
+});
 pruefe('[GN] Beispiel im vollen Kampftick (ohne Roboter): Verluste 11 Odysseus, 491 Autolykos', () => {
   const e = voll({ odysseus: 200, autolykos: 1500 }, { achilles: 2500 });
   assert.deepStrictEqual(e.verlusteAngreifer[0], { odysseus: 11, autolykos: 491 });

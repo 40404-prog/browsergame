@@ -85,9 +85,11 @@
 
   /**
    * Alle Schützen einer Seite feuern auf die andere Seite.
-   * [Lesart] Alle Einheiten feuern gleichzeitig mit dem Bestand vom Tickbeginn.
-   *          Mehrere Schützentypen auf denselben Zieltyp: in der Reihenfolge der
-   *          Einheitenliste, ein Ziel kann nur einmal zerstört werden.
+   * [N] (Nuter, 04.12.2026): „normal kämpft alles zeitgleich“. Alle Einheiten feuern gleichzeitig
+   *     mit dem Bestand vom Tickbeginn, auch innerhalb einer Seite gibt es keine Reihenfolge.
+   * [Lesart] Jeder Schützentyp zielt auf den vollen Bestand vom Tickbeginn. Wollen mehrere Typen
+   *          zusammen mehr Einheiten eines Zieltyps zerstören, als da sind, sterben alle und der
+   *          Rest der Schüsse verpufft (wie bei echtem gleichzeitigem Feuer).
    */
   function seiteFeuert(C, schuetzen, ziele, faktorFn, erlaubt) {
     const vorrat = {};
@@ -98,11 +100,9 @@
       const f = faktorFn(typ);
       if (!n || !f) continue;
       const k = feuer(C.EINHEITEN[typ].ziele, n * f, vorrat);
-      for (const [t, x] of Object.entries(k)) {
-        gesamt[t] = (gesamt[t] || 0) + x;
-        vorrat[t] -= x;
-      }
+      for (const [t, x] of Object.entries(k)) gesamt[t] = (gesamt[t] || 0) + x;
     }
+    for (const t of Object.keys(gesamt)) gesamt[t] = Math.min(gesamt[t], vorrat[t] || 0);
     return gesamt;
   }
 
