@@ -773,7 +773,7 @@ h2.schritt span { display: inline-grid; place-items: center; width: 26px; height
 .sinfo-geb button { align-self: flex-start; margin-top: 4px; }
 .gzeile, .gkopf { grid-template-columns: 1fr 440px 1fr; }
 @media (max-width: 1300px) { .gzeile, .gkopf { grid-template-columns: 1fr 400px 1fr; } }
-.gfelder { font-size: 12px; gap: 10px; }
+.gfelder { font-size: 12px; gap: 6px; }
 .gfeld svg.ic { width: 12px; height: 12px; }
 .gnm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
