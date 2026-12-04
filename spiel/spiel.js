@@ -1820,22 +1820,56 @@
   }
 
   // ---------------- Kampfvorschau ----------------
-  // Rechnet einen Angriff mit dem heutigen Stand des Ziels durch: Vorfeuer 3, 2, 1 Tick
-  // vorher, dann alle Kampfticks. [Lesart] Scans gibt es im Prototyp noch nicht, darum
-  // nimmt die Vorschau die echten Zahlen. Nicht berücksichtigt: andere Angreifer,
-  // Einheiten, die das Ziel bis dahin noch baut, Reparatur.
-  function kampfVorschau(s, id, ziel, einheiten) {
+  // [N] (Nuter, 04.12.2026) Die Vorschau rechnet nur mit gescannten oder selbst eingetragenen
+  // Werten, nie mit den echten verdeckten Werten des Ziels.
+  // Vorschlag für die Annahme aus dem, was man weiß: offen (eigene Galaxie mit Gebäude) oder Scan.
+  // [Lesart] Schiffe im Orbit: Militärscan (Zeile „Orbit“), sonst Einheitenscan (enthält auch
+  // Schiffe, die gerade unterwegs sind). Geschütze: Geschützscan. Roboter: Sektorscan.
+  function vorschauAnnahme(s, id, ziel) {
     const zp = s.spieler[ziel];
     if (!zp) fehler('Ziel unbekannt.');
+    const scans = bekannteScans(s, id, ziel);
+    const einheiten = {}, quellen = {};
+    const nimm = (liste, quelle) => { for (const t of Object.keys(liste)) if (liste[t] > 0) einheiten[t] = liste[t]; };
+    const info = (x) => ({ tick: x.bericht.tick, quelle: x.quelle, scan: x.bericht.typ, genauigkeit: x.bericht.genauigkeit });
+    if (offenSichtbar(s, id, ziel, 'einheiten')) {
+      const o = {}; for (const t of C.SCHIFFE) o[t] = zp.einheiten[t] || 0; nimm(o); quellen.schiffe = { offen: true };
+    } else if (scans.militaer) {
+      const orbit = (scans.militaer.bericht.daten.flotten || [])[0];
+      nimm((orbit && orbit.einheiten) || {}); quellen.schiffe = info(scans.militaer);
+    } else if (scans.einheiten) {
+      nimm(scans.einheiten.bericht.daten.einheiten || {}); quellen.schiffe = { ...info(scans.einheiten), mitUnterwegs: true };
+    }
+    if (offenSichtbar(s, id, ziel, 'geschuetz')) {
+      const o = {}; for (const t of C.GESCHUETZE) o[t] = zp.einheiten[t] || 0; nimm(o); quellen.geschuetze = { offen: true };
+    } else if (scans.geschuetz) {
+      nimm(scans.geschuetz.bericht.daten.einheiten || {}); quellen.geschuetze = info(scans.geschuetz);
+    }
+    let roboter = { metall: 0, kristall: 0 };
+    if (scans.sektor) { const d = scans.sektor.bericht.daten; roboter = { metall: d.roboterMetall || 0, kristall: d.roboterKristall || 0 }; quellen.roboter = info(scans.sektor); }
+    return { einheiten, roboter, quellen };
+  }
+  // Rechnet einen Angriff durch: Vorfeuer 3, 2, 1 Tick vorher, dann alle Kampfticks.
+  // annahme = { einheiten: {typ: n}, roboter: {metall, kristall} } (gescannt oder selbst eingetragen).
+  // Ohne annahme nimmt sie vorschauAnnahme. [Lesart] Offen und darum eingerechnet: Troja der
+  // Zielgalaxie und Kommandozentrale (stehen in der Galaxieübersicht). Nicht eingerechnet:
+  // Verteidigungsflotten anderer, Kommandeur-Fähigkeiten des Ziels, andere Angreifer,
+  // was das Ziel bis dahin baut, Reparatur.
+  function kampfVorschau(s, id, ziel, einheiten, annahme) {
+    const zp = s.spieler[ziel];
+    if (!zp) fehler('Ziel unbekannt.');
+    const an = annahme || vorschauAnnahme(s, id, ziel);
     const gal = galaxieVon(s, zp);
     const ankunft = s.tick + flugzeit(s, id, 'angriff', false);
-    const helfer = s.flotten.filter((f) => f.ziel === ziel && f.auftrag === 'verteidigung' && f.status !== 'rueckflug')
-      .map((f) => ({ id: f.id, ankunft: f.status === 'im_ziel' ? s.tick : f.ankunft, opEnde: f.opEnde, einheiten: { ...f.einheiten } }));
-    const ziel1 = zielGruppe(zp, zp.einheiten);
+    const helfer = [];
+    const zielE = {};
+    for (const [t, n] of Object.entries(an.einheiten || {})) if (E[t] && !E[t].nurGalaxie && n > 0) zielE[t] = Math.floor(n);
+    const ziel1 = { id: zp.id, einheiten: zielE, staerkeGeschuetz: 1 };
     const troja = gal.troja > 0 ? { id: 'gal', einheiten: { troja: gal.troja } } : null;
     const a = { ...angreiferGruppe(s, { id: 'a', besitzer: id, einheiten: {} }), einheiten: {} };
     for (const [t, n] of Object.entries(einheiten)) if (n > 0) a.einheiten[t] = Math.floor(n);
-    const roboter = { ...zp.roboter };
+    const start = { metall: Math.max(0, Math.floor((an.roboter || {}).metall || 0)), kristall: Math.max(0, Math.floor((an.roboter || {}).kristall || 0)) };
+    const roboter = { ...start };
     const schritte = [];
     const phasen = ['vor3', 'vor2', 'vor1'];
     for (let i = 0; i < (zp.selten ? C.OP_ANGRIFF_SELTEN : C.OP_ANGRIFF); i++) phasen.push('voll');
@@ -1856,8 +1890,8 @@
       ankunft, schritte, rest: a.einheiten,
       verlusteAngreifer: summe(schritte.map((x) => x.verlusteAngreifer)),
       verlusteVerteidiger: summe(schritte.flatMap((x) => x.verlusteVerteidiger)),
-      gekapert: { metall: zp.roboter.metall - roboter.metall, kristall: zp.roboter.kristall - roboter.kristall },
-      helfer: helfer.length,
+      gekapert: { metall: start.metall - roboter.metall, kristall: start.kristall - roboter.kristall },
+      helfer: helfer.length, annahme: an,
     };
   }
 
@@ -1880,7 +1914,7 @@
     neuesSpiel, neuerSpieler, auffuellen, testAngriffsWelle, gebaeudeStufe, galaxieGebaeudeBauen, galaxieRundbrief, roboterSchutzProzent, allianzVon, allianzVonSpieler, istAllianzChef, allianzGruendenStimme, beitrittStimme, allianzAnlegen, allianzMitglieder, allianzEinladen, allianzWaehlen, allianzKommandantErmitteln, allianzVertreter, allianzSteuer, allianzGebaeudeBauen, allianzRundbrief, kassenchefErnennen, galaxieKassenchef, allianzKassenchef, eigeneVerluste, aufbauhilfeRechnung, kbEinreichen, antragEntscheiden, antragAbheben, antraegeFuer, kommandeurInfo, faehigkeitLernen, erfahrungGeben, artefaktWurf, seltenAnlegen, seltenErscheinen, seltenVerschwinden, seltenTick, seltenEnde, postenLage, seltenePosten, aktiveBoni, bonusWert, flugzeit, eroberungPruefen, darfPostenBauen, ernenneVertreter, postenBauen, tick, punkte, roboterPreis, roboterGesamtpreis, roboterEhre, kaufeRoboter,
     baue, sendeFlotte, rueckruf, mitglieder, galaxieVon, globalerDurchschnitt, istNeuling, kosten,
     einkommen, techStatus, erfuellt, starteTech, brichAb, allesFreischalten, einheitForschung, macht,
-    vormerken, ausSchlange, kampfVorschau, forum, forumDarf, forumThema, forumAntwort, forumBewerten,
+    vormerken, ausSchlange, kampfVorschau, vorschauAnnahme, forum, forumDarf, forumThema, forumAntwort, forumBewerten,
     SCANS, kannScan, blockerVon, genauigkeit, baueAufklaerung, scanne, letzterScan, scanLink, scanNachId, offenSichtbar, GEBAEUDE_SICHT, scanEinfuegen, bekannteScans,
     sendeBrief, berichtNachId, posteingang, postausgang, briefLesen, briefLoeschen,
     blockieren, blockiert, privatKanal, chatDarf, chatLesen, chatSchreiben, privatChats,

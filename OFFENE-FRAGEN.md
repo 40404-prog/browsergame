@@ -102,8 +102,7 @@ Noch meine Deutung [Lesart]:
   Rohstoffe, wartet er. Keine Höchstzahl an Aufträgen (noch offen). Wird etwas abgebrochen
   oder entfernt, fliegt alles raus, was darauf aufbaut. Einheiten brauchen keine Schleife,
   weil Bauaufträge in GN ohnehin gleichzeitig laufen.
-- Kampfvorschau: [Lesart] Rechnet mit den echten heutigen Zahlen des Ziels, weil es noch
-  keine Scans gibt. Später soll sie nur die Scan-Daten nutzen.
+- Kampfvorschau: ENTSCHIEDEN (Nuter, 04.12.2026): nur gescannte oder selbst eingetragene Werte.
 - Kommandantenwahl: [Lesart] Mehrheit = mehr als die Hälfte der aktiven menschlichen
   Mitglieder. Gleichstand = der bisherige Kommandant hat genau die Hälfte, dann bleibt er.
   Unter der Hälfte ist er abgewählt, das Amt bleibt frei bis zu einer neuen Mehrheit.
@@ -215,8 +214,12 @@ Lesarten:
   Blocker = Verstärker × (1 − Genauigkeit). Gescheitert heißt: mindestens so viele wie
   deine Verstärker.
 - Punkte bleiben für alle sichtbar (die Angriffsgrenze hängt davon ab).
-- Die Kampfvorschau rechnet weiter mit dem echten Stand des Ziels. Das verrät Werte, die
-  sonst verschwommen sind. Offen: soll sie nur mit Scan-Werten rechnen?
+- Kampfvorschau: ENTSCHIEDEN (Nuter, 04.12.2026): rechnet nur mit gescannten oder selbst
+  eingetragenen Werten. Umsetzung, [Lesart]: Schiffe im Orbit aus dem Militärscan (Zeile Orbit),
+  sonst aus dem Einheitenscan (zählt auch Schiffe mit, die unterwegs sind). Geschütze aus dem
+  Geschützscan, Roboter aus dem Sektorscan. Eigene Galaxie mit Führungssystem: offen.
+  Eingerechnet, weil in der Galaxieübersicht sichtbar: Troja und Kommandozentrale des Ziels.
+  Nicht eingerechnet: Verteidigungsflotten anderer Spieler und Kommandeur-Fähigkeiten des Ziels.
 - Kampfkarte: Wer genau wen getroffen hat, steht nicht im Kampfbericht. Jede Gruppe zielt
   im Bild auf die Gegnergruppe mit dem größten Verlust in diesem Tick.
 - Menü-Hinweise: „frei“ bei Konstruktion und Forschung, wenn nichts läuft und nichts

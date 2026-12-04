@@ -19,6 +19,7 @@
   let galAnsicht = null;
   let suchText = '';
   let vorschauHtml = '';
+  let annahmen = {}; // [N] selbst eingetragene Werte für die Kampfvorschau, je Ziel
   let forumThema = null;
   let forumBereich = 'galaxie';
   const forumKey = () => { const p = s.spieler[ich]; if (forumBereich === 'allianz') { const a = S.allianzVonSpieler(s, p); return a ? 'allianz:' + a.id : 'galaxie:' + p.galaxie; } return 'galaxie:' + p.galaxie; };
@@ -1196,7 +1197,7 @@
       <div class="sf-liste">${zeilen}</div>
       <div class="zeile"><button class="mini" data-a="schnellmenge" data-w="1">Alle</button><button class="mini" data-a="schnellmenge" data-w="0.5">Hälfte</button><button class="mini" data-a="schnellmenge" data-w="0">Keine</button></div>
       ${angr ? '' : `<label class="klein">Wie lange verteidigen? <input type="number" id="sfDauer" min="0.25" max="24" step="0.25" value="${dauerStd}" style="width:70px"> Std <span class="leise">(bis 24)</span></label>`}
-      ${angr ? `<button data-a="schnellvorschau">${ic('kampf')} Kampfvorschau</button>` : ''}
+      ${angr ? `${annahmeBox('sf', z.id)}<button data-a="schnellvorschau">${ic('kampf')} Kampfvorschau</button>` : ''}
       <div id="sfVorschau">${schnell.vorschau || ''}</div>
       <button class="gross ${angr ? 'angr' : 'vert'}" data-a="schnellsenden">${ic(angr ? 'angriff' : 'vert')} ${angr ? 'Angriff starten' : 'Verteidigung losschicken'}</button></div>`;
   }
@@ -1204,6 +1205,39 @@
     const einh = {};
     for (const t of C.SCHIFFE) { const el = document.getElementById('sf_' + t); if (el) einh[t] = zahlWert('sf_' + t); }
     return einh;
+  }
+  // ---------------- Kampfvorschau: nur gescannte oder selbst eingetragene Werte [N] ----------------
+  const annahmeVon = (ziel) => annahmen[ziel] || S.vorschauAnnahme(s, ich, ziel);
+  function annahmeQuelle(q) {
+    if (!q) return '<span class="schlecht">nicht bekannt</span>';
+    if (q.offen) return '<span class="gut">offen (Galaxiegebäude)</span>';
+    const alt = s.tick - q.tick;
+    return `${esc(S.SCANS[q.scan].name)} ${alt ? 'vor ' + tickText(alt) : 'von jetzt'} · ${Math.round(q.genauigkeit * 100)} % genau${q.quelle !== 'eigen' ? ' · ' + QUELLE[q.quelle] : ''}${q.mitUnterwegs ? ' · <span class="leise">zählt auch Schiffe mit, die unterwegs sind</span>' : ''}`;
+  }
+  function annahmeBox(pre, ziel) {
+    if (!ziel || !s.spieler[ziel]) return '';
+    const an = annahmeVon(ziel), selbst = !!annahmen[ziel];
+    const vor = S.vorschauAnnahme(s, ich, ziel), q = vor.quellen;
+    const nichts = !q.schiffe && !q.geschuetze && !q.roboter;
+    const feld = (id, wertN, titel, sym) => `<label class="an-feld" title="${esc(titel)}">${sym}<span>${esc(titel)}</span><input type="number" min="0" id="${pre}A_${id}" data-annahme="${ziel}" data-pre="${pre}" value="${wertN || 0}"></label>`;
+    const einh = (liste) => liste.map((t) => feld(t, an.einheiten[t], E[t].name, uic(t, 'c-vert'))).join('');
+    const kurz = Object.entries(an.einheiten).filter(([, n]) => n > 0);
+    const rob = (an.roboter.metall || 0) + (an.roboter.kristall || 0);
+    return `<details class="annahme ${nichts && !selbst ? 'leer' : ''}" ${nichts && !selbst ? 'open' : ''}>
+      <summary>${ic('scan')} <b>Werte des Ziels</b> <span class="leise klein">${selbst ? 'selbst eingetragen' : nichts ? 'unbekannt, bitte scannen oder eintragen' : 'aus deinem Wissen'} · ${zahl(kurz.reduce((a, [, n]) => a + n, 0))} Einheiten · ${zahl(rob)} Roboter</span></summary>
+      <p class="klein">Die Vorschau rechnet nur mit dem, was du weißt: gescannte oder selbst eingetragene Werte. Die echten Zahlen des Ziels kennt sie nicht.</p>
+      <ul class="an-quellen klein"><li>Schiffe im Orbit: ${annahmeQuelle(q.schiffe)}</li><li>Geschütze: ${annahmeQuelle(q.geschuetze)}</li><li>Roboter: ${annahmeQuelle(q.roboter)}</li></ul>
+      <div class="an-gitter">${feld('metall', an.roboter.metall, 'Roboter Metall', ic('roboter', 'c-rob'))}${feld('kristall', an.roboter.kristall, 'Roboter Kristall', ic('roboter', 'c-rob'))}</div>
+      <div class="an-gitter">${einh(C.SCHIFFE)}</div><div class="an-gitter">${einh(C.GESCHUETZE.filter((t) => t !== 'troja'))}</div>
+      <div class="zeile"><button class="mini" data-a="annahmereset" data-w="${ziel}" title="Eigene Eingaben verwerfen">Aus Scans übernehmen</button><button class="mini" data-a="scanziel" data-w="${ziel}">${ic('scan')} Ziel scannen</button></div>
+      <p class="leise klein">Offen und darum dabei: Troja der Zielgalaxie und Kommandozentrale. Nicht dabei: Verteidiger anderer Spieler, Kommandeur-Fähigkeiten des Ziels, andere Angreifer. <span class="platz">Lesart</span></p>
+    </details>`;
+  }
+  function annahmeLesen(pre, ziel) {
+    const zahlVon = (id) => Math.max(0, Math.floor(Number((document.getElementById(pre + 'A_' + id) || {}).value) || 0));
+    const einheiten = {};
+    for (const t of [...C.SCHIFFE, ...C.GESCHUETZE]) { if (t === 'troja') continue; const n = zahlVon(t); if (n) einheiten[t] = n; }
+    annahmen[ziel] = { einheiten, roboter: { metall: zahlVon('metall'), kristall: zahlVon('kristall') } };
   }
   function kurzVorschau(v, einh) {
     const rob = v.gekapert.metall + v.gekapert.kristall;
@@ -1214,7 +1248,7 @@
       <div><small>Du verlierst</small><b class="schlecht">${zahl(wertVon(v.verlusteAngreifer))}</b></div>
       <div><small>Ziel verliert</small><b>${zahl(wertVon(v.verlusteVerteidiger))}</b></div>
       <div><small>Schiffe übrig</small><b>${zahl(ubrig)}<span class="leise klein"> / ${zahl(gesamt)}</span></b></div></div>
-      <p class="leise klein">Nur deine Flotte gegen das Ziel, wie es heute steht; andere Angreifer sind nicht eingerechnet. <span class="platz">Lesart</span></p>`;
+      <p class="leise klein">Gerechnet mit den Werten des Ziels oben (Scan oder selbst eingetragen), nicht mit den echten.</p>`;
   }
 
 
@@ -1874,7 +1908,8 @@
         <table><tr><th>Schiff</th><th class="z">Im Orbit</th><th>Mitschicken</th></tr>${schiffe}</table>
         <p><button data-a="allesschiffe">Alle Schiffe auswählen</button></p>
         <p id="flInfo" class="hinweistext"></p>
-        <div class="zeile"><button data-a="vorschau" title="Rechnet den Angriff mit dem heutigen Stand des Ziels durch">Kampfvorschau</button>
+        <div id="flAnnahme"></div>
+        <div class="zeile"><button data-a="vorschau" title="Rechnet den Angriff mit den gescannten oder selbst eingetragenen Werten des Ziels durch">Kampfvorschau</button>
           <button data-a="senden" class="gross">Losschicken</button></div>
         <div id="flVorschau">${vorschauHtml}</div>`
         : '<p class="leise">Keine Schiffe im Orbit. Baue zuerst Schiffe unter „Einheiten“.</p>'}
@@ -1924,6 +1959,8 @@
     if (jb) teile.push(jb > platz ? `<span class="schlecht">Träger reichen nicht: ${zahl(jb)} Jäger/Bomber, Platz für ${zahl(platz)}.</span>` : `Träger-Platz: ${zahl(jb)} von ${zahl(platz)}.`);
     if (gleich) teile.push('Eigene Galaxie: nur Verteidigung möglich.');
     el.innerHTML = teile.join(' ');
+    const ab = document.getElementById('flAnnahme');
+    if (ab) { const neu = auftrag === 'angriff' ? ziel.id : ''; if (ab.dataset.ziel !== neu) { ab.dataset.ziel = neu; ab.innerHTML = neu ? annahmeBox('fl', neu) : ''; } }
   }
 
   function vorschauLeeren() {
@@ -1952,8 +1989,8 @@
       </div>
       <p class="klein">Du verlierst: <span class="schlecht">${einheitenText(v.verlusteAngreifer)}</span><br>Das Ziel verliert: ${einheitenText(v.verlusteVerteidiger)}</p>
       <details><summary>Jeder Tick einzeln</summary><div class="overflow"><table><tr><th>Wann</th><th>Phase</th><th>Du verlierst</th><th>Ziel verliert</th><th class="z">Gekapert</th></tr>${zeilen}</table></div></details>
-      <p class="leise klein">Gerechnet mit den heutigen Einheiten des Ziels${v.helfer ? ', der Troja und ' + v.helfer + ' Verteidigungsflotte(n), die rechtzeitig da sind' : ' und der Troja'}.
-        Nicht dabei: was das Ziel bis dahin noch baut, neue Verteidiger, andere Angreifer. Scans gibt es im Prototyp noch nicht, darum siehst du die echten Zahlen. <span class="platz">Lesart</span></p></div>`;
+      <p class="leise klein">Gerechnet nur mit den Werten des Ziels, die du gescannt oder selbst eingetragen hast, dazu die Troja der Zielgalaxie.
+        Nicht dabei: echte verdeckte Zahlen, was das Ziel bis dahin noch baut, Verteidiger anderer Spieler, andere Angreifer.</p></div>`;
   }
 
   // Galaxienavigation: blättern, springen, Spieler suchen
@@ -2683,11 +2720,16 @@
     },
     schnell: (w) => { const [auftrag, ziel] = w.split('|'); schnell = { auftrag, ziel }; galWahl = ziel; galAnsicht = s.spieler[ziel].galaxie; if (reiter !== 'meinegalaxie') reiter = 'meinegalaxie'; zeichne(false); },
     schnellzu: () => { schnell = null; zeichne(false); },
+    annahmereset: (ziel) => {
+      delete annahmen[ziel]; vorschauHtml = ''; if (schnell) schnell.vorschau = '';
+      const ab = document.getElementById('flAnnahme'); if (ab) ab.dataset.ziel = '';
+      zeichne(false);
+    },
     schnellmenge: (w) => { const p = s.spieler[ich]; schnell.werte = {}; for (const t of C.SCHIFFE) if (p.einheiten[t] > 0) schnell.werte[t] = Math.floor(p.einheiten[t] * Number(w)); schnell.vorschau = ''; zeichne(false); },
     schnellvorschau: () => {
       const einh = schnellEinheiten();
       if (!Object.values(einh).some((n) => n)) { melde('Wähle zuerst Schiffe aus.'); return; }
-      try { schnell.vorschau = kurzVorschau(S.kampfVorschau(s, ich, schnell.ziel, einh), einh); } catch (e) { melde(e.message); return; }
+      try { schnell.vorschau = kurzVorschau(S.kampfVorschau(s, ich, schnell.ziel, einh, annahmeVon(schnell.ziel)), einh); } catch (e) { melde(e.message); return; }
       document.getElementById('sfVorschau').innerHTML = schnell.vorschau;
     },
     schnellsenden: () => versuche(() => {
@@ -2717,7 +2759,7 @@
       for (const t of C.SCHIFFE) einh[t] = zahlWert('fl_' + t);
       if (!Object.values(einh).some((n) => n)) { melde('Wähle zuerst Schiffe aus.'); return; }
       if (wert('flAuftrag') !== 'angriff') { melde('Die Vorschau gibt es für Angriffe.'); return; }
-      try { vorschauHtml = vorschauText(S.kampfVorschau(s, ich, ziel, einh), ziel, einh); }
+      try { vorschauHtml = vorschauText(S.kampfVorschau(s, ich, ziel, einh, annahmeVon(ziel)), ziel, einh); }
       catch (e) { melde(e.message); return; }
       document.getElementById('flVorschau').innerHTML = vorschauHtml;
     },
@@ -2903,6 +2945,12 @@
   });
   document.addEventListener('input', (ev) => {
     if (ev.target.id === 'robAnz') zeigeRoboterPreis();
+    if (ev.target.dataset.annahme) {
+      annahmeLesen(ev.target.dataset.pre, ev.target.dataset.annahme);
+      if (schnell) { schnell.vorschau = ''; const vb = document.getElementById('sfVorschau'); if (vb) vb.innerHTML = ''; }
+      vorschauLeeren();
+      const sm = ev.target.closest('details.annahme')?.querySelector('summary .leise'); if (sm) sm.textContent = 'selbst eingetragen';
+    }
     if (ev.target.id === 'aufSchaetz') {
       aufSchaetzung = Number(ev.target.value) || 0;
       const V = s.spieler[ich].verstaerker || 0, gen = V > 0 ? Math.max(0, (V - aufSchaetzung) / V) : 0;

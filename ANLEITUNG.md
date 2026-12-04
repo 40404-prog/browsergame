@@ -54,7 +54,9 @@ Oben siehst du deine Bergbauroboter (Gold), deinen Scanschutz, die Rohstoffe und
 - Klick auf einen Planeten zeigt rechts seine Karte: Roboter, Flotten, Knöpfe.
 - **Angreifen / Verteidigen**: rechts öffnet sich das Flugfenster. Schiffe wählen (Alle,
   Hälfte, Keine), Ankunft sehen, bei Angriffen die **Kampfvorschau**, bei Verteidigung
-  die Dauer (bis 24 Std). Das Fenster sagt dir auch, ob du rechtzeitig zu einer laufenden
+  die Dauer (bis 24 Std). Die Kampfvorschau rechnet nur mit dem, was du über das Ziel
+  weißt: Werte aus deinen Scans (oder eingefügten Scans) oder Zahlen, die du unter
+  „Werte des Ziels“ selbst einträgst. Ohne Scan steht dort alles auf 0. Das Fenster sagt dir auch, ob du rechtzeitig zu einer laufenden
   Welle kommst. Dann **Angriff starten** bzw. **Verteidigung losschicken**.
 - **Angriffe und Verteidigung in dieser Galaxie**: alle Wellen gebündelt (gleiches Ziel,
   gleiche Ankunft). Mit **Mitfliegen** oder **Mitverteidigen** machst du mit einem Klick mit.
@@ -130,7 +132,7 @@ Testbetrieb, im echten Spiel greifen NPCs nie an. Abschalten: **Testwerkzeuge** 
 
 1. **Testwerkzeuge** → „Alle Gebäude und Forschungen sofort fertig“, dann Autolykos 500 hinzufügen.
 2. **Galaxie** → mit ‹ › in eine andere Galaxie blättern, einen Planeten anklicken → **Angreifen**.
-3. **Kampfvorschau** ansehen → **Angriff starten**. Der Flug dauert 30 Ticks.
+3. Ziel scannen oder unter „Werte des Ziels“ selbst Zahlen eintragen, **Kampfvorschau** ansehen → **Angriff starten**. Der Flug dauert 30 Ticks.
 4. Oben **+1 Tag** drücken, dann **Kampf ansehen**.
 
 ## 4. Zahlen ändern

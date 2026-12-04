@@ -701,11 +701,11 @@ pruefe('[Nuter-Wunsch] Bauschleife: fehlen Rohstoffe, wartet der Auftrag', () =>
   assert.deepStrictEqual(p.warteschlange.forschung, []);
 });
 
-pruefe('[Nuter-Wunsch] Kampfvorschau rechnet genau wie der echte Angriff', () => {
+pruefe('[Nuter-Wunsch] Kampfvorschau rechnet genau wie der echte Angriff, wenn die eingetragenen Werte stimmen', () => {
   const { s, a, b } = zweiGalaxien();
   b.einheiten.herakles = 300; b.einheiten.achilles = 2000; b.einheiten.patroklos = 50;
   a.einheiten.odysseus = 400; a.einheiten.autolykos = 1500;
-  const vs = S.kampfVorschau(s, a.id, b.id, { odysseus: 400, autolykos: 1500 });
+  const vs = S.kampfVorschau(s, a.id, b.id, { odysseus: 400, autolykos: 1500 }, { einheiten: { ...b.einheiten }, roboter: { ...b.roboter } });
   const robVorher = b.roboter.metall + b.roboter.kristall;
   S.sendeFlotte(s, a.id, b.id, 'angriff', { odysseus: 400, autolykos: 1500 });
   for (let i = 0; i < C.FLUG_ANGRIFF + C.OP_ANGRIFF; i++) S.tick(s);
@@ -718,6 +718,30 @@ pruefe('[Nuter-Wunsch] Kampfvorschau rechnet genau wie der echte Angriff', () =>
   assert.strictEqual(vs.gekapert.metall + vs.gekapert.kristall, robVorher - b.roboter.metall - b.roboter.kristall);
 });
 
+pruefe('[N] Kampfvorschau nimmt nie die echten verdeckten Werte, nur Scan oder Eingabe', () => {
+  const { s, a, b } = zweiGalaxien();
+  b.einheiten.achilles = 2000; b.roboter = { metall: 500, kristall: 500 };
+  a.einheiten.autolykos = 1500;
+  // ohne Scan: nichts bekannt
+  const an0 = S.vorschauAnnahme(s, a.id, b.id);
+  assert.deepStrictEqual(an0.einheiten, {});
+  assert.deepStrictEqual(an0.roboter, { metall: 0, kristall: 0 });
+  const v0 = S.kampfVorschau(s, a.id, b.id, { autolykos: 1500 });
+  assert.strictEqual(v0.gekapert.metall + v0.gekapert.kristall, 0);
+  assert.deepStrictEqual(v0.verlusteAngreifer, {});
+  // mit Sektorscan: Roboter aus dem Scan, nicht die echten
+  s.scans = { [a.id]: { [b.id]: { sektor: [{ id: 'sc1', erfolg: true, typ: 'sektor', ziel: b.id, tick: s.tick, genauigkeit: 1, daten: { roboterMetall: 40, roboterKristall: 10 } }],
+    einheiten: [{ id: 'sc2', erfolg: true, typ: 'einheiten', ziel: b.id, tick: s.tick, genauigkeit: 1, daten: { einheiten: { achilles: 7 } } }] } } };
+  const an1 = S.vorschauAnnahme(s, a.id, b.id);
+  assert.deepStrictEqual(an1.roboter, { metall: 40, kristall: 10 });
+  assert.deepStrictEqual(an1.einheiten, { achilles: 7 });
+  assert.ok(an1.quellen.schiffe.mitUnterwegs);
+  const v1 = S.kampfVorschau(s, a.id, b.id, { autolykos: 1500 });
+  assert.ok(v1.gekapert.metall + v1.gekapert.kristall <= 50);
+  // selbst eingetragene Werte gehen vor
+  const v2 = S.kampfVorschau(s, a.id, b.id, { autolykos: 1500 }, { einheiten: {}, roboter: { metall: 3, kristall: 0 } });
+  assert.ok(v2.gekapert.metall <= 3 && v2.gekapert.kristall === 0);
+});
 
 pruefe('[Nuter-Wunsch] Galaxie-Forum: nur Mitglieder lesen und schreiben', () => {
   const { s, a, b } = zweiGalaxien();
