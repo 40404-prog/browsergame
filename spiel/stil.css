@@ -402,3 +402,4 @@ body.ohne-anim .gzeile.bedroht .ginfo { animation: none; }
 @media (max-width: 1300px) { .gzeile, .gkopf { grid-template-columns: 1fr 300px 1fr; } }
 .wchip { height: 20px; padding: 0 6px; font-size: 10.5px; } .wchip svg.schiff { width: 16px; height: 16px; }
 .gkopf > span { white-space: nowrap; }
+.wchip em { font-style: normal; font-weight: 500; color: #E6ECF8; opacity: .9; max-width: 110px; overflow: hidden; text-overflow: ellipsis; }

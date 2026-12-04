@@ -820,9 +820,13 @@
         for (const f of w.flotten) for (const [ty, m] of Object.entries(f.einheiten)) if (m > 0) typen[ty] = (typen[ty] || 0) + m * S.kosten(ty);
         const leit = (Object.entries(typen).sort((a, b) => b[1] - a[1])[0] || ['jason'])[0];
         const eigen = w.flotten.some((f) => f.besitzer === ich);
-        const titel = (angr ? 'Angriff' : 'Verteidigung') + ' · ' + (w.orbit ? 'im Orbit' : 'Ankunft in ' + (w.ankunft - s.tick) + ' T') + ' · ' + spieler.map((x) => s.spieler[x].name).join(', ');
-        const pos = `${angr ? 'left' : 'right'}:calc(${(1 - rest).toFixed(3)} * (100% - 104px));top:${oben[n]}px;z-index:${3 - n}`;
-        return `<span class="wchip ${angr ? 'a' : 'v'}${w.orbit ? ' orbit' : ''}${eigen ? ' eigen' : ''}" style="${pos}" title="${esc(titel)}">${angr ? '' : `<b>${w.orbit ? 'Orbit' : (w.ankunft - s.tick) + ' T'}</b>`}<svg class="ic schiff"${angr ? '' : ' style="transform:scaleX(-1)"'}><use href="#u-${leit}"/></svg>${spieler.length > 1 ? `<i>${spieler.length}×</i>` : ''}${angr ? `<b>${w.orbit ? 'Orbit' : (w.ankunft - s.tick) + ' T'}</b>` : ''}</span>`;
+        const herkunft = (x) => s.spieler[x].name + ' (' + s.spieler[x].galaxie + ':' + s.spieler[x].platz + ')';
+        const titel = (angr ? 'Angriff' : 'Verteidigung') + ' · ' + (w.orbit ? 'im Orbit' : 'Ankunft in ' + (w.ankunft - s.tick) + ' T') + '\nvon: ' + spieler.map(herkunft).join(', ');
+        // Wer kommt von wo: ein Spieler mit Name und Koordinate, mehrere mit ihren Galaxien
+        const gals = [...new Set(spieler.map((x) => s.spieler[x].galaxie))];
+        const von = spieler.length === 1 ? `<em>${esc(s.spieler[spieler[0]].name.slice(0, 14))} ${s.spieler[spieler[0]].galaxie}:${s.spieler[spieler[0]].platz}</em>` : `<em>aus G${gals.join(', G')}</em>`;
+        const pos = `${angr ? 'left' : 'right'}:calc(${(1 - rest).toFixed(3)} * (100% - 170px));top:${oben[n]}px;z-index:${3 - n}`;
+        return `<span class="wchip ${angr ? 'a' : 'v'}${w.orbit ? ' orbit' : ''}${eigen ? ' eigen' : ''}" style="${pos}" title="${esc(titel)}">${angr ? '' : `<b>${w.orbit ? 'Orbit' : (w.ankunft - s.tick) + ' T'}</b>`}<svg class="ic schiff"${angr ? '' : ' style="transform:scaleX(-1)"'}><use href="#u-${leit}"/></svg>${spieler.length > 1 ? `<i>${spieler.length}×</i>` : ''}${von}${angr ? `<b>${w.orbit ? 'Orbit' : (w.ankunft - s.tick) + ' T'}</b>` : ''}</span>`;
       }).join('');
     };
     const zeilen = liste.map((q, i) => {
