@@ -399,6 +399,111 @@
   const schlangeVon = (p, slot) => (p.warteschlange ? p.warteschlange[slot] : []);
   const STATUS = { fertig: ['fertig', 'gut'], laeuft: ['läuft', 'warn'], geplant: ['vorgemerkt', 'warn'], moeglich: ['möglich', ''], gesperrt: ['gesperrt', 'leise'], ausgeschlossen: ['ausgeschlossen (oder)', 'leise'], aus: ['nicht im Spiel', 'leise'], frei: ['frei', 'gut'] };
 
+
+  // ---------------- Baustellen-Szenen: kleine Pixel-Leute bauen, forschen, schweißen [N] ----------------
+  // Animationen laufen über die Uhrzeit weiter (negative Verzögerung), auch wenn die Seite neu gezeichnet wird.
+  const phase = (d) => `animation-delay:-${((Date.now() / 1000) % d).toFixed(2)}s`;
+  const PX = 3;
+  const px = (x, y, w, h, f, extra = '') => `<rect x="${x * PX}" y="${y * PX}" width="${w * PX}" height="${h * PX}" fill="${f}"${extra}/>`;
+  // Ein Pixel-Männchen. art: bau (Helm, Weste), labor (Kittel), werft (Overall, Schweißmaske)
+  function maennchen(art, last) {
+    const helm = { bau: '#F5C542', labor: '#E6ECF8', werft: '#7B8BB0' }[art];
+    const koerper = { bau: '#FF9F43', labor: '#E6ECF8', werft: '#4CC9F0' }[art];
+    const hose = { bau: '#3A4B70', labor: '#5A6788', werft: '#2C3B60' }[art];
+    return `${px(0, 0, 4, 1, helm)}${px(0, 1, 4, 3, '#F2C9A0')}${px(2, 2, 1, 1, '#0B1020')}
+      ${art === 'werft' ? px(1, 1, 3, 1, '#9FDDF5', ' opacity=".8"') : ''}
+      ${px(0, 4, 4, 4, koerper)}${art === 'bau' ? px(1, 4, 2, 4, '#F5C542', ' opacity=".5"') : ''}
+      <g class="arm">${px(-1, 4, 1, 3, koerper)}${px(4, 4, 1, 3, koerper)}</g>
+      <g class="bein1">${px(0, 8, 1, 3, hose)}</g><g class="bein2">${px(3, 8, 1, 3, hose)}</g>
+      ${last ? `<g class="last">${px(4, 2, 3, 3, last)}${px(4, 2, 3, 1, '#ffffff', ' opacity=".35"')}</g>` : ''}`;
+  }
+  // Läufer zwischen x1 und x2 (in Pixeln der Szene), Dauer d Sekunden
+  const laeufer = (art, x1, x2, y, d, last) => `<g transform="translate(${x1},${y})"><g class="lauf" style="--dx:${x2 - x1}px;--d:${d}s;${phase(d)}"><g class="wende" style="--d:${d}s;${phase(d)}">${maennchen(art, last)}</g></g></g>`;
+  const steher = (art, x, y, cls = '', last) => `<g transform="translate(${x},${y})"><g class="${cls}">${maennchen(art, last)}</g></g>`;
+  const funken = (x, y) => `<g transform="translate(${x},${y})" class="funken">${[[0, 0], [5, -6], [-5, -4], [8, 2], [-7, 3], [2, -9]].map(([a, b], i) => `<rect x="${a}" y="${b}" width="3" height="3" fill="${i % 2 ? '#FFE08A' : '#FFFFFF'}" style="animation-delay:${(i * 0.07).toFixed(2)}s"/>`).join('')}</g>`;
+  function sterne(n, seed) {
+    let r = seed, o = '';
+    const z = () => { r = (r * 9301 + 49297) % 233280; return r / 233280; };
+    for (let i = 0; i < n * 2; i++) o += `<rect x="${Math.floor(z() * 1520) - 400}" y="${Math.floor(z() * 150) - 20}" width="2" height="2" fill="#fff" opacity="${(0.2 + z() * 0.6).toFixed(2)}"${z() < 0.25 ? ` class="funkeln" style="animation-delay:${(z() * 3).toFixed(1)}s"` : ''}/>`;
+    return o;
+  }
+  const boden = (farbe) => `<rect x="-400" y="176" width="1520" height="60" fill="${farbe}"/>${Array.from({ length: 76 }, (_, i) => `<rect x="${i * 20 + (i % 3) * 4 - 400}" y="${180 + (i % 4) * 8}" width="${6 + (i % 3) * 4}" height="3" fill="#000" opacity=".18"/>`).join('')}<rect x="-400" y="176" width="1520" height="3" fill="#fff" opacity=".08"/>`;
+  // Hauptfunktion: art = konstruktion | forschung | einheiten
+  function baustelle(art) {
+    const p = s.spieler[ich];
+    let titel = '', anteil = 0, rest = '', symbol = '', name = '', naechste = [];
+    if (art === 'einheiten') {
+      const b = p.bau[0];
+      if (b) { name = b.anzahl + ' × ' + E[b.typ].name; symbol = 'u-' + b.typ; anteil = Math.max(0, Math.min(1, 1 - (b.fertig - s.tick) / Math.max(1, E[b.typ].bauzeit))); rest = tickText(b.fertig - s.tick); }
+      naechste = p.bau.slice(1, 4).map((x) => `${uic(x.typ)} ${x.anzahl} ${E[x.typ].name}`);
+    } else {
+      const a = p[art];
+      if (a) { name = T[a.key].name; symbol = techSymbol(a.key); anteil = Math.max(0, Math.min(1, (s.tick - a.start) / Math.max(1, a.fertig - a.start))); rest = tickText(a.fertig - s.tick); }
+      naechste = schlangeVon(p, art).slice(0, 3).map((k) => `${tic(k)} ${T[k].name}`);
+    }
+    const fz = (p.fertigZuletzt || {})[art];
+    const frisch = fz && s.tick - fz.tick <= 1;
+    const fertigName = frisch ? (art === 'einheiten' ? fz.anzahl + ' × ' + E[fz.typ].name : T[fz.key].name) : '';
+    const laeuft = !!name;
+    titel = { konstruktion: 'Baustelle', forschung: 'Labor', einheiten: 'Werft' }[art];
+    const pz = Math.round(anteil * 100);
+    let szene = '';
+    if (art === 'konstruktion') {
+      const h = 120, bx = 300, by = 176 - h;
+      szene = `${sterne(40, 7)}<circle cx="640" cy="40" r="22" fill="#3A2E6B"/><circle cx="632" cy="34" r="22" fill="#121A2E" opacity=".5"/>${boden('#3B2F2A')}
+        <!-- Gerüst -->
+        <g stroke="#7B8BB0" stroke-width="3" opacity=".8">${[0, 1, 2, 3].map((i) => `<line x1="${bx - 16}" y1="${176 - i * 32}" x2="${bx + 136}" y2="${176 - i * 32}"/>`).join('')}<line x1="${bx - 16}" y1="176" x2="${bx - 16}" y2="${by}"/><line x1="${bx + 136}" y1="176" x2="${bx + 136}" y2="${by}"/>
+          <line x1="${bx - 16}" y1="176" x2="${bx + 136}" y2="${by}" opacity=".4"/></g>
+        <!-- Gebäude wächst -->
+        <svg x="${bx}" y="${by}" width="${h}" height="${h}" class="geist"><use href="#${symbol || 't-kolonie'}"/></svg>
+        <clipPath id="bauclip"><rect x="${bx}" y="${176 - h * anteil}" width="${h}" height="${h * anteil}"/></clipPath>
+        ${laeuft ? `<g clip-path="url(#bauclip)"><svg x="${bx}" y="${by}" width="${h}" height="${h}" class="echt"><use href="#${symbol}"/></svg></g>` : ''}
+        <!-- Kran -->
+        <g fill="#F5C542"><rect x="520" y="30" width="8" height="146"/>${[0, 1, 2, 3, 4, 5, 6].map((i) => `<rect x="520" y="${40 + i * 20}" width="8" height="2" fill="#8A6E22"/>`).join('')}<rect x="360" y="26" width="200" height="8"/><rect x="548" y="16" width="20" height="18" fill="#7B8BB0"/></g>
+        <g class="kranlauf" style="${phase(9)}"><rect x="0" y="34" width="2" height="60" fill="#9AA8C4" class="seil" style="${phase(3)}"/><g class="haken" style="${phase(3)}"><rect x="-6" y="92" width="14" height="10" fill="#C9B8F5"/><rect x="-6" y="92" width="14" height="3" fill="#fff" opacity=".4"/></g></g>
+        <!-- Steinstapel -->
+        ${[0, 1, 2].map((i) => `<rect x="${60 + i * 14}" y="${162 - (i % 2) * 12}" width="12" height="12" fill="#C9B8F5"/>`).join('')}<rect x="66" y="150" width="12" height="12" fill="#A890E0"/>
+        ${laeuft ? laeufer('bau', 90, 270, 143, 7, '#C9B8F5') + laeufer('bau', 260, 100, 143, 8.5) + laeufer('bau', 450, 600, 143, 6) + steher('bau', bx + 40, 34 + (1 - anteil) * 60, 'haemmern') + funken(bx + 62, 60 + (1 - anteil) * 60)
+          : steher('bau', 160, 143, 'warten') + steher('bau', 190, 143, 'warten') + `<text x="214" y="132" class="zzz">z z z</text>`}`;
+    } else if (art === 'forschung') {
+      szene = `${sterne(30, 3)}<rect x="-400" y="-40" width="1520" height="216" fill="#0B1428" opacity=".55"/>${boden('#1E2A44')}
+        <!-- Konsolen -->
+        ${[40, 560].map((x, i) => `<g transform="translate(${x},96)"><rect width="120" height="80" fill="#22304F"/><rect x="8" y="8" width="104" height="44" fill="#0B1020"/>
+          ${[0, 1, 2, 3].map((j) => `<rect x="14" y="${14 + j * 9}" width="${30 + ((j * 37 + i * 11) % 60)}" height="4" fill="${j % 2 ? '#4CC9F0' : '#6FD6A8'}" class="zeile${j}" style="animation-delay:${(j * 0.4 + i).toFixed(1)}s"/>`).join('')}
+          ${[0, 1, 2, 3, 4].map((j) => `<rect x="${14 + j * 20}" y="60" width="10" height="6" fill="${['#FF6B6B', '#F5C542', '#6FD6A8', '#4CC9F0', '#C9B8F5'][j]}" class="lampe" style="animation-delay:${(j * 0.3).toFixed(1)}s"/>`).join('')}</g>`).join('')}
+        <!-- Hologramm -->
+        <polygon points="300,176 420,176 400,160 320,160" fill="#2C3B60"/><rect x="318" y="152" width="84" height="8" fill="#4CC9F0" opacity=".6"/>
+        <polygon points="322,152 398,152 430,24 290,24" fill="#4CC9F0" opacity=".08"/>
+        <g class="holo"><svg x="315" y="40" width="90" height="90" class="holobild"><use href="#${symbol || 't-labor'}"/></svg></g>
+        <rect x="300" y="40" width="120" height="3" fill="#9FDDF5" opacity=".5" class="scanlinie"/>
+        <!-- Kolben mit Blasen -->
+        <g transform="translate(200,140)"><rect x="6" y="0" width="8" height="10" fill="#9AA8C4"/><polygon points="0,36 20,36 14,10 6,10" fill="#6FD6A8" opacity=".75"/>${[0, 1, 2].map((j) => `<rect x="${6 + j * 4}" y="20" width="3" height="3" fill="#E6ECF8" class="blase" style="animation-delay:${(j * 0.6).toFixed(1)}s"/>`).join('')}</g>
+        ${laeuft ? laeufer('labor', 170, 290, 143, 6.5) + laeufer('labor', 470, 540, 143, 5) + steher('labor', 140, 143, 'tippen') + steher('labor', 530, 143, 'tippen')
+          : steher('labor', 250, 143, 'warten') + `<text x="276" y="132" class="zzz">z z z</text>`}`;
+    } else {
+      szene = `${sterne(50, 11)}<circle cx="80" cy="60" r="34" fill="#24564A"/><circle cx="90" cy="52" r="34" fill="#0B1020" opacity=".45"/>
+        <!-- Dock -->
+        <rect x="150" y="150" width="440" height="10" fill="#2C3B60"/>${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => `<rect x="${154 + i * 40}" y="152" width="20" height="3" fill="#F5C542" opacity=".5"/>`).join('')}
+        ${[170, 550].map((x) => `<g><rect x="${x}" y="20" width="14" height="140" fill="#3A4B70"/>${[0, 1, 2, 3, 4, 5].map((i) => `<rect x="${x}" y="${28 + i * 22}" width="14" height="3" fill="#22304F"/>`).join('')}<rect x="${x - 4}" y="16" width="22" height="8" fill="#7B8BB0"/></g>`).join('')}
+        <rect x="170" y="20" width="394" height="8" fill="#7B8BB0"/>
+        <g class="kranlauf2" style="${phase(8)}"><rect x="0" y="28" width="2" height="30" fill="#9AA8C4"/><rect x="-5" y="58" width="12" height="8" fill="#FF9F43"/></g>
+        <!-- Schiff entsteht von links nach rechts -->
+        <svg x="250" y="44" width="240" height="104" class="geist"><use href="#${symbol || 'u-jason'}"/></svg>
+        <clipPath id="werftclip"><rect x="250" y="44" width="${240 * anteil}" height="104"/></clipPath>
+        ${laeuft ? `<g clip-path="url(#werftclip)"><svg x="250" y="44" width="240" height="104" class="echt schiffbild"><use href="#${symbol}"/></svg></g><rect x="${250 + 240 * anteil - 2}" y="44" width="3" height="104" fill="#9FDDF5" opacity=".7" class="schweissnaht"/>` : ''}
+        ${laeuft ? steher('werft', 200, 117, 'schweissen') + funken(222, 128) + steher('werft', Math.round(250 + 240 * anteil + 6), 117, 'schweissen') + funken(Math.round(250 + 240 * anteil), 110) + laeufer('werft', 230, 500, 117, 9, '#9AA8C4')
+          : steher('werft', 330, 117, 'warten') + `<text x="356" y="106" class="zzz">z z z</text>`}`;
+    }
+    const knall = frisch ? `<g class="feuerwerk">${Array.from({ length: 16 }, (_, i) => { const w = i / 16 * Math.PI * 2; return `<rect x="360" y="90" width="5" height="5" fill="${['#F5C542', '#4CC9F0', '#6FD6A8', '#FF9F43'][i % 4]}" style="--fx:${(Math.cos(w) * 120).toFixed(0)}px;--fy:${(Math.sin(w) * 70).toFixed(0)}px"/>`; }).join('')}</g>` : '';
+    return `<div class="baustelle b-${art}${laeuft ? ' laeuft' : ' leer'}">
+      <svg viewBox="0 0 720 220" preserveAspectRatio="xMidYMax meet" shape-rendering="crispEdges" class="bszene">${szene}${knall}</svg>
+      <div class="bs-oben"><span class="bs-titel">${titel}</span>${laeuft ? `<b>${esc(name)}</b>` : '<b class="leise">wartet auf einen Auftrag</b>'}</div>
+      ${laeuft ? `<div class="bs-unten"><div class="bs-balken"><span style="width:${pz}%"></span></div><span><b>${pz} %</b> · fertig in ${rest}</span>${naechste.length ? `<span class="bs-next">danach: ${naechste.join(' · ')}</span>` : ''}</div>`
+        : `<div class="bs-unten"><span>Wähle unten aus, was ${art === 'forschung' ? 'erforscht' : 'gebaut'} werden soll.</span></div>`}
+      ${frisch ? `<div class="bs-fertig">${art === 'forschung' ? 'Erforscht' : 'Fertig'}: ${esc(fertigName)}!</div>` : ''}
+    </div>`;
+  }
+
   function techSeite(art) {
     const p = s.spieler[ich];
     const slot = art === 'forschung' ? 'forschung' : 'konstruktion';
@@ -447,7 +552,7 @@
       return `<tr><td>${tic(k)} <b>${b.name}</b><br><span class="leise">${esc(b.wirkung || '')}</span></td><td class="leise">${STATUS[st][0]}</td><td>${braucht(b)}</td><td class="z">${zahl(b.kosten.metall)} / ${zahl(b.kosten.kristall)}</td></tr>`;
     }).join('');
     const fertig = keys.filter((k) => S.techStatus(p, k) === 'fertig').map((k) => T[k].name);
-    return `${oben}
+    return `${baustelle(art === 'forschung' ? 'forschung' : 'konstruktion')}${oben}
       <div class="panel abschnitt"><h2>Jetzt möglich <span class="leise">(${moeglich.length})</span></h2>
       ${moeglich.length ? `<div class="karten">${moeglich.map(karte).join('')}</div>` : '<p class="leise">Gerade ist nichts Neues möglich. Schau unten, was fehlt.</p>'}</div>
       ${spaeter.length ? `<div class="panel abschnitt"><h2>Danach möglich <span class="leise">(${spaeter.length}, Voraussetzungen laufen oder sind vorgemerkt)</span></h2>
@@ -1456,7 +1561,7 @@
     const kopfzeile = '<tr><th>Einheit</th><th class="z">Metall / Kristall</th><th class="z">Bauzeit</th><th class="z">Vorhanden</th><th>Anzahl</th></tr>';
     const g = zeilen(C.GESCHUETZE), sch = zeilen(C.SCHIFFE);
     const auftraege = p.bau.map((b) => `<tr><td>${b.anzahl} ${E[b.typ].name}</td><td>fertig in ${tickText(b.fertig - s.tick)}</td></tr>`).join('');
-    return `${auftraege ? `<div class="panel"><h2>Im Bau</h2><table>${auftraege}</table></div>` : ''}
+    return `${baustelle('einheiten')}${auftraege ? `<div class="panel"><h2>Im Bau</h2><table>${auftraege}</table></div>` : ''}
       <div class="panel"><h2>Geschütze <span class="leise">(bleiben auf dem Planeten und verteidigen)</span></h2>
         ${g ? `<div class="overflow"><table>${kopfzeile}${g}</table></div>` : '<p class="leise">Noch keine Geschütze freigeschaltet. Siehe unten, was fehlt.</p>'}</div>
       <div class="panel"><h2>Schiffe <span class="leise">(verteidigen im Orbit, fliegen mit der Flotte)</span></h2>

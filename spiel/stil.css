@@ -630,3 +630,66 @@ details.karte-box > summary { cursor: pointer; }
 .scanhilfe { display: flex; gap: 10px; padding: 10px 12px; border-radius: 10px; background: #13233A; border: 1px solid #2A5A70; }
 .scanhilfe > svg.ic { width: 22px; height: 22px; color: #9FDDF5; flex-shrink: 0; } .scanhilfe p { margin: 4px 0 8px; font-size: 13px; }
 .einfuegen input { flex: 1; min-width: 0; }
+
+/* Baustellen-Szenen [N] */
+.baustelle { position: relative; border-radius: 14px; overflow: hidden; border: 1px solid var(--rand2); margin-bottom: 14px; background: #070B18; }
+.baustelle.b-konstruktion { background: linear-gradient(#0B1230, #1B1530); }
+.baustelle.b-forschung { background: linear-gradient(#081428, #0E1E38); }
+.baustelle.b-einheiten { background: linear-gradient(#050914, #0B1430); }
+.bszene { display: block; width: 100%; height: 240px; }
+@media (max-width: 700px) { .bszene { height: 180px; } }
+.bs-oben { position: absolute; top: 10px; left: 14px; display: flex; flex-direction: column; text-shadow: 0 1px 4px #000; }
+.bs-titel { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--leise); }
+.bs-oben b { font-family: var(--titel); font-size: 22px; }
+.bs-unten { position: absolute; left: 14px; right: 14px; bottom: 10px; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; font-size: 13px; text-shadow: 0 1px 3px #000; }
+.bs-balken { flex: 1 1 240px; height: 10px; border-radius: 5px; background: rgba(11,16,32,.85); border: 1px solid #2C3B60; overflow: hidden; }
+.bs-balken span { display: block; height: 100%; background: linear-gradient(90deg, #F5C542, #FF9F43); box-shadow: 0 0 10px #FF9F43; }
+.b-forschung .bs-balken span { background: linear-gradient(90deg, #4CC9F0, #9FDDF5); box-shadow: 0 0 10px #4CC9F0; }
+.b-einheiten .bs-balken span { background: linear-gradient(90deg, #6FD6A8, #4CC9F0); box-shadow: 0 0 10px #6FD6A8; }
+.bs-next { color: var(--leise); } .bs-next svg.ic { width: 14px; height: 14px; vertical-align: -2px; }
+.bs-fertig { position: absolute; top: 38%; left: 50%; transform: translate(-50%, -50%); padding: 8px 18px; border-radius: 12px; font-family: var(--titel); font-size: 22px; color: #0B1020; background: #F5C542; box-shadow: 0 0 30px #F5C542; animation: fertigpop 1.2s ease-out both; white-space: nowrap; }
+@keyframes fertigpop { 0% { transform: translate(-50%, -50%) scale(.2); opacity: 0; } 60% { transform: translate(-50%, -50%) scale(1.15); opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1); } }
+.bszene .geist { color: #9AA8C4; opacity: .14; }
+.bszene .echt { color: #E6ECF8; filter: drop-shadow(0 0 6px rgba(255,255,255,.25)); }
+.b-einheiten .bszene .echt { color: #9FDDF5; }
+.bszene .lauf { animation: laufen var(--d) linear infinite; }
+.bszene .wende { animation: wenden var(--d) steps(1) infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes laufen { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(var(--dx)); } }
+@keyframes wenden { 0% { transform: scaleX(1); } 50% { transform: scaleX(-1); } }
+.bszene .bein1 { animation: schritt .36s steps(1) infinite; } .bszene .bein2 { animation: schritt .36s steps(1) infinite reverse; }
+.bszene .lauf .bein2 { animation-delay: -.18s; }
+@keyframes schritt { 0% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+.bszene .warten .bein1, .bszene .warten .bein2, .bszene .haemmern .bein1, .bszene .haemmern .bein2, .bszene .tippen .bein1, .bszene .tippen .bein2, .bszene .schweissen .bein1, .bszene .schweissen .bein2 { animation: none; }
+.bszene .haemmern .arm, .bszene .tippen .arm { animation: arm .3s steps(1) infinite; }
+@keyframes arm { 0% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+.bszene .schweissen { animation: wackeln 1.4s ease-in-out infinite; }
+@keyframes wackeln { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+.bszene .warten { animation: atmen 2.6s ease-in-out infinite; }
+@keyframes atmen { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(1px); } }
+.bszene .zzz { fill: #9AA8C4; font: 700 12px Inter, sans-serif; animation: zzz 2.4s ease-in-out infinite; }
+@keyframes zzz { 0% { opacity: 0; transform: translateY(6px); } 50% { opacity: 1; } 100% { opacity: 0; transform: translateY(-10px); } }
+.bszene .funken rect { animation: funke .5s steps(2) infinite; }
+@keyframes funke { 0% { opacity: 1; } 50% { opacity: 0; } }
+.bszene .funkeln { animation: funke 2.2s steps(2) infinite; }
+.bszene .kranlauf { animation: kran 9s ease-in-out infinite; }
+@keyframes kran { 0%, 100% { transform: translateX(380px); } 50% { transform: translateX(500px); } }
+.bszene .kranlauf2 { animation: kran2 8s ease-in-out infinite; }
+@keyframes kran2 { 0%, 100% { transform: translateX(220px); } 50% { transform: translateX(520px); } }
+.bszene .seil { animation: seil 3s ease-in-out infinite; transform-box: fill-box; transform-origin: top; }
+@keyframes seil { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.8); } }
+.bszene .haken { animation: haken 3s ease-in-out infinite; }
+@keyframes haken { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(48px); } }
+.bszene .holo { animation: holo 4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes holo { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(-1); } }
+.bszene .holobild { color: #9FDDF5; opacity: .85; filter: drop-shadow(0 0 8px #4CC9F0); }
+.bszene .scanlinie { animation: scanlinie 2.5s linear infinite; }
+@keyframes scanlinie { 0% { transform: translateY(0); } 100% { transform: translateY(96px); } }
+.bszene .lampe { animation: funke 1.2s steps(2) infinite; }
+.bszene [class^="zeile"] { animation: tippen 1.8s steps(4) infinite; transform-box: fill-box; transform-origin: left; }
+@keyframes tippen { 0% { transform: scaleX(.2); } 100% { transform: scaleX(1); } }
+.bszene .blase { animation: blase 1.8s linear infinite; }
+@keyframes blase { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(-34px); opacity: 0; } }
+.bszene .schweissnaht { animation: funke .3s steps(2) infinite; }
+.bszene .feuerwerk rect { animation: feuer 1.4s ease-out both; }
+@keyframes feuer { 0% { transform: translate(0, 0); opacity: 1; } 100% { transform: translate(var(--fx), var(--fy)); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .bszene * { animation: none !important; } }

@@ -810,6 +810,7 @@
           sp.tech[a.key] = true;
           sp[slot] = null;
           nachricht(s, sp, (slot === 'forschung' ? 'Forschung' : 'Konstruktion') + ' fertig: ' + B[a.key].name + '.');
+          (sp.fertigZuletzt || (sp.fertigZuletzt = {}))[slot] = { key: a.key, tick: t };
         }
       }
       // Danach die Warteschlangen (so kann eine fertige Forschung gleich eine Konstruktion freigeben)
@@ -827,6 +828,7 @@
       sp.bau = sp.bau.filter((b) => {
         if (b.fertig > t) return true;
         sp.einheiten[b.typ] += b.anzahl;
+        (sp.fertigZuletzt || (sp.fertigZuletzt = {})).einheiten = { typ: b.typ, anzahl: b.anzahl, tick: t };
         return false;
       });
     }
