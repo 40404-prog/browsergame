@@ -186,14 +186,14 @@
   const REITER = [
     ['G', 'Galaxie', '#9FDDF5', [['meinegalaxie', 'Übersicht'], ['bonusgalaxien', 'Bonusgalaxien'], ['verwaltung', 'Verwaltung & Wahl'], ['gebaeude', 'Gebäude & Lagebild'], ['forum', 'Forum']]],
     ['A', 'Allianz', '#C9B8F5', [['allianz', 'Allianz & Verwaltung'], ['allianzforum', 'Allianzforum']]],
-    ['P', 'Mein Planet', '#A8E0C8', [['planet', 'Gebäude & Roboter'], ['konstruktion', 'Konstruktion'], ['forschung', 'Forschung'], ['bauen', 'Einheiten bauen']]],
-    ['F', 'Flotten', '#4CC9F0', [['flotte', 'Flottenflug'], ['kommandeur', 'Flottenkommandant']]],
+    ['P', 'Mein Planet', '#A8E0C8', [['planet', 'Gebäude & Roboter'], ['konstruktion', 'Konstruktion'], ['forschung', 'Forschung'], ['techbaum', 'Technologiebaum'], ['bauen', 'Einheiten bauen']]],
+    ['F', 'Flotten', '#4CC9F0', [['flotte', 'Flottenübersicht'], ['kommandeur', 'Flottenkommandant']]],
     ['S', 'Aufklärung', '#9FDDF5', [['aufklaerung', 'Scannen & Scanschutz']]],
     ['N', 'Nachrichten', '#E8E3B0', [['briefe', 'Nachrichtenfach'], ['chat', 'Chat']]],
     ['K', 'Kampf', '#FF9F43', [['kampf', 'Kampf ansehen'], ['berichte', 'Kampfberichte'], ['rechner', 'Kampfrechner']]],
     ['W', 'Werkzeuge', '#9AA8C4', [['hilfe', 'Hilfe'], ['galaxien', 'Alle Galaxien (Liste)'], ['test', 'Testwerkzeuge'], ['werte', 'Werte'], ['neu', 'Neues Spiel']]],
   ];
-  const MSYM = { allianz: 'allianz', allianzforum: 'forum', gebaeude: 't-station', kommandeur: 't-kommandeur', meinegalaxie: 'galaxie', bonusgalaxien: 't-flagge', verwaltung: 'wahl', forum: 'forum', planet: 'planet', konstruktion: 'bau', forschung: 'forschung', bauen: 'u-hektor', flotte: 'flotte',
+  const MSYM = { allianz: 'allianz', allianzforum: 'forum', gebaeude: 't-station', kommandeur: 't-kommandeur', meinegalaxie: 'galaxie', bonusgalaxien: 't-flagge', verwaltung: 'wahl', forum: 'forum', planet: 'planet', konstruktion: 'bau', forschung: 'forschung', techbaum: 't-labor', bauen: 'u-hektor', flotte: 'flotte',
     aufklaerung: 'scan', briefe: 'brief', kampf: 'kampf', berichte: 'kampf', rechner: 'punkte', hilfe: 'werkzeug', galaxien: 'galaxie', test: 'werkzeug', werte: 'punkte', neu: 'werkzeug' };
   const MENUE = 'browsergame-prototyp-menue2';
   let menueZustand = (() => { try { return JSON.parse(localStorage.getItem(MENUE)) || null; } catch (e) { return null; } })() || { offen: true, auf: { G: true, P: true, S: true, N: true, K: true } };
@@ -1399,13 +1399,91 @@
       <div class="leise klein">${einheitenText(f.einheiten)}${f.beute.metall + f.beute.kristall ? ` · <b class="roboter-text">Beute ${f.beute.metall + f.beute.kristall} Roboter</b>` : ''}</div></div>`;
   }
 
+
+  // ---------------- Flottenübersicht ----------------
+  // Farbcode: Angriff orange, Verteidigung blau, Rückflug grau-blau, zu Hause grün.
+  const rohwert = (einh) => Object.entries(einh || {}).reduce((a, [t, n]) => a + n * (E[t].kosten.metall + E[t].kosten.kristall), 0);
+  const anzahl = (einh) => Object.values(einh || {}).reduce((a, n) => a + n, 0);
+  function schiffKacheln(einh) {
+    const e = Object.entries(einh || {}).filter(([, n]) => n > 0).sort((a, b) => C.REIHENFOLGE.indexOf(a[0]) - C.REIHENFOLGE.indexOf(b[0]));
+    return e.length ? `<div class="fschiffe">${e.map(([t, n]) => `<span class="fschiff" title="${E[t].name} (${E[t].art})">${uic(t)}<b>${zahl(n)}</b><small>${E[t].name}</small></span>`).join('')}</div>` : '<p class="leise klein">keine Schiffe</p>';
+  }
+  function flottenKarte(f) {
+    const angr = f.auftrag === 'angriff', zp = s.spieler[f.ziel];
+    const phase = f.status === 'hinflug' ? 0 : f.status === 'im_ziel' ? 1 : 2;
+    const klasse = phase === 2 ? 'rueck' : angr ? 'angr' : 'vert';
+    // Rückkehr steht erst beim Rückflug fest; vorher geplant: Ende im Ziel + Flugzeit.
+    const heim = f.rueckkehr != null ? f.rueckkehr : f.opEnde + 1 + f.flugzeit;
+    const frueh = heim - f.start < 2 * f.flugzeit; // im Hinflug zurückgerufen: nie im Ziel
+    const wende = frueh ? (f.start + heim) / 2 : f.ankunft;
+    const abzug = frueh ? wende : heim - f.flugzeit;
+    const gesamt = Math.max(1, heim - f.start);
+    const anteil = (a, b) => (Math.max(0, b - a) / gesamt * 100).toFixed(1);
+    const jetzt = Math.max(0, Math.min(100, (s.tick - f.start) / gesamt * 100));
+    const rest = phase === 0 ? 'Ankunft in ' + tickText(f.ankunft - s.tick) : phase === 1 ? 'Im Ziel, noch ' + tickText(f.opEnde - s.tick + 1) : 'Zurück in ' + tickText(f.rueckkehr - s.tick);
+    const ziel = zp.selten ? 'Bonusgalaxie ' + esc(s.galaxien.find((g) => g.id === zp.selten)?.name || '') : `${esc(zp.name)} <span class="leise">(${zp.galaxie}:${zp.platz})</span>`;
+    const beute = f.beute.metall + f.beute.kristall;
+    const schritt = (i, wort) => `<span class="fphase${i === phase ? ' jetzt' : i < phase ? ' vorbei' : ''}">${wort}</span>`;
+    return `<div class="fkarte ${klasse}">
+      <div class="fkopf">${ic(angr ? 'angriff' : 'vert')}<div><b>${angr ? 'Angriff' : 'Verteidigung'} auf ${ziel}</b>
+        <small>${schritt(0, 'Hinflug')} › ${schritt(1, 'Im Ziel')} › ${schritt(2, 'Rückflug')}</small></div>
+        <div class="fzeit"><b>${rest}</b><small>Tick ${phase === 0 ? f.ankunft : phase === 1 ? f.opEnde : f.rueckkehr} · zurück etwa Tick ${heim}</small></div></div>
+      <div class="fleiste" title="Hinflug, im Ziel, Rückflug">
+        <span class="hin" style="width:${anteil(f.start, wende)}%"></span><span class="ziel" style="width:${anteil(wende, abzug)}%"></span><span class="zurueck" style="width:${anteil(abzug, heim)}%"></span>
+        <i style="left:${jetzt}%"></i></div>
+      ${schiffKacheln(f.einheiten)}
+      <div class="ffuss"><span>${zahl(anzahl(f.einheiten))} Schiffe · Wert ${zahl(rohwert(f.einheiten))}</span>
+        ${beute ? `<span class="fbeute">${ic('roboter')} Beute ${zahl(f.beute.metall)} Metall- und ${zahl(f.beute.kristall)} Kristallroboter</span>` : ''}
+        ${rueckrufKnopf(f)}</div></div>`;
+  }
+  function flottenUebersicht(p) {
+    const meine = s.flotten.filter((f) => f.besitzer === ich).sort((a, b) => a.start - b.start);
+    const zweite = p.tech.offensive_flotte ? 'angriff' : p.tech.defensive_flotte ? 'verteidigung' : null;
+    const plaetze = p.tech.marineakademie ? (zweite ? 2 : 1) : 0;
+    const daheim = {};
+    for (const t of C.SCHIFFE) if (p.einheiten[t] > 0) daheim[t] = p.einheiten[t];
+    const geschuetze = {};
+    for (const t of C.GESCHUETZE) if (p.einheiten[t] > 0) geschuetze[t] = p.einheiten[t];
+    const unterwegs = meine.reduce((a, f) => { for (const [t, n] of Object.entries(f.einheiten)) a[t] = (a[t] || 0) + n; return a; }, {});
+    const rein = s.flotten.filter((f) => f.ziel === ich && f.status !== 'rueckflug').sort((a, b) => a.ankunft - b.ankunft);
+    const angriffe = rein.filter((f) => f.auftrag === 'angriff').length;
+    const kachel = (cls, symbol, wort, wert, unter) => `<div class="fstat ${cls}">${ic(symbol)}<div><small>${wort}</small><b>${wert}</b>${unter ? `<em>${unter}</em>` : ''}</div></div>`;
+    const stats = `<div class="fstats">
+      ${kachel('heim', 'planet', 'Im Orbit zu Hause', zahl(anzahl(daheim)) + ' Schiffe', 'Wert ' + zahl(rohwert(daheim)))}
+      ${kachel('weg', 'flotte', 'Unterwegs', zahl(anzahl(unterwegs)) + ' Schiffe', 'Wert ' + zahl(rohwert(unterwegs)))}
+      ${kachel('platz', 'flotte', 'Flotten frei', (plaetze - meine.length) + ' von ' + plaetze, zweite ? 'zweite nur ' + (zweite === 'angriff' ? 'Angriff' : 'Verteidigung') : plaetze ? 'zweite mit Offensiver/Defensiver Flotte' : 'braucht Marineakademie')}
+      ${kachel(angriffe ? 'alarm' : 'ruhig', angriffe ? 'angriff' : 'vert', 'Anflüge auf dich', rein.length ? rein.length + ' Flotte' + (rein.length > 1 ? 'n' : '') : 'keine', angriffe ? angriffe + ' Angriff' + (angriffe > 1 ? 'e' : '') : rein.length ? 'nur Verteidiger' : '')}
+    </div>`;
+    const slots = [];
+    for (let i = 0; i < plaetze; i++) {
+      if (meine[i]) slots.push(flottenKarte(meine[i]));
+      else slots.push(`<div class="fkarte frei"><div class="fkopf">${ic('flotte')}<div><b>Flotte ${i + 1}: bereit</b><small>${i === 1 ? 'Nur ' + (zweite === 'angriff' ? 'Angriff' : 'Verteidigung') : 'Angriff oder Verteidigung'}</small></div></div>
+        <p class="leise klein">Stell sie unten unter „Flotte losschicken“ zusammen oder schick sie direkt von der Galaxiekarte.</p></div>`);
+    }
+    for (let i = plaetze; i < meine.length; i++) slots.push(flottenKarte(meine[i]));
+    const reinHtml = rein.length ? rein.map((f) => {
+      const angr = f.auftrag === 'angriff', b = s.spieler[f.besitzer];
+      return `<div class="fanflug ${angr ? 'angr' : 'vert'}">${ic(angr ? 'angriff' : 'vert')}<div><b>${angr ? 'Angriff' : 'Verteidigung'} von ${esc(b.name)}</b> <small class="leise">Galaxie ${b.galaxie}${b.galaxie === p.galaxie ? ' (deine)' : ''}</small></div>
+        <span class="fzeit"><b>${f.status === 'im_ziel' ? 'im Orbit' : tickText(f.ankunft - s.tick)}</b><small>${f.status === 'im_ziel' ? 'bis Tick ' + f.opEnde : 'Tick ' + f.ankunft}</small></span></div>`;
+    }).join('') : '<p class="leise klein">Keine Flotten im Anflug.</p>';
+    return `${stats}
+      <div class="fraster">
+        <div class="fspalte"><h2 class="fh">Deine Flotten</h2>${slots.join('') || '<p class="leise">Noch keine Flotte. Du brauchst die Marineakademie.</p>'}</div>
+        <div class="fspalte">
+          <div class="fkarte heim"><div class="fkopf">${ic('planet')}<div><b>Heimatflotte im Orbit</b><small>Verteidigt deinen Planeten automatisch</small></div></div>${schiffKacheln(daheim)}</div>
+          <div class="fkarte geschuetz"><div class="fkopf">${ic('vert')}<div><b>Geschütze</b><small>Bleiben immer zu Hause</small></div></div>${schiffKacheln(geschuetze).replace('keine Schiffe', 'keine Geschütze')}</div>
+          <div class="fkarte anfluege"><div class="fkopf">${ic('galaxie')}<div><b>Anflüge auf dich</b><small>Fremde Flotten mit Ziel deinem Planeten</small></div></div>${reinHtml}</div>
+        </div>
+      </div>`;
+  }
+
   function flotte() {
     const p = s.spieler[ich];
     if (!p.tech.marineakademie) {
       return `<div class="panel hinweis"><h2>Noch keine Flotte</h2>
         <p>Um Schiffe loszuschicken, brauchst du die <b>Marineakademie</b> (Konstruktion, braucht Raumfahrt).
         Bis dahin verteidigen deine Schiffe automatisch im Orbit.</p>
-        <button data-a="reiter" data-w="konstruktion">Zur Konstruktion</button></div>`;
+        <button data-a="reiter" data-w="konstruktion">Zur Konstruktion</button></div>${flottenUebersicht(p)}`;
     }
     // fremde Galaxien zuerst, die eigene zuletzt
     const gruppen = [...s.galaxien].sort((x, y) => (x.id === p.galaxie) - (y.id === p.galaxie)).map((g) => {
@@ -1423,7 +1501,7 @@
     }).join('');
     const bahnen = s.flotten.filter((f) => f.besitzer === ich).map(flugBahn).join('');
     const zweite = p.tech.offensive_flotte ? '2 (die zweite nur für Angriffe)' : p.tech.defensive_flotte ? '2 (die zweite nur für Verteidigung)' : '1 (eine zweite mit Offensiver oder Defensiver Flotte)';
-    return `${bahnen ? `<div class="karte-box"><span class="etikett">${ic('flotte')} Deine Flotten unterwegs</span>${bahnen}</div>` : ''}<div class="raster">
+    return `${flottenUebersicht(p)}${bahnen ? `<details class="karte-box"><summary class="etikett">${ic('flotte')} Flugbahnen im Detail (mit Vorfeuer)</summary>${bahnen}</details>` : ''}<div class="raster">
       <div class="panel"><h2>Flotte losschicken</h2>
         ${schiffe ? `<p><label>Ziel<br><select id="flZiel" data-flotte="1">${gruppen}</select></label></p>
         <p><label>Auftrag<br><select id="flAuftrag" data-flotte="1"><option value="angriff">Angriff – Roboter kapern</option><option value="verteidigung">Verteidigung – Ziel beschützen</option></select></label></p>
@@ -1437,8 +1515,6 @@
         : '<p class="leise">Keine Schiffe im Orbit. Baue zuerst Schiffe unter „Einheiten“.</p>'}
         <p class="leise klein">Flotten gleichzeitig unterwegs: ${zweite}. Geschütze bleiben immer zu Hause.</p>
       </div>
-      <div class="panel"><h2>Deine Flotten unterwegs</h2>
-        ${meine ? `<div class="overflow"><table>${meine}</table></div>` : '<p class="leise">Keine.</p>'}</div>
     </div>`;
   }
 
@@ -1553,6 +1629,134 @@
       gekapert: <b>${b.gekapert.metall}</b> Metall- und <b>${b.gekapert.kristall}</b> Kristall-Roboter</p>` : '';
     return `<div class="overflow"><table><tr><th>Seite</th><th>Wer</th><th>Vorher</th><th>Verluste</th><th>Beute M/K</th></tr>
       ${zeilen(b.angreifer, 'Angreifer')}${zeilen(b.verteidiger, 'Verteidiger')}</table></div>${ki}`;
+  }
+
+
+  // ---------------- Technologiebaum als Bild ----------------
+  // Spalten = Stufe im Baum (längster Weg vom Koloniezentrum), Pfeile = "braucht".
+  // Farben wie im GN-Bild: gelb Gebäude, grau Forschung, blau Einheit.
+  let techWahl = null;
+  let baumLage = null;
+  const ART_FARBE = { gebaeude: '#F5C542', forschung: '#B8C2D6', einheit: '#4CC9F0' };
+  const ART_WORT = { gebaeude: 'Gebäude', forschung: 'Forschung', einheit: 'Einheit' };
+  function baumAnordnen() {
+    if (baumLage) return baumLage;
+    const keys = Object.keys(T);
+    const spalten = [];
+    for (const k of keys) (spalten[T[k].stufe] = spalten[T[k].stufe] || []).push(k);
+    const zeile = {};
+    spalten.forEach((sp) => sp.forEach((k, i) => { zeile[k] = i; }));
+    const nach = {};
+    for (const k of keys) for (const v of T[k].braucht) (nach[v] = nach[v] || []).push(k);
+    const mitte = (ls) => (ls.length ? ls.reduce((a, x) => a + zeile[x], 0) / ls.length : null);
+    const sortiere = (sp, nachbarn) => {
+      const w = {};
+      sp.forEach((k) => { const m = mitte(nachbarn(k)); w[k] = m === null ? zeile[k] : m; });
+      sp.sort((a, b) => w[a] - w[b] || zeile[a] - zeile[b]);
+      const hoch = Math.max(...spalten.map((x) => x.length));
+      // Spalte mittig zur höchsten Spalte, Abstand gleichmäßig
+      const versatz = (hoch - sp.length) / 2;
+      sp.forEach((k, i) => { zeile[k] = i + versatz; });
+    };
+    for (let r = 0; r < 4; r++) {
+      for (let c = 1; c < spalten.length; c++) sortiere(spalten[c], (k) => T[k].braucht);
+      for (let c = spalten.length - 2; c >= 0; c--) sortiere(spalten[c], (k) => nach[k] || []);
+    }
+    for (let c = 1; c < spalten.length; c++) sortiere(spalten[c], (k) => T[k].braucht);
+    baumLage = { spalten, zeile, nach, hoch: Math.max(...spalten.map((x) => x.length)) };
+    return baumLage;
+  }
+  // Alles, was vor k fertig sein muss (ganzer Weg), in Bau-Reihenfolge
+  function vorgaenger(k, mit = new Set()) {
+    for (const v of T[k].braucht) if (!mit.has(v)) { vorgaenger(v, mit); mit.add(v); }
+    return mit;
+  }
+  function techbaumSeite() {
+    const p = s.spieler[ich];
+    const L = baumAnordnen();
+    const BW = 178, BH = 38, DX = 236, DY = 50, RAND = 16;
+    const breite = RAND * 2 + (L.spalten.length - 1) * DX + BW;
+    const hoehe = RAND * 2 + (L.hoch - 1) * DY + BH;
+    const pos = (k) => ({ x: RAND + T[k].stufe * DX, y: RAND + L.zeile[k] * DY });
+    const weg = techWahl ? vorgaenger(techWahl) : new Set();
+    const danach = techWahl ? new Set(L.nach[techWahl] || []) : new Set();
+    const imWeg = (k) => k === techWahl || weg.has(k);
+    let linien = '';
+    for (const k of Object.keys(T)) {
+      const b = pos(k);
+      for (const v of T[k].braucht) {
+        const a = pos(v);
+        const x1 = a.x + BW, y1 = a.y + BH / 2, x2 = b.x, y2 = b.y + BH / 2, m = (x2 - x1) / 2;
+        const hell = (imWeg(k) && weg.has(v)) || (v === techWahl && danach.has(k));
+        const fertig = S.erfuellt(p, v);
+        linien += `<path d="M${x1},${y1} C${x1 + m},${y1} ${x2 - m},${y2} ${x2},${y2}" class="tkante${hell ? ' hell' : ''}${fertig ? ' fertig' : ''}${v === techWahl ? ' raus' : ''}"/>`;
+      }
+    }
+    let knoten = '';
+    for (const k of Object.keys(T)) {
+      const b = T[k], { x, y } = pos(k), st = S.techStatus(p, k);
+      const dunkel = techWahl && !imWeg(k) && !danach.has(k);
+      knoten += `<g class="tknoten st-${st}${k === techWahl ? ' gewaehlt' : ''}${dunkel ? ' blass' : ''}${b.oder ? ' oder' : ''}" data-a="techwahl" data-w="${k}" transform="translate(${x},${y})">
+        <title>${esc(b.name)}: ${STATUS[st][0]}</title>
+        <rect class="tbox" width="${BW}" height="${BH}" rx="6"/>
+        <rect width="5" height="${BH}" rx="2" fill="${ART_FARBE[b.art]}"/>
+        <svg x="11" y="${(BH - 20) / 2}" width="20" height="20" class="tsym"><use href="#${techSymbol(k)}"/></svg>
+        <text x="38" y="${b.oder ? 16 : 23}" class="tname">${esc(b.name.length > 22 ? b.name.slice(0, 21) + '…' : b.name)}</text>
+        ${b.oder ? `<text x="38" y="30" class="tklein">oder · ${STATUS[st][0]}</text>` : ''}
+        ${st === 'fertig' || st === 'frei' ? `<text x="${BW - 8}" y="23" text-anchor="end" class="thaken">✓</text>` : ''}
+        ${st === 'laeuft' ? `<text x="${BW - 8}" y="23" text-anchor="end" class="tlauf">●</text>` : ''}
+      </g>`;
+    }
+    const kopf = L.spalten.map((_, c) => `<text x="${RAND + c * DX + BW / 2}" y="10" text-anchor="middle" class="tstufe">Stufe ${c}</text>`).join('');
+    const svg = `<svg class="tbaum" width="${breite}" height="${hoehe + 8}" viewBox="0 -6 ${breite} ${hoehe + 8}">${kopf}${linien}${knoten}</svg>`;
+    // Zählung
+    const alle = Object.keys(T).filter((k) => !T[k].aus);
+    const fertigN = alle.filter((k) => ['fertig', 'frei'].includes(S.techStatus(p, k))).length;
+    const legende = `<div class="tlegende">
+      <span><i style="background:${ART_FARBE.gebaeude}"></i>Gebäude</span><span><i style="background:${ART_FARBE.forschung}"></i>Forschung</span><span><i style="background:${ART_FARBE.einheit}"></i>Einheit (wird automatisch frei)</span>
+      <span class="leise">|</span><span><b class="tl st-fertig">fertig</b></span><span><b class="tl st-laeuft">läuft</b></span><span><b class="tl st-geplant">vorgemerkt</b></span><span><b class="tl st-moeglich">möglich</b></span><span><b class="tl st-gesperrt">gesperrt</b></span><span><b class="tl st-ausgeschlossen">ausgeschlossen</b></span>
+      <span><b class="tl oder">gestrichelt = „oder“: nur eines aus der Gruppe</b></span></div>`;
+    return `<div class="panel abschnitt"><p>Du hast <b>${fertigN}</b> von <b>${alle.length}</b> Einträgen. Klick auf ein Kästchen: der ganze Weg dorthin leuchtet auf, rechts daneben siehst du, was es danach freischaltet.</p>
+      ${legende}
+      <div class="tbaumrahmen" id="tbaum">${svg}</div>
+      <p class="leise klein">Pfeile und „oder“ nach dem GN-Technologiebaum. Kosten und Bauzeiten steigen mit der Stufe <span class="platz">PLATZHALTER</span></p></div>
+      ${techWahl ? techDetail(techWahl, weg) : '<p class="leise">Noch nichts ausgewählt.</p>'}`;
+  }
+  function techDetail(k, weg) {
+    const p = s.spieler[ich];
+    const b = T[k], st = S.techStatus(p, k);
+    const L = baumAnordnen();
+    const chip = (x) => `<button class="chip tchip st-${S.techStatus(p, x)}" data-a="techwahl" data-w="${x}">${tic(x)} ${T[x].name}</button>`;
+    const fehlt = [...weg].filter((x) => !S.erfuellt(p, x));
+    const planbar = fehlt.filter((x) => T[x].art !== 'einheit' && !['laeuft', 'geplant'].includes(S.techStatus(p, x)));
+    const sum = planbar.concat(T[k].art !== 'einheit' && ['moeglich', 'gesperrt'].includes(st) ? [k] : [])
+      .reduce((a, x) => ({ m: a.m + T[x].kosten.metall, k: a.k + T[x].kosten.kristall, t: a.t + T[x].dauer }), { m: 0, k: 0, t: 0 });
+    const laufend = p[b.art === 'forschung' ? 'forschung' : 'konstruktion'];
+    const q = schlangeVon(p, b.art === 'forschung' ? 'forschung' : 'konstruktion');
+    const jetzt = b.art !== 'einheit' && st === 'moeglich' && !laufend && !q.length && !fehltText(p, b.kosten.metall, b.kosten.kristall);
+    let knopf = '';
+    if (b.art === 'einheit') knopf = st === 'frei' ? '<p class="gut">Frei. Du kannst sie unter „Einheiten bauen“ bauen.</p>' : '<p class="leise">Wird automatisch frei, sobald alles davor fertig ist.</p>';
+    else if (st === 'fertig') knopf = '<p class="gut">Fertig.</p>';
+    else if (st === 'laeuft') knopf = '<p class="warn">Läuft gerade.</p>';
+    else if (st === 'geplant') knopf = '<p class="warn">Ist vorgemerkt.</p>';
+    else if (st === 'aus') knopf = '<p class="leise">Nicht im Spiel.</p>';
+    else if (st === 'ausgeschlossen') knopf = '<p class="schlecht">Ausgeschlossen: du hast schon etwas anderes aus dieser „oder“-Gruppe gewählt.</p>';
+    else knopf = `${jetzt ? `<button data-a="tech" data-w="${k}" class="an">${b.art === 'forschung' ? 'Jetzt erforschen' : 'Jetzt bauen'}</button> ` : ''}
+      ${st === 'moeglich' && !jetzt ? `<button data-a="vormerken" data-w="${k}">Vormerken</button> ` : ''}
+      ${st === 'gesperrt' ? `<button data-a="wegvormerken" data-w="${k}" class="an">Ganzen Weg vormerken (${planbar.length + 1})</button>` : ''}`;
+    const oderGruppe = b.oder ? Object.keys(T).filter((o) => o !== k && T[o].oder === b.oder) : [];
+    return `<div class="panel abschnitt tdetail" style="--art:${ART_FARBE[b.art]}">
+      <h2>${tic(k)} ${b.name} <span class="tag">${ART_WORT[b.art]}</span> <span class="tag st-${st}">${STATUS[st][0]}</span></h2>
+      <p>${esc(b.wirkung || 'Noch ohne Wirkung im Prototyp.')}</p>
+      ${b.art !== 'einheit' ? `<p class="werte"><b>${zahl(b.kosten.metall)}</b> Metall · <b>${zahl(b.kosten.kristall)}</b> Kristall · Dauer ${tickText(b.dauer)} <span class="platz">PLATZHALTER</span></p>` : ''}
+      ${oderGruppe.length ? `<p class="warn">„oder“: Wer das nimmt, kann ${oderGruppe.map((o) => T[o].name).join(', ')} nicht mehr nehmen.</p>` : ''}
+      <div class="tspalten">
+        <div><h3>Braucht direkt</h3>${b.braucht.map(chip).join(' ') || '<span class="leise">nichts</span>'}</div>
+        <div><h3>Schaltet frei</h3>${(L.nach[k] || []).map(chip).join(' ') || '<span class="leise">nichts</span>'}</div>
+      </div>
+      ${fehlt.length ? `<h3>Noch zu tun auf dem Weg (${fehlt.length})</h3><p>${fehlt.map(chip).join(' ')}</p>
+        <p class="leise">Zusammen noch etwa <b>${zahl(sum.m)}</b> Metall, <b>${zahl(sum.k)}</b> Kristall und ${tickText(sum.t)} Bauzeit, wenn nacheinander gebaut.</p>` : ''}
+      ${knopf}</div>`;
   }
 
   // ---------------- Symbole und Bereichsköpfe ----------------
@@ -1926,7 +2130,7 @@
     if (!s.spieler[ich]) ich = Object.keys(s.spieler)[0];
     document.getElementById('kopf').innerHTML = kopf();
     document.getElementById('reiter').innerHTML = menue();
-    const seiten = { allianz: allianzSeite, allianzforum: () => { forumBereich = 'allianz'; return forumSeite(); }, gebaeude: gebaeudeSeite, kommandeur: kommandeurSeite, bonusgalaxien: bonusSeite, hilfe: hilfeSeite, planet, konstruktion: () => techSeite('gebaeude'), forschung: () => techSeite('forschung'), meinegalaxie: meineGalaxie, aufklaerung: aufklaerungSeite, briefe: briefeSeite, verwaltung: verwaltungSeite, forum: () => { forumBereich = 'galaxie'; return forumSeite(); }, bauen, flotte, galaxien, berichte, kampf: kampfSeite, rechner: rechnerSeite, test: testSeite, werte: werteSeite, neu: neuSeite };
+    const seiten = { allianz: allianzSeite, allianzforum: () => { forumBereich = 'allianz'; return forumSeite(); }, gebaeude: gebaeudeSeite, kommandeur: kommandeurSeite, bonusgalaxien: bonusSeite, hilfe: hilfeSeite, planet, konstruktion: () => techSeite('gebaeude'), forschung: () => techSeite('forschung'), techbaum: techbaumSeite, meinegalaxie: meineGalaxie, aufklaerung: aufklaerungSeite, briefe: briefeSeite, verwaltung: verwaltungSeite, forum: () => { forumBereich = 'galaxie'; return forumSeite(); }, bauen, flotte, galaxien, berichte, kampf: kampfSeite, rechner: rechnerSeite, test: testSeite, werte: werteSeite, neu: neuSeite };
     // Jeder Bereich bekommt seinen eigenen Kopf mit Symbol und Farbe
     const KOEPFE = {
       allianz: ['allianz', '#C9B8F5', 'Allianz', 'Bis zu 6 Galaxien, eigene Chefs, Kasse und Gebäude'],
@@ -1939,8 +2143,9 @@
       briefe: ['brief', '#E8E3B0', 'Nachrichtenfach', 'Briefe, Kampfberichte Tick für Tick und Abschlussberichte'],
       konstruktion: ['bau', '#A8E0C8', 'Konstruktion', 'Gebäude bauen, eins nach dem anderen'],
       forschung: ['forschung', '#A8E0C8', 'Forschung', 'Neue Technik freischalten'],
+      techbaum: ['t-labor', '#A8E0C8', 'Technologiebaum', 'Alle Gebäude, Forschungen und Einheiten mit ihren Abhängigkeiten'],
       bauen: ['u-hektor', '#A8E0C8', 'Einheiten bauen', 'Geschütze schützen deinen Planeten, Schiffe fliegen los'],
-      flotte: ['flotte', '#FF9F43', 'Flottenflug', 'Alle Flotten und das große Formular (schneller geht es direkt auf der Galaxiekarte)'],
+      flotte: ['flotte', '#FF9F43', 'Flottenübersicht', 'Alle deine Schiffe auf einen Blick: zu Hause, unterwegs und was auf dich zufliegt'],
       berichte: ['kampf', '#FF6B6B', 'Kampfberichte', 'Jeder Kampf mit Bilanz, Einzelheiten aufklappbar'],
       rechner: ['kampf', '#FF6B6B', 'Kampfrechner', 'Einen Kampftick durchrechnen'],
       galaxien: ['galaxie', '#9AA8C4', 'Alle Galaxien', 'Liste zum Nachschlagen'],
@@ -1949,8 +2154,10 @@
       neu: ['werkzeug', '#9AA8C4', 'Neues Spiel', 'Neuen Spielstand anlegen'],
       hilfe: ['werkzeug', '#9AA8C4', 'Hilfe', 'So funktioniert das Spiel'],
     };
+    const tb = document.getElementById('tbaum'); const tbScroll = tb ? [tb.scrollLeft, tb.scrollTop] : null;
     const kk = KOEPFE[reiter];
     document.getElementById('inhalt').innerHTML = kk ? `<div class="bereich" style="--farbe:${kk[1]}">${bereichKopf(kk[0], kk[2], kk[3])}<div class="bereich-inhalt">${seiten[reiter]()}</div></div>` : seiten[reiter]();
+    const tb2 = document.getElementById('tbaum'); if (tb2 && tbScroll) { tb2.scrollLeft = tbScroll[0]; tb2.scrollTop = tbScroll[1]; }
     zeichneChat();
     for (const [id, v] of Object.entries(merk)) { const el = document.getElementById(id); if (el) el.value = v; }
     if (fokus) { const el = document.getElementById(fokus); if (el) { el.focus(); if (el.tagName === 'TEXTAREA' || el.type === 'text') { const n = el.value.length; el.setSelectionRange(n, n); } } }
@@ -2110,6 +2317,12 @@
       document.getElementById('foAntwort').value = '';
     }, 'Antwort gesendet.'),
     vormerken: (k) => versuche(() => S.vormerken(s, ich, k), 'Vorgemerkt: ' + T[k].name + '.'),
+    techwahl: (k) => { techWahl = techWahl === k ? null : k; zeichne(); },
+    wegvormerken: (k) => versuche(() => {
+      const p = s.spieler[ich];
+      const liste = [...vorgaenger(k), k].filter((x) => T[x].art !== 'einheit' && !['fertig', 'laeuft', 'geplant'].includes(S.techStatus(p, x)));
+      for (const x of liste) S.vormerken(s, ich, x);
+    }, 'Vorgemerkt: der ganze Weg zu ' + T[k].name + '.'),
     ausschlange: (k) => versuche(() => S.ausSchlange(s, ich, k), 'Aus der Warteschlange entfernt.'),
     tech: (k) => versuche(() => S.starteTech(s, ich, k), 'Gestartet: ' + T[k].name + ', fertig in ' + tickText(T[k].dauer) + '.'),
     abbruch: (slot) => versuche(() => { const q = S.brichAb(s, ich, slot); melde('Abgebrochen, ' + Math.round(q * 100) + ' % der Kosten zurück.', true); }),

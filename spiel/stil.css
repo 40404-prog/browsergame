@@ -522,3 +522,86 @@ svg.ic.portrait-gross { width: 96px; height: 96px; color: #9FB4D6; background: #
 .gebaeude > button { white-space: normal; text-align: center; }
 .allianzkopf { justify-content: space-between; }
 .allianzkopf .bilanz { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* Technologiebaum */
+.tbaumrahmen { overflow: auto; max-height: 72vh; border: 1px solid var(--rand); border-radius: 8px; background: #0a0f1d; margin: 8px 0; }
+.tbaum { display: block; font: 12px Inter, system-ui, sans-serif; }
+.tstufe { fill: var(--leise); font-size: 10px; letter-spacing: .05em; }
+.tkante { fill: none; stroke: #2C3B60; stroke-width: 1.4; }
+.tkante.fertig { stroke: #2f6b55; }
+.tkante.hell { stroke: #F5C542; stroke-width: 2.4; }
+.tkante.raus { stroke: #4CC9F0; stroke-width: 2.2; }
+.tknoten { cursor: pointer; }
+.tknoten .tbox { fill: #121A2E; stroke: #2C3B60; stroke-width: 1.2; }
+.tknoten:hover .tbox { stroke: #9FDDF5; }
+.tknoten .tname { fill: var(--text); font-size: 12px; font-weight: 600; }
+.tknoten .tklein { fill: var(--leise); font-size: 10px; }
+.tknoten .tsym { color: #B8C2D6; }
+.tknoten .thaken { fill: #5BE0A0; font-size: 14px; font-weight: 700; }
+.tknoten .tlauf { fill: #FF9F43; font-size: 12px; }
+.tknoten.oder .tbox { stroke-dasharray: 5 3; }
+.tknoten.st-fertig .tbox, .tknoten.st-frei .tbox { fill: #12301f; stroke: #2f8a5e; }
+.tknoten.st-laeuft .tbox { fill: #3a2610; stroke: #FF9F43; }
+.tknoten.st-geplant .tbox { fill: #2b2410; stroke: #c9a23a; }
+.tknoten.st-moeglich .tbox { fill: #16243f; stroke: #9FDDF5; }
+.tknoten.st-gesperrt { opacity: .62; }
+.tknoten.st-ausgeschlossen, .tknoten.st-aus { opacity: .35; }
+.tknoten.st-ausgeschlossen .tname, .tknoten.st-aus .tname { text-decoration: line-through; }
+.tknoten.blass { opacity: .18; }
+.tknoten.gewaehlt .tbox { stroke: #F5C542; stroke-width: 3; }
+.tlegende { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; align-items: center; }
+.tlegende i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.tl { font-weight: 500; padding: 1px 7px; border-radius: 5px; border: 1px solid var(--rand2); background: #121A2E; }
+.tl.st-fertig { background: #12301f; border-color: #2f8a5e; }
+.tl.st-laeuft { background: #3a2610; border-color: #FF9F43; }
+.tl.st-geplant { background: #2b2410; border-color: #c9a23a; }
+.tl.st-moeglich { background: #16243f; border-color: #9FDDF5; }
+.tl.st-gesperrt { opacity: .62; }
+.tl.st-ausgeschlossen { opacity: .4; text-decoration: line-through; }
+.tl.oder { border-style: dashed; font-weight: 400; }
+.tdetail { border-left: 4px solid var(--art); }
+.tspalten { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+.tchip { margin: 2px; font-size: 12px; padding: 2px 9px; }
+.tchip.st-fertig, .tchip.st-frei { border-color: #2f8a5e; }
+.tchip.st-moeglich { border-color: #9FDDF5; }
+.tchip.st-laeuft, .tchip.st-geplant { border-color: #FF9F43; }
+.tchip.st-gesperrt, .tchip.st-ausgeschlossen, .tchip.st-aus { opacity: .7; }
+
+/* Flottenübersicht [N] */
+.fstats { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.fstat { display: flex; gap: 10px; align-items: center; padding: 12px 14px; border-radius: 12px; background: linear-gradient(160deg, #13203A, #0E1528); border: 1px solid var(--rand); }
+.fstat > svg.ic { width: 28px; height: 28px; flex-shrink: 0; }
+.fstat small { display: block; color: var(--leise); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+.fstat b { font-family: var(--titel); font-size: 20px; } .fstat em { display: block; font-style: normal; font-size: 12px; color: var(--leise); }
+.fstat.heim > svg.ic { color: var(--eigen); } .fstat.weg > svg.ic { color: var(--angriff); } .fstat.platz > svg.ic { color: var(--vert); }
+.fstat.ruhig > svg.ic { color: var(--vert); } .fstat.alarm { border-color: #FF6B6B; background: linear-gradient(160deg, #3A1A1E, #1A1020); } .fstat.alarm > svg.ic { color: #FF6B6B; }
+.fraster { display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px; margin-bottom: 14px; align-items: start; }
+@media (max-width: 900px) { .fraster { grid-template-columns: 1fr; } }
+.fspalte { display: flex; flex-direction: column; gap: 10px; }
+.fh { margin: 0 0 2px; font-size: 15px; }
+.fkarte { padding: 12px 14px; border-radius: 12px; background: #0E1528; border: 1px solid var(--rand); border-left: 4px solid var(--fk, #2C3B60); display: flex; flex-direction: column; gap: 9px; }
+.fkarte.angr { --fk: var(--angriff); background: linear-gradient(100deg, #24180F, #0E1528 55%); }
+.fkarte.vert { --fk: var(--vert); background: linear-gradient(100deg, #0F2030, #0E1528 55%); }
+.fkarte.rueck { --fk: #7B8BB0; }
+.fkarte.heim { --fk: var(--eigen); } .fkarte.geschuetz { --fk: #A8E0C8; } .fkarte.anfluege { --fk: #FF6B6B; }
+.fkarte.frei { --fk: #3A4B70; border-style: dashed; border-left-style: solid; opacity: .85; }
+.fkopf { display: flex; align-items: center; gap: 10px; }
+.fkopf > svg.ic { width: 24px; height: 24px; color: var(--fk); flex-shrink: 0; }
+.fkopf > div:nth-child(2) { flex: 1; } .fkopf small { display: block; color: var(--leise); font-size: 12px; }
+.fphase { color: #5A6788; } .fphase.vorbei { color: var(--leise); } .fphase.jetzt { color: var(--fk); font-weight: 700; }
+.fzeit { text-align: right; } .fzeit b { display: block; } .fzeit small { color: var(--leise); font-size: 11px; }
+.fleiste { position: relative; display: flex; height: 8px; border-radius: 4px; overflow: visible; background: #0b1019; }
+.fleiste span { height: 100%; } .fleiste .hin { background: color-mix(in srgb, var(--fk) 55%, transparent); border-radius: 4px 0 0 4px; }
+.fleiste .ziel { background: var(--fk); } .fleiste .zurueck { background: #3A4B70; border-radius: 0 4px 4px 0; }
+.fleiste i { position: absolute; top: -4px; width: 3px; height: 16px; background: #fff; border-radius: 2px; box-shadow: 0 0 6px #fff; transform: translateX(-1px); }
+.fschiffe { display: flex; flex-wrap: wrap; gap: 6px; }
+.fschiff { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 6px; border-radius: 8px; background: #111A30; border: 1px solid #22304F; }
+.fschiff svg.ic { width: 26px; height: 26px; color: var(--hell); } .fschiff b { font-family: var(--titel); } .fschiff small { color: var(--leise); font-size: 11px; }
+.fkarte.geschuetz .fschiff svg.ic { color: #A8E0C8; }
+.ffuss { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 12px; color: var(--leise); }
+.ffuss button { margin-left: auto; }
+.fbeute { color: var(--roboter-hell); } .fbeute svg.ic { width: 14px; height: 14px; vertical-align: -2px; }
+.fanflug { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 8px; background: #111A30; border: 1px solid #22304F; }
+.fanflug > svg.ic { width: 20px; height: 20px; flex-shrink: 0; } .fanflug > div { flex: 1; }
+.fanflug.angr { border-color: #6A2A30; } .fanflug.angr > svg.ic { color: #FF6B6B; } .fanflug.vert > svg.ic { color: var(--vert); }
+details.karte-box > summary { cursor: pointer; }
