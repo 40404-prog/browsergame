@@ -87,7 +87,7 @@
    * Alle Schützen einer Seite feuern auf die andere Seite.
    * [N] (Nuter, 04.12.2026): „normal kämpft alles zeitgleich“. Alle Einheiten feuern gleichzeitig
    *     mit dem Bestand vom Tickbeginn, auch innerhalb einer Seite gibt es keine Reihenfolge.
-   * [Lesart] Jeder Schützentyp zielt auf den vollen Bestand vom Tickbeginn. Wollen mehrere Typen
+   * [N bestätigt 04.12.2026] Jeder Schützentyp zielt auf den vollen Bestand vom Tickbeginn. Wollen mehrere Typen
    *          zusammen mehr Einheiten eines Zieltyps zerstören, als da sind, sterben alle und der
    *          Rest der Schüsse verpufft (wie bei echtem gleichzeitigem Feuer).
    */

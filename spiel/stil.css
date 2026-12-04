@@ -1008,3 +1008,9 @@ svg.gb.gb-gross { width: 40px; height: 40px; vertical-align: middle; margin-righ
 .mit-px { display: flex; align-items: center; gap: 10px; }
 .laufend .pxrahmen { margin-right: 4px; }
 #fertigToast .pxbild { margin-right: 2px; }
+/* Taktik in der Übersicht [N] */
+.gtaktik { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 6px 8px 8px; margin-bottom: 4px; border-bottom: 1px solid var(--rand); font-size: 13px; }
+.gtaktik .gt-stufen { display: flex; gap: 4px; }
+.gtaktik .tk-stufe { padding: 2px 6px; font-size: 12px; }
+.gstatus .raus { white-space: nowrap; font-size: 11px; }
+.gstatus .raus b { font-weight: 700; margin-left: 2px; }

@@ -44,8 +44,8 @@ Von dir bestätigt (eingebaut):
    (35/30/35 ohne den ersten → 46/54).
 2. ✓ **Gleichzeitiges Feuer** mit dem Bestand vom Tickbeginn. Seit 04.12.2026 auch innerhalb
    einer Seite ohne Reihenfolge (vorher schoss die Einheitenliste nacheinander auf denselben Bestand).
-   [Lesart] Wollen mehrere Typen zusammen mehr Ziele zerstören, als da sind, sterben alle und der
-   Rest der Schüsse verpufft. Neu dazu: Die Verteidiger
+   ✓ [N bestätigt 04.12.2026] Wollen mehrere Typen zusammen mehr Ziele zerstören, als da sind, sterben
+   alle und der Rest der Schüsse verpufft. Neu dazu: Die Verteidiger
    haben die erste Salve. Geschütze können bis zu 3 Ticks vor Ankunft feuern, die
    verteidigende Flotte 1 Tick vorher. Die Angreifer schießen im Vorfeuer nicht zurück.
    Zuordnung [N]: die GN-Werte einen Tick nach vorne gerückt; die Flotte feuert 1 Tick
@@ -344,3 +344,11 @@ Bitte prüfen. Alles hier ist gebaut, aber so von mir ausgelegt oder mit Platzha
 **Startfehler**
 - Bei mir nicht nachstellbar (Chrome). Der Start ist jetzt robuster, und jeder Fehler erscheint als
   roter Kasten oben. Offen: Welcher Browser, und was passiert genau?
+
+**Übersicht und Taktikschirm verschmolzen** [Lesart]
+- Eine Ansicht: Jede Planetenzeile trägt die Taktik selbst. Unter dem Namen stehen Schiffe, Stärke, Geschütze
+  und Blocker (offen mit Führungssystem oder Scan, sonst verschwommen). Rechts daneben steht, wohin seine
+  Flotten fliegen, mit Restzeit (in der eigenen Galaxie mit dem Taktikzentrum). Links und rechts kommen
+  die Angreifer und Verteidiger (in der eigenen Galaxie mit der Operationszentrale). * = gerade aktiv.
+- Über der Karte: die vier Taktik-Gebäude (✓ oder 🔒) sowie Summe und Durchschnitt von Punkten, Schiffen,
+  Geschützen und Robotern. Die Nachricht an die ganze Galaxie steht in der rechten Spalte.

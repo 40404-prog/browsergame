@@ -1069,6 +1069,25 @@
   // [N] Galaxieübersicht: kompakte Zeilen untereinander, alle Mitglieder ohne Scrollen.
   // Links die Angriffsbahn (Angreifer fliegen von links heran), rechts die Verteidigungsbahn
   // [Lesart: Verteidiger von rechts]. Je näher am Planeten, desto näher die Ankunft.
+  // [N] Übersicht und Taktikschirm sind eins: Gebäude-Freischaltungen und Summe/Durchschnitt kompakt über der Karte. [Lesart]
+  function taktikLeiste(g, liste) {
+    const st = (k) => S.gebaeudeWirkt(s, g, k);
+    const chip = (k, was) => `<span class="tk-stufe ${st(k) ? 'an' : ''}" title="${esc(C.GALAXIE_GEBAEUDE[k].name + ': ' + was + (st(k) ? '' : ' (fehlt noch)'))}">${tic(k)}${st(k) ? '✓' : '🔒'}</span>`;
+    const fs = st('fuehrungssystem');
+    const schiffe = (q) => C.SCHIFFE.reduce((a, t) => a + (q.einheiten[t] || 0), 0) + s.flotten.filter((f) => f.besitzer === q.id).reduce((a, f) => a + Object.values(f.einheiten).reduce((x, n) => x + n, 0), 0);
+    const gesch = (q) => C.GESCHUETZE.reduce((a, t) => a + (q.einheiten[t] || 0), 0);
+    const rob = (q) => q.roboter.metall + q.roboter.kristall;
+    const n = liste.length || 1;
+    const wert = (f) => { const sum = liste.reduce((a, q) => a + f(q), 0); return `<b>${zahl(sum)}</b> <span class="leise">Ø ${zahl(Math.round(sum / n))}</span>`; };
+    const zu = `<span class="leise" title="Braucht das ${esc(C.GALAXIE_GEBAEUDE.fuehrungssystem.name)}">🔒</span>`;
+    return `<div class="gtaktik">
+      <span class="gt-stufen">${chip('taktikzentrum', 'wohin die Flotten der Mitglieder fliegen')}${chip('operationszentrale', 'wer eure Mitglieder angreift oder verteidigt')}${chip('fuehrungssystem', 'Schiffe, Geschütze, Roboter aller Mitglieder offen')}${chip('relaisstation', 'Nachricht an die ganze Galaxie')}</span>
+      <span title="Punkte der Galaxie">${ic('punkte')} ${wert((q) => S.punkte(s, q.id))}</span>
+      <span title="Schiffe (zu Hause und unterwegs)">${ic('flotte')} ${fs ? wert(schiffe) : zu}</span>
+      <span title="Geschütze">${ic('vert')} ${fs ? wert(gesch) : zu}</span>
+      <span title="Bergbauroboter">${ic('roboter', 'c-rob')} ${fs ? wert(rob) : zu}</span>
+      <span class="leise klein">* aktiv · <span class="platz">Lesart</span></span></div>`;
+  }
   function galaxieKarte(gid) {
     const liste = S.mitglieder(s, gid).sort((a, b) => a.platz - b.platz);
     const g = s.galaxien.find((x) => x.id === gid);
@@ -1108,18 +1127,24 @@
       const [hell, dunkel] = FARBEN[(Number(String(q.id).replace(/\D/g, '')) || i) % FARBEN.length];
       const angriffe = proZiel[q.id + 'angriff'] || [];
       const kampf = angriffe.some((w) => w.orbit), bedroht = angriffe.length > 0;
-      const raus = sichtbareFlotten().filter((f) => f.besitzer === q.id && f.status !== 'rueckflug' && s.spieler[f.ziel] && s.spieler[f.ziel].galaxie !== gid);
+      // [N] Taktik direkt am Planeten: wohin fliegt er, mit Restzeit. In der eigenen Galaxie zeigt das Taktikzentrum
+      //     die Flotten der anderen Mitglieder (wie der GN-Taktikschirm). [Lesart]
+      const eigeneGal = gid === s.spieler[ich].galaxie;
+      const tzSicht = q.id === ich || !eigeneGal || S.gebaeudeWirkt(s, g, 'taktikzentrum');
+      const raus = !tzSicht ? [] : (eigeneGal ? s.flotten : sichtbareFlotten()).filter((f) => f.besitzer === q.id && f.status !== 'rueckflug' && s.spieler[f.ziel] && (eigeneGal || s.spieler[f.ziel].galaxie !== gid));
       const status = [
         g.kommandant === q.id ? `<span title="Kommandant" style="color:#E8E3B0">${ic('wahl')}</span>` : '',
         S.istNeuling(s, q) ? `<span title="Neuling (geschützt)" style="color:#6FD6A8">${ic('vert')}</span>` : '',
-        ...raus.map((f) => `<span class="raus ${f.auftrag === 'angriff' ? 'c-angr' : 'c-vert'}" title="${esc((f.auftrag === 'angriff' ? 'greift ' : 'verteidigt ') + s.spieler[f.ziel].name + ' in Galaxie ' + s.spieler[f.ziel].galaxie)}">${ic('flotte')}G${s.spieler[f.ziel].galaxie}</span>`),
+        ...raus.map((f) => { const z = s.spieler[f.ziel], wann = f.status === 'im_ziel' ? 'Orbit' : (f.ankunft - s.tick) + ' T';
+          return `<span class="raus ${f.auftrag === 'angriff' ? 'c-angr' : 'c-vert'}" title="${esc((f.auftrag === 'angriff' ? 'Greift an: ' : 'Verteidigt: ') + z.name + ' (' + z.galaxie + ':' + z.platz + ') · ' + (f.status === 'im_ziel' ? 'im Orbit' : 'Ankunft in ' + tickText(f.ankunft - s.tick)))}">${ic(f.auftrag === 'angriff' ? 'angriff' : 'vert')}${z.galaxie}:${z.platz} <b>${wann}</b></span>`; }),
+        !tzSicht ? `<span class="leise" title="Wohin seine Flotten fliegen, zeigt das Taktikzentrum">🔒</span>` : '',
       ].join('');
       return `<div class="gzeile${gewaehlt ? ' gewaehlt' : ''}${ichSelbst ? ' ich' : ''}${bedroht ? ' bedroht' : ''}${kampf ? ' kampf' : ''}" data-a="galwahl" data-w="${q.id}" role="button" tabindex="0">
         <div class="bahn links">${chips(q.id, 'angriff')}</div>
         <div class="ginfo">
           <span class="gdot" style="background:radial-gradient(circle at 35% 30%, ${hell}, ${dunkel})"></span>
           <span class="gplatz">${q.platz}</span>
-          <span class="gname"><span class="gnm">${esc(q.name)}${ichSelbst ? ' <small>(du)</small>' : ''}</span>${felderZeile(q)}</span>
+          <span class="gname"><span class="gnm">${esc(q.name)}${ichSelbst ? ' <small>(du)</small>' : ''}${istAktiv(q) ? ' <span class="tk-stern" title="gerade aktiv">*</span>' : ''}</span>${felderZeile(q)}</span>
           ${rs ? `<span class="grob${rs.scan ? ' gescannt' : ''}" title="${rs.scan ? 'Bergbauroboter laut Sektorscan von Tick ' + rs.scan.bericht.tick + ' (' + Math.round(rs.scan.bericht.genauigkeit * 100) + ' % genau)' : 'Bergbauroboter'}">${ic('roboter')}${rs.text}</span>`
             : `<span class="grob blurzahl" data-a="blurscan" data-w="${q.id}|sektor" title="Unbekannt. Klicken: Sektorscan (${zahl(C.SCAN_KOSTEN.sektor)} Kristall)">${ic('roboter')}<i>8.888</i></span>`}
           <span class="gpunkte" title="Punkte">${zahl(S.punkte(s, q.id) / 1000)}k</span>
@@ -1128,7 +1153,7 @@
         <div class="bahn rechts">${chips(q.id, 'verteidigung')}</div>
       </div>`;
     }).join('');
-    return `<div class="gliste">
+    return `<div class="gliste">${gid === s.spieler[ich].galaxie && !g.selten ? taktikLeiste(g, liste) : ''}
       <div class="gkopf"><span class="c-angr">${ic('angriff')} Angreifer kommen von links</span><span title="Unter dem Namen: Schiffe, Flottenstärke, Geschütze, Scanblocker">Planet · ${ic('roboter', 'c-rob')} Roboter · Punkte</span><span class="c-vert">Verteidiger kommen von rechts ${ic('vert')}</span></div>
       ${zeilen}</div>`;
   }
@@ -1457,6 +1482,12 @@
     } catch (e) { if (e.spielFehler) melde(e.message); else { console.error(e); melde('Interner Fehler: ' + e.message); } }
   }
 
+  function lagebildUndRelais(g) {
+    const sab = S.sabotageAktiv(s, g, 'lagebild') ? `<div class="sab-alarm klein"><b>${ic('alarm')} Lagebild gestört:</b> Taktikzentrum und Operationszentrale sabotiert, noch ${tickText(g.sabotage.lagebild.bis - s.tick)}.</div>` : '';
+    const rel = S.gebaeudeWirkt(s, g, 'relaisstation') ? `<details class="tk-relais karte-box"><summary>Nachricht an die ganze Galaxie »</summary>
+      <p><input type="text" id="gRbBetreff" placeholder="Betreff" class="breit"></p><p><textarea id="gRbText" rows="3" placeholder="Text an die ganze Galaxie"></textarea></p><button data-a="galrundbrief">An alle schicken</button></details>` : '';
+    return sab + rel;
+  }
   function meineGalaxie() {
     const p = s.spieler[ich];
     if (!s.galaxien.some((g) => g.id === galAnsicht && !g.weg)) galAnsicht = p.galaxie;
@@ -1520,9 +1551,9 @@
       </div>
       <div class="karte2d">${galaxieKarte(g.id)}
         <div class="legende"><span><b style="color:#FF9F43">▸</b> Angreifer</span><span><b style="color:#4CC9F0">◂</b> Verteidiger</span><span>Zahl = Ticks bis Ankunft, 3× = drei Spieler gemeinsam</span><span>Roter Rand = wird angegriffen</span><span>Flotte G3 = fliegt in Galaxie 3</span></div></div>
-      <aside class="seite2d">${alarm}${schnellPanel()}${karteWahl}${wellenBox(g.id)}${wasJetzt(p)}</aside>
+      <aside class="seite2d">${alarm}${g.id === p.galaxie ? lagebildUndRelais(g) : ''}${schnellPanel()}${karteWahl}${wellenBox(g.id)}${wasJetzt(p)}</aside>
     </div>
-    ${g.id === p.galaxie ? taktikSeite() : `<div class="panel"><details><summary>Mitgliederliste von ${esc(g.name)} (Tabelle)</summary>${galaxieTabelle(g.id)}</details></div>`}`;
+    ${g.id === p.galaxie ? '' : `<div class="panel"><details><summary>Mitgliederliste von ${esc(g.name)} (Tabelle)</summary>${galaxieTabelle(g.id)}</details></div>`}`;
   }
 
   // ---------------- Allianz [N] ----------------
