@@ -68,20 +68,30 @@
     // Freigeschaltet durch das Artefakt „Sternentor“, gefunden scheinbar zufällig nach der ersten Metallmine.
     // Mehr gleichzeitige Expeditionen durch zusätzlich eingestellte Teams. Alle Zahlen [PLATZHALTER].
     STERNENTOR_FUND_TICKS: [2, 12], // [PLATZHALTER] so viele Ticks nach der ersten Metallmine
-    EXP_TEAMS: ['Aurora', 'Boreas', 'Cygnus', 'Draco', 'Eridanus'], // [N] 1 bis 5 Teams; Namen [Lesart]
-    EXP_TEAM_KOSTEN: [0, 20000, 60000, 150000, 400000], // [PLATZHALTER] Metall und Kristall je eingestelltem Team
-    // [N] nah/mittel/fern: je weiter, desto bessere Schiffe, länger, mehr Risiko für die Begleitflotte.
+    EXP_TEAMS: ['Aurora', 'Boreas', 'Cygnus'], // [N] höchstens 3 Teams; Namen [Lesart]
+    EXP_TEAM_TAGE: 1, // [N] ein Team kostet eine Tagesproduktion (Metall und Kristall je Tick × 96, nach Steuer)
+    // [N] Dauer: nah 1 Std, mittel 6 Std, fern 12 Std (hin und zurück).
+    // [N] Alle Schiffstypen sind findbar, je höherwertiger, desto seltener.
+    // [Lesart] Chance je Typ ∝ (1 / Stückpreis) ^ selten; weiter weg = kleinerer Exponent = teure Typen öfter,
+    //          und mehr Wert. Werte [PLATZHALTER].
     EXP_ZIELE: {
-      nah: { name: 'Nah', dauer: 8, wert: 30000, verlustMax: 0.05, fundChance: 0.05, schiffe: ['ikarus', 'ajax', 'patroklos', 'autolykos'] },
-      mittel: { name: 'Mittel', dauer: 24, wert: 120000, verlustMax: 0.15, fundChance: 0.10, schiffe: ['jason', 'odysseus', 'atlas'] },
-      fern: { name: 'Fern', dauer: 48, wert: 400000, verlustMax: 0.30, fundChance: 0.20, schiffe: ['leonidas', 'prometheus'] },
-    }, // [PLATZHALTER] dauer in Ticks, wert = Rohstoffwert des Funds, verlustMax = höchster Verlust der Begleitflotte
-    // [N] Nur Brücke für den Anfang: der Ertrag sinkt mit den eigenen Punkten.
-    EXP_PUNKTE_NULL: 10000000, // [PLATZHALTER] bei so vielen Punkten nur noch der Mindestertrag
-    EXP_MIN_FAKTOR: 0.1, // [PLATZHALTER]
-    // [N] Umkämpfte Fundorte (Wrackfeld, verlassene Flotte), für alle sichtbar. Wer zuerst da ist, holt sie.
+      nah: { name: 'Nah', dauer: 4, wert: 30000, selten: 1.5, fundChance: 0.05 },
+      mittel: { name: 'Mittel', dauer: 24, wert: 150000, selten: 1.0, fundChance: 0.10 },
+      fern: { name: 'Fern', dauer: 48, wert: 400000, selten: 0.6, fundChance: 0.20 },
+    },
+    // [N] Das Risiko für die Begleitflotte hängt von der Höhe der Belohnung ab.
+    // [Lesart] Höchstverlust je Typ = EXP_RISIKO × Fundwert / Wert der Begleitflotte, höchstens EXP_RISIKO_MAX;
+    //          der tatsächliche Verlust liegt zufällig zwischen 0 und diesem Höchstwert.
+    EXP_RISIKO: 0.5, // [PLATZHALTER]
+    EXP_RISIKO_MAX: 0.5, // [PLATZHALTER]
+    // [N] Der Ertrag steigt dynamisch bis zu einer Grenze (Grenze noch offen).
+    // [Lesart] Faktor = 1 + eigene Punkte / EXP_PUNKTE_JE_PLUS, höchstens EXP_GRENZE.
+    EXP_PUNKTE_JE_PLUS: 5000000, // [PLATZHALTER]
+    EXP_GRENZE: 3, // [PLATZHALTER] Grenze noch offen
+    // [N] Umkämpfte Fundorte (Wrackfeld, verlassene Flotte), für alle sichtbar, 2 Std lang. Wer zuerst da ist, holt sie.
     FUNDORT_WERT_FAKTOR: 3, // [PLATZHALTER] Fundort = so viel mal der Wert eines normalen Funds dieses Ziels
-    FUNDORT_OFFEN: 96, // [PLATZHALTER] so viele Ticks bleibt ein Fundort sichtbar
+    FUNDORT_OFFEN: 8, // [N] 2 Std sichtbar
+    FUNDORT_FLUG: 4, // [Lesart] 1 Std Flug hin, 1 Std zurück, gleich für alle Fundorte [PLATZHALTER]
     GALAXIE_NAME_MIN: 3, GALAXIE_NAME_MAX: 30, // [Lesart]
     // [N] Sabotage (Nuter, 04.12.2026): Agenten-Sabotage auf Spieler, Galaxie und Allianz, Abwehr durch Forschung,
     // ein gescheiterter Versuch wird entdeckt und zeigt dem Opfer den Täter. Alle Zahlen [PLATZHALTER].

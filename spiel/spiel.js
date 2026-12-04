@@ -1377,10 +1377,30 @@
   // ---------------- Expeditionen und Sternentor [N] ----------------
   // [N] (Nuter, 04.12.2026) Expeditionen bringen Schiffe und überbrücken die Anfangsbauzeit.
   // [Lesart] Jede Expedition braucht ein freies Team und eine Begleitflotte (mindestens 1 Schiff).
-  //          Bei der Rückkehr verliert die Begleitflotte zufällig 0 bis verlustMax je Typ und bringt
-  //          Schiffe eines zufälligen Typs aus der Liste des Ziels mit, im Wert von wert × Faktor.
-  //          Faktor = 1 − Punkte / EXP_PUNKTE_NULL, mindestens EXP_MIN_FAKTOR (Punkte beim Start).
-  function expFaktor(s, id) { return Math.max(C.EXP_MIN_FAKTOR, 1 - punkte(s, id) / C.EXP_PUNKTE_NULL); }
+  //          Bei der Rückkehr bringt sie Schiffe EINES zufälligen Typs mit, im Wert von wert × Faktor
+  //          (Faktor steigt mit den Punkten bis zur Grenze, Punkte beim Start). Je teurer ein Typ, desto seltener.
+  //          Die Begleitflotte verliert zufällig 0 bis Höchstverlust (hängt vom Fundwert ab).
+  function expFaktor(s, id) { return Math.min(C.EXP_GRENZE, 1 + punkte(s, id) / C.EXP_PUNKTE_JE_PLUS); }
+  const expTypen = () => C.SCHIFFE.filter((t) => !E[t].nurGalaxie);
+  // Wahrscheinlichkeit je Schiffstyp für ein Ziel
+  function expChancen(ziel) {
+    const z = C.EXP_ZIELE[ziel];
+    const w = expTypen().map((t) => [t, Math.pow(1 / kosten(t), z.selten)]);
+    const sum = w.reduce((a, [, x]) => a + x, 0);
+    return Object.fromEntries(w.map(([t, x]) => [t, x / sum]));
+  }
+  function expTypZiehen(s, ziel) {
+    const ch = expChancen(ziel);
+    let r = zufall(s);
+    for (const [t, p] of Object.entries(ch)) { r -= p; if (r < 0) return t; }
+    return Object.keys(ch)[0];
+  }
+  function expRisiko(fundWert, begleitWert) { return Math.min(C.EXP_RISIKO_MAX, begleitWert > 0 ? C.EXP_RISIKO * fundWert / begleitWert : C.EXP_RISIKO_MAX); }
+  // [N] Ein Team kostet eine Tagesproduktion.
+  function teamKosten(s, id) {
+    const e = einkommen(s.spieler[id], s);
+    return { metall: Math.max(0, e.metall.summe) * 96 * C.EXP_TEAM_TAGE, kristall: Math.max(0, e.kristall.summe) * 96 * C.EXP_TEAM_TAGE };
+  }
   function expTeams(sp) { return sp.sternentor ? (sp.expTeams || 1) : 0; }
   function expeditionenVon(s, id) { return (s.expeditionen || []).filter((x) => x.besitzer === id); }
   function teamEinstellen(s, id) {
@@ -1388,9 +1408,9 @@
     if (!sp.sternentor) fehler('Ohne Sternentor keine Expeditionen.');
     const n = expTeams(sp);
     if (n >= C.EXP_TEAMS.length) fehler('Mehr als ' + C.EXP_TEAMS.length + ' Teams gibt es nicht.');
-    const k = C.EXP_TEAM_KOSTEN[n];
-    if (sp.metall < k || sp.kristall < k) fehler('Ein neues Team kostet ' + k + ' Metall und ' + k + ' Kristall.');
-    sp.metall -= k; sp.kristall -= k;
+    const k = teamKosten(s, id);
+    if (sp.metall < k.metall || sp.kristall < k.kristall) fehler('Ein neues Team kostet eine Tagesproduktion: ' + k.metall + ' Metall und ' + k.kristall + ' Kristall.');
+    sp.metall -= k.metall; sp.kristall -= k.kristall;
     sp.expTeams = n + 1;
     return C.EXP_TEAMS[n];
   }
@@ -1416,10 +1436,10 @@
     s.expeditionen.push(x);
     return x;
   }
-  // [N] Fundorte: für alle sichtbar, wer zuerst da ist, holt sie. Kommen mehrere im selben Tick an:
+  // [N] Fundorte: für alle sichtbar (2 Std), wer zuerst da ist, holt sie. Kommen mehrere im selben Tick an:
   // [Lesart] ein Kampftick nach dem normalen Kampfsystem, die größte Flotte (Rohstoffwert) gilt als
   //          Verteidiger, alle anderen als Angreifer. Wer danach den meisten Wert hat, holt den Fund.
-  //          Flugzeit hin und zurück = Dauer des Ziels, aus dem der Fundort stammt.
+  //          Flug hin und zurück je FUNDORT_FLUG Ticks.
   function fundortAnfliegen(s, id, fid, begleitung) {
     const sp = s.spieler[id], fo = (s.fundorte || []).find((x) => x.id === fid && !x.weg);
     if (!fo) fehler('Diesen Fundort gibt es nicht mehr.');
@@ -1433,8 +1453,9 @@
       einh[t] = n;
     }
     if (!Object.keys(einh).length) fehler('Keine Schiffe ausgewählt.');
+    const dauer = C.FUNDORT_FLUG;
+    if (s.tick + dauer > fo.bis) fehler('Zu spät: der Fundort ist weg, bevor du ankommst.');
     for (const [t, n] of Object.entries(einh)) sp.einheiten[t] -= n;
-    const dauer = C.EXP_ZIELE[fo.ziel].dauer;
     const x = { id: 'ex' + s.naechsteId++, art: 'bergung', besitzer: id, fundort: fid, ziel: fo.ziel, start: s.tick, ankunft: s.tick + dauer, ende: s.tick + 2 * dauer, begleitung: einh };
     s.expeditionen = s.expeditionen || [];
     s.expeditionen.push(x);
@@ -1447,17 +1468,18 @@
   }
   function expeditionZurueck(s, x) {
     const sp = s.spieler[x.besitzer], z = C.EXP_ZIELE[x.ziel];
-    // Risiko für die Begleitflotte
+    // Fund: Schiffe eines Typs, teure seltener
+    const typ = expTypZiehen(s, x.ziel);
+    const anzahl = Math.max(1, Math.floor(z.wert * x.faktor / kosten(typ)));
+    const fund = { [typ]: anzahl };
+    // Risiko für die Begleitflotte hängt von der Höhe der Belohnung ab
+    const hoechst = expRisiko(wertVonEinh(fund), wertVonEinh(x.begleitung));
     const verlust = {};
     for (const [t, n] of Object.entries(x.begleitung)) {
-      const v = Math.floor(n * zufall(s) * z.verlustMax);
+      const v = Math.floor(n * zufall(s) * hoechst);
       if (v > 0) verlust[t] = v;
       x.begleitung[t] = n - v;
     }
-    // Fund: Schiffe eines Typs
-    const typ = z.schiffe[zufallInt(s, 0, z.schiffe.length - 1)];
-    const anzahl = Math.max(1, Math.floor(z.wert * x.faktor / kosten(typ)));
-    const fund = { [typ]: anzahl };
     zuHause(sp, x.begleitung); zuHause(sp, fund);
     const wert = wertVonEinh(fund);
     bestenlisteMerken(s, sp, wert, 'Expedition', x.ziel);
@@ -1473,7 +1495,7 @@
   }
   function fundortAnlegen(s, ziel, finder) {
     const z = C.EXP_ZIELE[ziel];
-    const typ = z.schiffe[zufallInt(s, 0, z.schiffe.length - 1)];
+    const typ = expTypZiehen(s, ziel);
     const anzahl = Math.max(1, Math.floor(z.wert * C.FUNDORT_WERT_FAKTOR / kosten(typ)));
     s.fundorte = s.fundorte || [];
     const art = zufall(s) < 0.5 ? 'Wrackfeld' : 'Verlassene Flotte';
@@ -2704,7 +2726,7 @@
     SCANS, kannScan, blockerVon, genauigkeit, baueAufklaerung, scanne, letzterScan, scanLink, scanNachId, offenSichtbar, GEBAEUDE_SICHT, scanEinfuegen, bekannteScans,
     sendeBrief, berichtNachId, posteingang, postausgang, briefLesen, briefLoeschen, briefeLoeschen, briefSpeichern, briefKategorie,
     blockieren, blockiert, privatKanal, chatDarf, chatLesen, chatSchreiben, privatChats,
-    waehle, kommandantErmitteln, istKommandant, setzeTestKommandant, setzeSteuer, steuerSatz, steuerText, flotteSichtbar, galaxieGestalten, umzugKosten, umzugBedingungen, umziehen, sabotieren, sabotageChance, sabotageAktiv, sabotageGegen, gebaeudeWirkt, expFaktor, expTeams, expeditionenVon, teamEinstellen, expeditionStarten, fundortAnfliegen, planAnlegen, planZusagen, planAbsagen, planStarten, planLoeschen, planeFuer, planAbflug, planMitglieder, bauquestSumme, bauquestBelohnung, bauquestsPruefen, bauquests, bauquestAbholen, galaxieBaut, stimmeAusschluss, setzeInaktiv,
+    waehle, kommandantErmitteln, istKommandant, setzeTestKommandant, setzeSteuer, steuerSatz, steuerText, flotteSichtbar, galaxieGestalten, umzugKosten, umzugBedingungen, umziehen, sabotieren, sabotageChance, sabotageAktiv, sabotageGegen, gebaeudeWirkt, expFaktor, expChancen, expRisiko, teamKosten, expTeams, expeditionenVon, teamEinstellen, expeditionStarten, fundortAnfliegen, planAnlegen, planZusagen, planAbsagen, planStarten, planLoeschen, planeFuer, planAbflug, planMitglieder, bauquestSumme, bauquestBelohnung, bauquestsPruefen, bauquests, bauquestAbholen, galaxieBaut, stimmeAusschluss, setzeInaktiv,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = SPIEL;
   else root.SPIEL = SPIEL;

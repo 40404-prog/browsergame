@@ -996,33 +996,48 @@ pruefe('[N] Sternentor: nach der ersten Metallmine gefunden, schaltet Expedition
   assert.ok(s.briefe.some((b) => b.an === a.id && /Sternentor/.test(b.betreff)));
 });
 
-pruefe('[N] Expedition: Begleitflotte nötig, bringt Schiffe, Risiko, Teams begrenzen', () => {
+pruefe('[N] Expedition: Begleitflotte nötig, bringt Schiffe, Risiko je Belohnung, höchstens 3 Teams', () => {
   const { s, a } = zweiGalaxien();
   a.sternentor = { gefunden: 0 }; a.expTeams = 1; a.einheiten.jason = 100;
+  assert.strictEqual(C.EXP_ZIELE.nah.dauer, 4); assert.strictEqual(C.EXP_ZIELE.mittel.dauer, 24); assert.strictEqual(C.EXP_ZIELE.fern.dauer, 48);
   assert.throws(() => S.expeditionStarten(s, a.id, 'nah', {}), /Begleitflotte/);
-  const x = S.expeditionStarten(s, a.id, 'fern', { jason: 100 });
+  S.expeditionStarten(s, a.id, 'fern', { jason: 100 });
   assert.strictEqual(a.einheiten.jason, 0, 'Begleitflotte ist weg');
-  assert.throws(() => S.expeditionStarten(s, a.id, 'nah', { jason: 0, odysseus: 0 }), /Teams|Begleitflotte/);
   a.einheiten.ikarus = 5;
   assert.throws(() => S.expeditionStarten(s, a.id, 'nah', { ikarus: 5 }), /Teams/);
-  a.metall = a.kristall = 1e7;
+  const k = S.teamKosten(s, a.id), e = S.einkommen(a, s);
+  assert.strictEqual(k.metall, e.metall.summe * 96, 'ein Team kostet eine Tagesproduktion');
+  a.metall = a.kristall = 1e9;
   assert.strictEqual(S.teamEinstellen(s, a.id), C.EXP_TEAMS[1]);
+  assert.strictEqual(S.teamEinstellen(s, a.id), C.EXP_TEAMS[2]);
+  assert.throws(() => S.teamEinstellen(s, a.id), /3 Teams/);
   S.expeditionStarten(s, a.id, 'nah', { ikarus: 5 });
-  const vorher = Object.fromEntries(Object.entries(a.einheiten));
   while (S.expeditionenVon(s, a.id).length) S.tick(s);
-  const neu = Object.keys(a.einheiten).filter((t) => a.einheiten[t] > vorher[t] && t !== 'jason' && t !== 'ikarus');
-  assert.ok(C.EXP_ZIELE.fern.schiffe.some((t) => a.einheiten[t] > (vorher[t] || 0)) || neu.length, 'Schiffe gefunden');
-  assert.ok(a.einheiten.jason >= Math.ceil(100 * (1 - C.EXP_ZIELE.fern.verlustMax)) - 1 && a.einheiten.jason <= 100, 'Verlust höchstens verlustMax');
+  const ergebnisse = s.briefe.filter((x) => x.an === a.id && /Expedition zurück/.test(x.betreff));
+  assert.strictEqual(ergebnisse.length, 2, 'zwei Berichte');
+  assert.ok(a.einheiten.jason <= 100 && a.einheiten.jason >= 100 * (1 - C.EXP_RISIKO_MAX) - 1, 'Verlust höchstens EXP_RISIKO_MAX');
   assert.ok((s.expBestenliste || []).length >= 2, 'Rangliste der Funde');
-  void x;
 });
 
-pruefe('[N] Expedition: Ertrag sinkt mit den eigenen Punkten', () => {
+pruefe('[N] Expedition: alle Schiffstypen findbar, teure seltener, Risiko steigt mit der Belohnung', () => {
+  const ch = S.expChancen('fern');
+  const typen = Object.keys(ch);
+  assert.ok(typen.length >= 5 && typen.every((t) => ch[t] > 0), 'alle Typen möglich');
+  const nachKosten = typen.slice().sort((x, y) => S.kosten(x) - S.kosten(y));
+  assert.ok(ch[nachKosten[0]] > ch[nachKosten[nachKosten.length - 1]], 'teure sind seltener');
+  assert.ok(S.expChancen('nah')[nachKosten[nachKosten.length - 1]] < ch[nachKosten[nachKosten.length - 1]], 'fern findet eher teure');
+  assert.ok(S.expRisiko(1000, 10000) < S.expRisiko(5000, 10000), 'größere Belohnung, höheres Risiko');
+  assert.ok(S.expRisiko(1e9, 1) <= C.EXP_RISIKO_MAX);
+});
+
+pruefe('[N] Expedition: Ertrag steigt mit den eigenen Punkten bis zur Grenze', () => {
   const { s, a } = zweiGalaxien();
   const f1 = S.expFaktor(s, a.id);
-  a.metall += 1e9; a.roboter.metall += 1e5;
+  a.roboter.metall += 1e5;
   const f2 = S.expFaktor(s, a.id);
-  assert.ok(f2 <= f1 && f2 >= C.EXP_MIN_FAKTOR);
+  assert.ok(f2 > f1, 'steigt');
+  a.roboter.metall += 1e9;
+  assert.strictEqual(S.expFaktor(s, a.id), C.EXP_GRENZE, 'Grenze');
 });
 
 pruefe('[N] Fundort: wer zuerst da ist, holt ihn; gleichzeitig = Kampf', () => {

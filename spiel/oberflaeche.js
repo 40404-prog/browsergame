@@ -2349,6 +2349,12 @@
   }
 
   // ---------------- Expeditionen [N] ----------------
+  // Fundchancen je Schiffstyp: teure seltener
+  function chancenText(ziel) {
+    const ch = Object.entries(S.expChancen(ziel)).sort((x, y) => y[1] - x[1]);
+    const pz = (x) => (x >= 0.1 ? Math.round(x * 100) : x >= 0.01 ? (x * 100).toFixed(1).replace('.', ',') : '<1');
+    return ch.map(([t, x]) => `${uic(t)} ${esc(E[t].name)} ${pz(x)} %`).join(' · ');
+  }
   function expeditionSeite() {
     const p = s.spieler[ich];
     const fundorte = (s.fundorte || []).filter((f) => !f.weg);
@@ -2366,15 +2372,15 @@
       const x = meine.find((y) => y.art === 'expedition' && y.team === i);
       return `<div class="ex-team ${x ? 'unterwegs' : 'frei'}"><b>Team ${esc(name)}</b><span class="klein">${x ? `${esc(C.EXP_ZIELE[x.ziel].name)} · zurück in ${tickText(x.ende - s.tick)}<br><span class="leise">${einheitenText(x.begleitung)}</span>` : '<span class="gut">bereit</span>'}</span></div>`;
     }).join('');
-    const naechstes = teams < C.EXP_TEAMS.length ? `<div class="ex-team neu"><b>Team ${esc(C.EXP_TEAMS[teams])}</b><span class="klein">${zahl(C.EXP_TEAM_KOSTEN[teams])} Metall und Kristall</span><button data-a="exteam" class="mini">Einstellen</button></div>` : '';
+    const naechstes = teams < C.EXP_TEAMS.length ? `<div class="ex-team neu"><b>Team ${esc(C.EXP_TEAMS[teams])}</b><span class="klein">${(() => { const k = S.teamKosten(s, ich); return `${zahl(k.metall)} Metall, ${zahl(k.kristall)} Kristall<br><span class="leise">eine Tagesproduktion</span>`; })()}</span><button data-a="exteam" class="mini">Einstellen</button></div>` : '';
     const freiT = C.EXP_TEAMS.slice(0, teams).some((n, i) => !meine.some((y) => y.art === 'expedition' && y.team === i));
     const schiffe = C.SCHIFFE.filter((t) => (p.einheiten[t] || 0) > 0);
     const f = S.expFaktor(s, ich);
     const zielKarte = ([k, z]) => `<div class="ex-ziel">
       <h3>${esc(z.name)}</h3>
       <p class="klein">${ic('uhr')} ${tickText(z.dauer)} hin und zurück</p>
-      <p class="klein">Fund: Schiffe im Wert von etwa <b>${zahl(Math.floor(z.wert * f))}</b><br><span class="leise">${z.schiffe.map((t) => uic(t) + ' ' + esc(E[t].name)).join(', ')}</span></p>
-      <p class="klein">Risiko: bis <b>${Math.round(z.verlustMax * 100)} %</b> der Begleitflotte · Fundort-Chance ${Math.round(z.fundChance * 100)} %</p>
+      <p class="klein">Fund: Schiffe im Wert von etwa <b>${zahl(Math.floor(z.wert * f))}</b><br><span class="leise">${chancenText(k)}</span></p>
+      <p class="klein">Fundort-Chance ${Math.round(z.fundChance * 100)} %</p>
       <button data-a="exstart" data-w="${k}" ${freiT && schiffe.length ? '' : 'disabled'}>${esc(z.name)} starten</button></div>`;
     const begleit = schiffe.length ? `<div class="pl-schiffe">${schiffe.map((t) => `<label>${uic(t)} ${esc(E[t].name)} <input type="number" min="0" max="${p.einheiten[t]}" value="0" data-exbegleit="${t}"> <span class="leise klein">/ ${zahl(p.einheiten[t])}</span></label>`).join('')}</div>`
       : '<p class="schlecht klein">Keine Schiffe im Orbit. Jede Expedition braucht eine Begleitflotte.</p>';
@@ -2384,14 +2390,14 @@
       const unterwegs = (s.expeditionen || []).filter((x) => x.art === 'bergung' && x.fundort === fo.id && x.ankunft > s.tick).length;
       return `<div class="ex-fund"><div><b>${esc(fo.name)}</b> <span class="leise klein">${esc(z.name)} · entdeckt von ${personName(fo.finder)} · noch ${tickText(fo.bis - s.tick)} sichtbar</span><br>
         ${Object.entries(fo.schiffe).map(([t, n]) => `${uic(t)} <b>${zahl(n)}</b> ${esc(E[t].name)}`).join(' ')} <span class="leise klein">(Wert ${zahl(Object.entries(fo.schiffe).reduce((a, [t, n]) => a + n * S.kosten(t), 0))})</span>
-        <br><span class="klein">${unterwegs ? `<span class="warn">${unterwegs} Flotte(n) unterwegs dorthin</span>` : '<span class="leise">noch niemand unterwegs</span>'} · Flugzeit ${tickText(z.dauer)}</span></div>
+        <br><span class="klein">${unterwegs ? `<span class="warn">${unterwegs} Flotte(n) unterwegs dorthin</span>` : '<span class="leise">noch niemand unterwegs</span>'} · Flugzeit ${tickText(C.FUNDORT_FLUG)}</span></div>
         <button data-a="exfund" data-w="${fo.id}" ${schiffe.length ? '' : 'disabled'}>Hinfliegen</button></div>`;
     }).join('');
     return `<div class="panel abschnitt"><h2>${ic('galaxie')} Sternentor <span class="leise klein">gefunden ${spielzeit(p.sternentor.gefunden)}</span></h2>
         <div class="ex-teams">${teamZeilen}${naechstes}</div>
-        <p class="leise klein">Je Team eine Expedition zur gleichen Zeit, bis zu ${C.EXP_TEAMS.length} Teams. Der Ertrag sinkt mit deinen Punkten (gerade ${Math.round(f * 100)} %), Expeditionen sind eine Brücke für den Anfang. Alle Zahlen sind Platzhalter. <span class="platz">Platzhalter</span></p></div>
+        <p class="leise klein">Je Team eine Expedition zur gleichen Zeit, bis zu ${C.EXP_TEAMS.length} Teams. Der Ertrag steigt mit deinen Punkten bis zu einer Grenze (gerade ${Math.round(f * 100)} %, Grenze ${Math.round(C.EXP_GRENZE * 100)} %). Ein Team kostet eine Tagesproduktion. Die Grenze und die Zahlen sind Platzhalter. <span class="platz">Platzhalter</span></p></div>
       <div class="panel abschnitt"><h2>Begleitflotte</h2>${begleit}
-        <p class="leise klein">Gilt für die Expedition und für Fundorte. Die Schiffe sind unterwegs, bis sie zurück sind. <span class="platz">Lesart</span></p>
+        <p class="leise klein">Gilt für die Expedition und für Fundorte. Die Schiffe sind unterwegs, bis sie zurück sind. Das Risiko hängt von der Belohnung ab: je wertvoller der Fund im Vergleich zur Begleitflotte, desto mehr Begleitschiffe können verloren gehen, höchstens ${Math.round(C.EXP_RISIKO_MAX * 100)} %. Eine größere Begleitflotte senkt das Risiko. <span class="platz">Lesart</span></p>
         <div class="ex-ziele">${Object.entries(C.EXP_ZIELE).map(zielKarte).join('')}</div></div>
       <div class="panel abschnitt"><h2>Fundorte <span class="leise">(${fundorte.length}, für alle sichtbar)</span></h2>
         ${fundHtml || '<p class="leise">Gerade kein Fundort. Manche Expeditionen entdecken ein Wrackfeld oder eine verlassene Flotte.</p>'}
@@ -3492,13 +3498,19 @@
     s = START[art]();
     ich = Object.values(s.spieler).find((p) => !p.npc).id;
     reiter = art === 'vorne' ? 'planet' : 'meinegalaxie';
-    galAnsicht = null; forumThema = null; scanAnsicht = null; briefAnsicht = 'alle';
-    speichern(); zeichne(false);
+    galAnsicht = null; forumThema = null; scanAnsicht = null; briefAnsicht = 'alle'; schnell = null; chatOffen = false;
+    // Erst schließen und speichern, dann zeichnen: so startet das Spiel auch, wenn beim Zeichnen etwas schiefgeht.
     document.getElementById('startwahl').hidden = true;
+    speichern();
+    zeichne(false);
     melde(art === 'vorne' ? 'Neues Spiel von vorne gestartet.' : 'Laufendes Testspiel gestartet.', true);
   };
 
-  speichern();
-  zeichne();
+  // Beim Laden: ein alter Spielstand, der nicht mehr passt, darf den Start nicht blockieren.
+  try { zeichne(); speichern(); } catch (e) {
+    console.error(e);
+    s = START.laufend(); ich = Object.values(s.spieler).find((p) => !p.npc).id; reiter = 'meinegalaxie';
+    try { zeichne(false); } catch (e2) { console.error(e2); }
+  }
   startwahl(true);
 })();
