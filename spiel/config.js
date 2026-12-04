@@ -123,7 +123,7 @@
     //                      × (1 − Neulingsrabatt, solange Neuling)
     ROBOTER_GRUNDPREIS: 1000, // [PLATZHALTER] in Metall
     ROBOTER_GLOBAL_FAKTOR: 0.01, // [PLATZHALTER]
-    ROBOTER_EIGEN_PROZENT: 2, // [PLATZHALTER]
+    ROBOTER_EIGEN_PROZENT: 0.2, // [N] 0,2 % je eigenem Roboter (Nuter, 04.12.2026; vorher Platzhalter 2 %)
     NEULING_RABATT_PROZENT: 50, // [PLATZHALTER]
     NEULING_DAUER_TICKS: 96 * 7, // [PLATZHALTER] (7 Tage)
 

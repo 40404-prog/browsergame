@@ -127,7 +127,7 @@
   // Eingestellt mit werkzeuge/skalierung.js: ein aktiver Spieler (beide Bauplätze immer belegt, Roboter
   // mit Überschuss, Bauquests abgeholt, keine Steuer) hat alles nach etwa 33 Tagen. [Lesart]
   // Vorher: 4.000 / 1,45 / 2 Ticks, damit war alles nach knapp 5 Tagen fertig.
-  const KOSTEN_STUFE = { metall: 30000, kristall: 30000, faktor: 1.5, ticksJeStufe: 10 };
+  const KOSTEN_STUFE = { metall: 40000, kristall: 40000, faktor: 1.5, ticksJeStufe: 10 };
 
   // Einkommen der Minen [GN-Text: Gebäudebeschreibungen GN, nicht in Nuters Material]
   const FOERDERUNG = {
