@@ -403,3 +403,38 @@ body.ohne-anim .gzeile.bedroht .ginfo { animation: none; }
 .wchip { height: 20px; padding: 0 6px; font-size: 10.5px; } .wchip svg.schiff { width: 16px; height: 16px; }
 .gkopf > span { white-space: nowrap; }
 .wchip em { font-style: normal; font-weight: 500; color: #E6ECF8; opacity: .9; max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- Bonusgalaxien [N] ---------- */
+.gold { color: var(--roboter, #F5C542); }
+svg.ic.riesig { width: 44px; height: 44px; }
+.pille.bonuspille { border: 1px solid #8A6E22; background: #1E1A0C; color: var(--text); }
+.pille.bonuspille > svg.ic { width: 22px; height: 22px; color: #F5C542; }
+.pille.bonuspille small { color: #FFE08A; }
+.pille.bonuspille b { font-size: 14px; font-family: Inter, sans-serif; }
+.pille.bonuspille b svg.ic { color: #FFE08A; margin-right: 2px; }
+.pille.bonuspille.blinkt { animation: bonusblink 1.4s ease-in-out infinite; }
+@keyframes bonusblink { 0%, 100% { box-shadow: 0 0 0 0 rgba(245,197,66,0); border-color: #8A6E22; } 50% { box-shadow: 0 0 14px 2px rgba(245,197,66,.55); border-color: #F5C542; } }
+@media (prefers-reduced-motion: reduce) { .pille.bonuspille.blinkt { animation: none; border-color: #F5C542; } }
+.bonuszeile { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid #1C2742; }
+.bonuszeile svg.ic { color: #FFE08A; }
+.bonusraster { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; margin: 12px 0; }
+.bonuskarte { background: #0F1628; border: 1px solid #3A3318; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.bonuskarte.meine { border-color: #6FD6A8; }
+.bonuskarte.wird-gehalten { box-shadow: 0 0 0 1px rgba(255,159,67,.5) inset; }
+.bonuskarte h2 { margin: 0; font-size: 18px; }
+.bonuskarte p { margin: 0; }
+.bkopf2 { display: flex; gap: 10px; align-items: center; }
+.bkopf2 > svg.ic { color: #FFE08A; }
+.restuhr { text-align: right; min-width: 92px; white-space: nowrap; }
+.restuhr small { display: block; color: var(--leise); font-size: 11px; }
+.restuhr b { font-family: var(--titel); font-size: 16px; color: #FFE08A; }
+.haltebalken { height: 8px; background: #1C2742; border-radius: 4px; overflow: hidden; }
+.haltebalken > span { display: block; height: 100%; background: linear-gradient(90deg, #FF9F43, #F5C542); transition: width .4s; }
+.haltebalken.steht > span { background: #6B5A3A; }
+.haltebalken.zeit { height: 4px; margin-top: 4px; }
+.haltebalken.zeit > span { background: #FFE08A; }
+.wacheteil { display: inline-flex; align-items: center; gap: 3px; margin-right: 8px; }
+.wacheteil svg.ic { color: #A8E0C8; width: 18px; height: 18px; }
+.bonusstatus { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.bonusstatus > svg.ic { color: #FFE08A; width: 20px; height: 20px; }
+.postenbau select { max-width: 220px; }

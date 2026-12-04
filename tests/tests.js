@@ -493,7 +493,7 @@ pruefe('[GN] Bauzeit unabhängig von der Stückzahl', () => {
   assert.strictEqual(s.spieler.p1.einheiten.hektor, 21);
 });
 
-pruefe('[N] Troja kann kein Spieler bauen (nur Galaxie/Allianz/Meta)', () => {
+pruefe('[N] Troja kann kein Spieler bauen (nur Galaxie/Allianz)', () => {
   const s = neu();
   assert.throws(() => S.baue(s, 'p1', 'troja', 1), /Galaxie/);
 });
@@ -1008,9 +1008,9 @@ function bonusSpiel(wache = false) {
 }
 const tickeBis = (s, bed, max = 400) => { for (let i = 0; i < max && !bed(); i++) S.tick(s); };
 
-pruefe('[N] Bonusgalaxie: Auftauchen wird allen gemeldet, mit Bonus; bleibt 24 Std offen', () => {
-  const { s, ps, g } = bonusSpiel();
-  for (const p of ps) assert.ok(s.briefe.some((b) => b.an === p.id && /Bonusgalaxie aufgetaucht/.test(b.betreff) && b.text.includes(C.BONI[g.bonus].text)));
+pruefe('[N] Bonusgalaxie: bleibt 24 Std offen; Auftauchen nur als blinkender Hinweis, keine Nachricht', () => {
+  const { s, g } = bonusSpiel();
+  assert.ok(!s.briefe.some((b) => /aufgetaucht/.test(b.betreff)));
   assert.strictEqual(g.offenBis - g.erschienen, 96);
   assert.strictEqual(C.SELTEN_OFFEN, 96);
 });
@@ -1026,28 +1026,36 @@ pruefe('[N] Ohne Eroberung verschwindet sie nach 24 Std; Flotten dorthin kehren 
   assert.throws(() => S.sendeFlotte(s, ps[1].id, pid, 'angriff', { autolykos: 10 }), /verschwunden/);
 });
 
-pruefe('[N] Halten: 8 Ticks ohne Gegner im Orbit; eine Flotte allein (6 Ticks Orbit) schafft es nicht', () => {
+pruefe('[N] Halten: 8 Ticks ohne Gegner im Orbit; an Bonusgalaxien bleiben Angreifer länger (eine Flotte reicht) → Bonus 24 Std', () => {
   const { s, ps, pid, g } = bonusSpiel();
   assert.strictEqual(C.SELTEN_HALTEN, 8);
-  S.sendeFlotte(s, ps[0].id, pid, 'angriff', { autolykos: 10 });
-  tickeBis(s, () => !s.flotten.some((f) => f.status !== 'rueckflug'));
-  assert.deepStrictEqual(g.besitzer, []);
-  assert.strictEqual(g.halten, null); // Orbit verlassen → Zähler weg
-});
-
-pruefe('[Lesart] Halten mit Ablösung: zweite Flotte derselben Galaxie übernimmt → erobert, Bonus 24 Std', () => {
-  const { s, ps, pid, g } = bonusSpiel();
-  S.sendeFlotte(s, ps[0].id, pid, 'angriff', { autolykos: 10 });
-  for (let i = 0; i < 4; i++) S.tick(s);
-  S.sendeFlotte(s, ps[1].id, pid, 'angriff', { autolykos: 10 });
+  const f = S.sendeFlotte(s, ps[0].id, pid, 'angriff', { autolykos: 10 });
+  assert.strictEqual(f.opEnde - f.ankunft + 1, C.OP_ANGRIFF_SELTEN);
+  assert.ok(C.OP_ANGRIFF_SELTEN > C.SELTEN_HALTEN && C.OP_ANGRIFF === 6);
+  tickeBis(s, () => f.status === 'im_ziel');
+  const an = s.tick;
   tickeBis(s, () => g.besitzer.length > 0);
+  assert.strictEqual(s.tick - an + 1, 8);
   assert.deepStrictEqual(g.besitzer, [1]);
   const b = S.aktiveBoni(s, 1);
   assert.strictEqual(b.length, 1);
   assert.strictEqual(b[0].typ, g.bonus);
   assert.strictEqual(b[0].bis - b[0].von, 96);
   assert.strictEqual(S.aktiveBoni(s, 2).length, 0);
-  assert.ok(s.flotten.every((f) => f.status === 'rueckflug')); // Erobernde Flotten fliegen heim
+  assert.ok(s.flotten.every((x) => x.status === 'rueckflug')); // Erobernde Flotten fliegen heim
+  assert.throws(() => S.sendeFlotte(s, ps[1].id, pid, 'angriff', { autolykos: 10 }), /hält/);
+});
+
+pruefe('[N] Halten unterbrochen: verlassen alle Angreifer den Orbit, beginnt der Zähler neu', () => {
+  const { s, ps, pid, g } = bonusSpiel();
+  const f = S.sendeFlotte(s, ps[0].id, pid, 'angriff', { autolykos: 10 });
+  tickeBis(s, () => f.status === 'im_ziel');
+  S.tick(s); S.tick(s);
+  assert.ok(g.halten.ticks >= 2);
+  S.rueckruf(s, ps[0].id, f.id);
+  S.tick(s);
+  assert.strictEqual(g.halten, null);
+  assert.deepStrictEqual(g.besitzer, []);
 });
 
 pruefe('[N] Zähler steht, solange am Posten gekämpft wird (Wache da)', () => {
@@ -1066,7 +1074,6 @@ pruefe('[N] Zähler steht, solange am Posten gekämpft wird (Wache da)', () => {
 // Flotten bleiben im Test länger im Orbit, damit das Halten ohne Ablösung geht.
 function haltenMit(s, pid, ids) {
   const fl = ids.map((id) => S.sendeFlotte(s, id, pid, 'angriff', { autolykos: 10 }));
-  for (const f of fl) f.opEnde += 20;
   const g = s.galaxien.find((x) => x.id === s.spieler[pid].selten);
   const alt = JSON.stringify(g.besitzer);
   tickeBis(s, () => JSON.stringify(g.besitzer) !== alt);

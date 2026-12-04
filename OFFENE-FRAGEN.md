@@ -119,7 +119,7 @@ Noch meine Deutung [Lesart]:
   1 Tick. Vorauswahl sind die GN-Zeiten (eigene Galaxie 5 Std, sonst 2 Std 45 Min).
 - Blockieren: [Lesart] Blockierte können dir keine Briefe und keine Privatchats schicken,
   ihre Chatnachrichten siehst du nicht. Forum und Spielhandlungen bleiben unberührt.
-- Chat: Kanäle Alle, Galaxie und privat zu zweit; Allianz und Meta später. [Lesart] Je Kanal
+- Chat: Kanäle Alle, Galaxie und privat zu zweit; Allianz später (Meta gestrichen [N]). [Lesart] Je Kanal
   bleiben die letzten 200 Nachrichten, je Nachricht höchstens 500 Zeichen.
 - Testhilfen (nur Prototyp): Galaxien mit NPCs auf 8 auffüllen, NPC-Vorsprung 0 bis 5 Tage
   Einkommen [PLATZHALTER], NPCs dürfen sofort alle Einheiten bauen (abschaltbar; GN: erst wenn
@@ -156,9 +156,9 @@ Noch meine Deutung [Lesart]:
 
 ## E. Bewusst noch nicht im Prototyp
 
-Allianzen, Meta (Menüpunkte und Foren sind vorbereitet), Allianz- und Metasteuer, Ämter außer
+Allianzen (Menüpunkt und Forum sind vorbereitet), Allianzsteuer, Ämter außer
 dem Kommandanten, Kassenchef, Einladungen, Verträge und Krieg,
-Allianz- und Metascanner, Interstellare Datenbank (Scans teilen in der Galaxie), Recyclen, Handel, Kommandozentrale (1 % Schutz je Stufe),
+Allianzscanner, Interstellare Datenbank (Scans teilen in der Galaxie), Recyclen, Handel, Kommandozentrale (1 % Schutz je Stufe),
 Aufbauhilfe, Urlaubsmodus, echte Inaktivität, Ionensturm, Ranglisten, Rundenende,
 1/6-Grenze für mehrere Angreifer (bisher nur bei den Test-Angriffen der Bots geprüft) und Kriegsgrenze, Flotte 1/2/Orbit-Aufteilung, „Erneuern“ der NPCs,
 Handyansicht.

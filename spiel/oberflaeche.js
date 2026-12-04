@@ -6,6 +6,7 @@
   let s = laden();
   const ersterBesuch = !s || s.version !== 2;
   if (ersterBesuch) s = S.neuesSpiel({ seed: Date.now(), galaxien: 5, npcs: 0, auffuellen: C.GALAXIE_MAX_SPIELER, npcAlleEinheiten: true, testKommandant: true, testAngriffe: true });
+  if (!ersterBesuch && !s.seltenZaehler) S.seltenAnlegen(s); // alte Spielstände bekommen eine Bonusgalaxie
   let ich = Object.values(s.spieler).find((p) => !p.npc).id;
   let reiter = 'meinegalaxie'; // [N] gleich ins laufende Spiel
   let tempo = 0;
@@ -152,6 +153,7 @@
           <span class="kreisel" aria-hidden="true"></span><span class="pk"><small>Deine Bergbauroboter</small><b>${zahl(rob)}</b></span></a>
         <a href="#" data-a="reiter" data-w="aufklaerung" class="pille schutz" title="Scanblocker (eigene plus Anteil der Galaxie) und Scanverstärker">
           <span class="pk"><small>Scanschutz</small><b>${zahl(blk)} Blocker</b></span><span class="pk"><small>Verstärker</small><b>${zahl(p.verstaerker || 0)}</b></span></a>
+        ${bonusPille()}
         <span style="flex-grow:1"></span>
         <span class="wert-leise" title="Zuwachs je Tick: +${zahl(ek.metall.summe)}">Metall <b>${zahl(p.metall)}</b> <span class="gut klein">+${zahl(ek.metall.summe)}</span></span>
         <span class="wert-leise" title="Zuwachs je Tick: +${zahl(ek.kristall.summe)}">Kristall <b>${zahl(p.kristall)}</b> <span class="gut klein">+${zahl(ek.kristall.summe)}</span></span>
@@ -173,9 +175,8 @@
   }
   // Menü wie im Entwurf: Gruppen mit Buchstaben-Kachel, einzeln aufklappbar, ganz einklappbar.
   const REITER = [
-    ['G', 'Galaxie', '#9FDDF5', [['meinegalaxie', 'Übersicht'], ['verwaltung', 'Verwaltung & Wahl'], ['forum', 'Forum']]],
+    ['G', 'Galaxie', '#9FDDF5', [['meinegalaxie', 'Übersicht'], ['bonusgalaxien', 'Bonusgalaxien'], ['verwaltung', 'Verwaltung & Wahl'], ['forum', 'Forum']]],
     ['A', 'Allianz', '#C9B8F5', [], 'Allianzen kommen später, mit Übersicht und eigenem Forum.'],
-    ['M', 'Meta', '#F2C9A0', [], 'Metas kommen später, mit Lagezentrum und eigenem Forum.'],
     ['P', 'Mein Planet', '#A8E0C8', [['planet', 'Gebäude & Roboter'], ['konstruktion', 'Konstruktion'], ['forschung', 'Forschung'], ['bauen', 'Einheiten bauen']]],
     ['F', 'Flotten', '#4CC9F0', [['flotte', 'Flottenflug']]],
     ['S', 'Aufklärung', '#9FDDF5', [['aufklaerung', 'Scannen & Scanschutz']]],
@@ -183,7 +184,7 @@
     ['K', 'Kampf', '#FF9F43', [['kampf', 'Kampf ansehen'], ['berichte', 'Kampfberichte'], ['rechner', 'Kampfrechner']]],
     ['W', 'Werkzeuge', '#9AA8C4', [['hilfe', 'Hilfe'], ['galaxien', 'Alle Galaxien (Liste)'], ['test', 'Testwerkzeuge'], ['werte', 'Werte'], ['neu', 'Neues Spiel']]],
   ];
-  const MSYM = { meinegalaxie: 'galaxie', verwaltung: 'wahl', forum: 'forum', planet: 'planet', konstruktion: 'bau', forschung: 'forschung', bauen: 'u-hektor', flotte: 'flotte',
+  const MSYM = { meinegalaxie: 'galaxie', bonusgalaxien: 't-flagge', verwaltung: 'wahl', forum: 'forum', planet: 'planet', konstruktion: 'bau', forschung: 'forschung', bauen: 'u-hektor', flotte: 'flotte',
     aufklaerung: 'scan', briefe: 'brief', kampf: 'kampf', berichte: 'kampf', rechner: 'punkte', hilfe: 'werkzeug', galaxien: 'galaxie', test: 'werkzeug', werte: 'punkte', neu: 'werkzeug' };
   const MENUE = 'browsergame-prototyp-menue2';
   let menueZustand = (() => { try { return JSON.parse(localStorage.getItem(MENUE)) || null; } catch (e) { return null; } })() || { offen: true, auf: { G: true, P: true, S: true, N: true, K: true } };
@@ -192,7 +193,8 @@
     const zahlBerichte = s.berichte.filter((b) => b.beteiligte.includes(ich)).length;
     const themen = (s.foren && s.foren['galaxie:' + s.spieler[ich].galaxie] || []).length;
     const ungelesen = S.posteingang(s, ich).filter((b) => !b.gelesen).length;
-    const extra = { briefe: ungelesen ? ungelesen + ' neu' : '', berichte: zahlBerichte || '', forum: themen ? themen + ' Themen' : '' };
+    const nBonus = S.seltenePosten(s).length;
+    const extra = { bonusgalaxien: nBonus ? nBonus + ' offen' : '', briefe: ungelesen ? ungelesen + ' neu' : '', berichte: zahlBerichte || '', forum: themen ? themen + ' Themen' : '' };
     const offen = menueZustand.offen;
     document.getElementById('reiter').className = offen ? '' : 'zu';
     const punkt = ([k, v]) => k === 'chat'
@@ -469,7 +471,7 @@
       <th>⚔ Angriffe auf ihn</th><th>🛡 Verteidiger unterwegs</th><th>Eigene Flotten unterwegs</th><th></th></tr>${zeilen}</table></div>`;
   }
 
-  // Forum der eigenen Galaxie (Allianz und Meta folgen später)
+  // Forum der eigenen Galaxie (Allianz folgt später)
   function forumSeite() {
     const p = s.spieler[ich];
     const bereich = 'galaxie:' + p.galaxie;
@@ -502,7 +504,7 @@
         <p><input type="text" id="foTitel" placeholder="Titel" class="breit"></p>
         <p><textarea id="foText" rows="4" placeholder="Text"></textarea></p>
         <button data-a="forumneu" class="an">Thema eröffnen</button>
-        <p class="leise klein">Allianz- und Meta-Foren kommen mit den Allianzen und Metas dazu. Wechsle oben den Spieler, um als anderes Mitglied zu antworten.</p></div>`;
+        <p class="leise klein">Allianz-Foren kommen mit den Allianzen dazu. Wechsle oben den Spieler, um als anderes Mitglied zu antworten.</p></div>`;
   }
 
   // Galaxiefunktionen: Kommandantenwahl, Steuer, Kasse, Galaxiegebäude, Ausschluss
@@ -527,6 +529,7 @@
         <td class="klein">${q.id === ich ? '<span class="leise">–</span>' : `${ja.length} von ${Math.floor(basis / 2) + 1} nötig
           <button data-a="ausschluss" data-w="${q.id}|${ichJa ? 0 : 1}">${ichJa ? 'Ja zurückziehen' : 'Ja zum Ausschluss'}</button>`}
           ${ja.length ? `<br><span class="leise">Ja: ${ja.map(name).join(', ')}</span>` : ''}</td>
+        <td>${(g.vertreter || []).includes(q.id) ? '<span class="gold klein">Vertreter</span> ' : ''}${ichKom && q.id !== ich ? `<button data-a="vertreter" data-w="${q.id}" class="mini">${(g.vertreter || []).includes(q.id) ? 'abberufen' : 'ernennen'}</button>` : ''}</td>
         <td><button data-a="inaktiv" data-w="${q.id}" title="Nur zum Testen: Inaktive zählen bei Wahlen nicht mit">${q.inaktiv ? 'aktiv setzen' : 'inaktiv setzen'}</button></td></tr>`;
     }).join('');
     const kasse = g.kasse || { metall: 0, kristall: 0 };
@@ -538,7 +541,7 @@
           <div><span class="etikett">Mehrheit</span><b class="gross-wert">${w.noetig} Stimmen</b><span class="leise klein">von ${w.aktiv} aktiven Mitgliedern</span></div>
           <div><span class="etikett">Deine Stimme</span><b class="gross-wert">${stimmen[ich] ? name(stimmen[ich]) : '–'}</b>${stimmen[ich] ? '<button data-a="waehlen" data-w="" class="klein">zurückziehen</button>' : ''}</div>
         </div>
-        <div class="overflow"><table><tr><th>Mitglied</th><th class="z">Stimmen</th><th>Wählt</th><th>Deine Wahl</th><th>Ausschluss</th><th>Test</th></tr>${zeilen}</table></div>
+        <div class="overflow"><table><tr><th>Mitglied</th><th class="z">Stimmen</th><th>Wählt</th><th>Deine Wahl</th><th>Ausschluss</th><th title="Vertreter dürfen mit dem Kommandanten Posten in Bonusgalaxien bauen">Vertreter</th><th>Test</th></tr>${zeilen}</table></div>
         <p class="leise klein">Die Wahl ist jederzeit offen, jeder sieht, wer wen wählt, du darfst dich selbst wählen. Gewählt ist, wer mehr als die Hälfte der aktiven Mitglieder hinter sich hat.
           Bei Gleichstand (genau die Hälfte) bleibt der bisherige Kommandant. Ohne Mehrheit bleibt das Amt frei. Inaktive zählen nicht mit. NPCs wählen nicht. <span class="platz">Lesart</span><br>
           Ausschluss: offene Abstimmung ohne Zeitlimit, nicht abstimmen zählt als Nein. Wer ausgeschlossen wird, kommt in eine andere Galaxie.</p></div>
@@ -764,7 +767,7 @@
     const privat = S.privatChats(s, ich);
     const reiterKnopf = (k, t) => `<button data-a="chatkanal" data-w="${k}" class="${k === chatKanal ? 'an' : ''}">${t}</button>`;
     const kanaele = [reiterKnopf('alle', 'Alle'), reiterKnopf('galaxie:' + p.galaxie, 'Galaxie'),
-      '<button disabled title="kommt mit den Allianzen">Allianz</button>', '<button disabled title="kommt mit den Metas">Meta</button>',
+      '<button disabled title="kommt mit den Allianzen">Allianz</button>',
       ...privat.map((k) => reiterKnopf(k, '👤 ' + name(k.slice(7).split('|').find((x) => x !== ich))))].join('');
     const msgs = S.chatLesen(s, ich, chatKanal).slice(-60).map((m) => `<div class="chatzeile"><span class="leise klein">${spielzeit(m.tick).replace('Tag ', 'T')}</span>
       <b>${name(m.von)}</b>${m.von !== ich ? ` <button data-a="chatprivat" data-w="${m.von}" class="mini" title="Privatchat">👤</button>` : ''}: ${mitLinks(m.text)}</div>`).join('');
@@ -1000,7 +1003,7 @@
 
   function meineGalaxie() {
     const p = s.spieler[ich];
-    if (!s.galaxien.some((g) => g.id === galAnsicht)) galAnsicht = p.galaxie;
+    if (!s.galaxien.some((g) => g.id === galAnsicht && !g.weg)) galAnsicht = p.galaxie;
     const g = s.galaxien.find((x) => x.id === galAnsicht);
     const mitglieder = S.mitglieder(s, g.id);
     if (!mitglieder.some((q) => q.id === galWahl)) galWahl = mitglieder.some((q) => q.id === ich) ? ich : (mitglieder[0] || {}).id;
@@ -1057,13 +1060,78 @@
         <label class="leise klein">Spieler <input type="text" id="galSuche" value="${esc(suchText)}" placeholder="Name suchen" style="width:140px"></label>
         ${treffer.map((x) => `<button data-a="galspieler" data-w="${x.id}" class="mini">${esc(x.name)} (${x.galaxie}:${x.platz})</button>`).join('')}
         <span style="flex-grow:1"></span>
-        <span class="leise klein">Kommandant: <b style="color:#E8E3B0">${g.kommandant && s.spieler[g.kommandant] ? esc(s.spieler[g.kommandant].name) : 'unbesetzt'}</b> · Troja ${g.troja} · Steuer ${g.steuer || 0} %${nAngr ? ` · <span style="color:#FF9F43">${nAngr} Angriff(e)</span>` : ''}</span>
+        ${g.selten ? `<span class="klein bonusstatus">${ic(BONUS_SYM[g.bonus])} <b>Bonusgalaxie</b> · ${esc(C.BONI[g.bonus].text)} · ${seltenStatus(g)} <button data-a="reiter" data-w="bonusgalaxien" class="mini">Alle Bonusgalaxien</button></span>`
+          : `<span class="leise klein">Kommandant: <b style="color:#E8E3B0">${g.kommandant && s.spieler[g.kommandant] ? esc(s.spieler[g.kommandant].name) : 'unbesetzt'}</b> · Troja ${g.troja} · Steuer ${g.steuer || 0} %${nAngr ? ` · <span style="color:#FF9F43">${nAngr} Angriff(e)</span>` : ''}</span>`}
       </div>
       <div class="karte2d">${galaxieKarte(g.id)}
         <div class="legende"><span><b style="color:#FF9F43">▸</b> Angreifer</span><span><b style="color:#4CC9F0">◂</b> Verteidiger</span><span>Zahl = Ticks bis Ankunft, 3× = drei Spieler gemeinsam</span><span>Roter Rand = wird angegriffen</span><span>Flotte G3 = fliegt in Galaxie 3</span></div></div>
       <aside class="seite2d">${alarm}${schnellPanel()}${karteWahl}${wellenBox(g.id)}${wasJetzt(p)}</aside>
     </div>
     <div class="panel"><details><summary>Mitgliederliste von ${esc(g.name)} (Tabelle)</summary>${galaxieTabelle(g.id)}</details></div>`;
+  }
+
+  // ---------------- Bonusgalaxien [N] ----------------
+  const BONUS_SYM = { produktion: 't-mine_m', roboterpreis: 't-roboter', flugzeit: 't-antrieb', scan: 't-stoerfeld', reparatur: 't-reparatur', ehre: 't-akademie' };
+  function seltenStatus(g) {
+    const rest = S.seltenEnde(g) - s.tick;
+    return g.besitzer.length ? `gehalten von <b>Galaxie ${g.besitzer.join(', ')}</b>, verschwindet in ${tickText(rest)}`
+      : `<b>offen</b>, verschwindet in ${tickText(rest)}, wenn niemand sie erobert`;
+  }
+  function bonusPille() {
+    const boni = S.aktiveBoni(s, s.spieler[ich].galaxie);
+    const offen = S.seltenePosten(s).length;
+    if (!boni.length && !offen) return '';
+    return `<a href="#" data-a="reiter" data-w="bonusgalaxien" class="pille bonuspille ${offen ? 'blinkt' : ''}" title="${boni.length ? 'Boni deiner Galaxie: ' + esc(boni.map((b) => C.BONI[b.typ].name).join(', ')) + '. ' : ''}${offen} Bonusgalaxie(n) offen">
+      ${ic('t-flagge')}<span class="pk"><small>Bonusgalaxien</small><b>${offen} offen</b></span>${boni.length ? `<span class="pk"><small>Deine Boni</small><b>${boni.map((b) => ic(BONUS_SYM[b.typ])).join('')}</b></span>` : ''}</a>`;
+  }
+  function bonusSeite() {
+    const p = s.spieler[ich], gp = S.galaxieVon(s, p);
+    const boni = S.aktiveBoni(s, p.galaxie);
+    const meine = boni.length ? boni.map((b) => `<div class="bonuszeile">${ic(BONUS_SYM[b.typ], 'gross')}<div><b>${esc(C.BONI[b.typ].name)}</b> <span class="leise">${esc(C.BONI[b.typ].text)}</span><br>
+        <span class="klein">aus ${esc(b.quelleName)} · ${b.bis === null ? '<b class="gold">dauerhaft bis Rundenende</b>' : 'noch ' + tickText(b.bis - s.tick)}</span></div></div>`).join('')
+      : '<p class="leise">Deine Galaxie hat gerade keinen Bonus. Erobert eine Bonusgalaxie!</p>';
+    const darf = S.darfPostenBauen(s, ich);
+    const kasse = gp.kasse || { metall: 0, kristall: 0 };
+    const karten = S.seltenePosten(s).map((q) => {
+      const g = s.galaxien.find((x) => x.id === q.selten);
+      const lage = S.postenLage(s, q.id);
+      const halter = g.besitzer.includes(p.galaxie);
+      const rest = S.seltenEnde(g) - s.tick;
+      const gesamt = g.seit !== null ? C.SELTEN_BONUS_DAUER : C.SELTEN_OFFEN;
+      const wache = C.REIHENFOLGE.filter((t) => q.einheiten[t] > 0).map((t) => `<span class="wacheteil" data-einheit="${t}">${uic(t)} ${zahl(q.einheiten[t])}</span>`).join('') || '<span class="leise">keine Wache</span>';
+      const anflug = s.flotten.filter((f) => f.ziel === q.id && f.status === 'hinflug');
+      const gruppen = {};
+      for (const f of anflug) { const k = f.auftrag + '|' + s.spieler[f.besitzer].galaxie; gruppen[k] = (gruppen[k] || 0) + 1; }
+      const unterwegs = Object.entries(gruppen).map(([k, n]) => { const [a, gal] = k.split('|'); return `<span class="${a === 'angriff' ? 'angr-text' : 'vert-text'}">${ic(a === 'angriff' ? 'angriff' : 'vert')} ${n}× aus G${gal}</span>`; }).join(' ') || '<span class="leise">niemand</span>';
+      const h = g.halten;
+      const halten = h ? `<div class="haltebalken ${lage.gegner ? 'steht' : ''}"><span style="width:${Math.min(100, h.ticks / C.SELTEN_HALTEN * 100)}%"></span></div>
+          <span class="klein">${lage.gegner ? `Galaxie ${h.galaxien.join(', ')} kämpft am Posten: <b>${h.ticks} von ${C.SELTEN_HALTEN} Ticks</b> · <span class="angr-text">Zähler steht, solange gekämpft wird</span>` : `Galaxie ${h.galaxien.join(', ')} hält: <b>${h.ticks} von ${C.SELTEN_HALTEN} Ticks</b>`}</span>`
+        : `<span class="leise klein">${g.besitzer.length ? 'Gerade greift niemand an. Wer sie übernehmen will, muss' : 'Niemand hält sie gerade. Erobern heißt:'} ${tickText(C.SELTEN_HALTEN)} ohne Gegner im Orbit bleiben.</span>`;
+      const knoepfe = halter
+        ? `<button data-a="schnell" data-w="verteidigung|${q.id}" class="vert">${ic('vert')} Verteidigen</button>`
+        : `<button data-a="schnell" data-w="angriff|${q.id}" class="angr">${ic('angriff')} Angreifen</button>`;
+      const bauen = halter ? (darf ? `<div class="zeile postenbau"><select id="pbTyp_${q.id}">${C.POSTEN_EINHEITEN.map((t) => `<option value="${t}">${E[t].name} (${zahl(E[t].kosten.metall)}/${zahl(E[t].kosten.kristall)})</option>`).join('')}</select>
+            <input type="number" id="pbAnz_${q.id}" min="1" value="10" style="width:80px"><button data-a="postenbau" data-w="${q.id}">${ic('bau')} Posten bauen</button>
+            <span class="leise klein">aus der Galaxiekasse: ${zahl(kasse.metall)} Metall, ${zahl(kasse.kristall)} Kristall</span></div>`
+          : '<p class="leise klein">Posten bauen können euer Kommandant und seine Vertreter.</p>') : '';
+      return `<div class="bonuskarte ${halter ? 'meine' : ''} ${h && !lage.gegner ? 'wird-gehalten' : ''}">
+        <div class="bkopf2">${ic(BONUS_SYM[g.bonus], 'riesig')}<div><h2>${esc(g.name)}</h2><b class="gold">${esc(C.BONI[g.bonus].name)}</b> <span class="leise">${esc(C.BONI[g.bonus].text)}</span></div>
+          <span style="flex-grow:1"></span><div class="restuhr" title="Bis die Galaxie verschwindet"><small>verschwindet in</small><b>${tickText(rest)}</b>
+          <div class="haltebalken zeit"><span style="width:${Math.max(0, rest / gesamt * 100)}%"></span></div></div></div>
+        <p class="klein">${g.besitzer.length ? `Gehalten von <b>Galaxie ${g.besitzer.join(', ')}</b>${halter ? ' <span class="gut">(deine Galaxie)</span>' : ''} seit ${tickText(s.tick - g.seit)}.` : 'Noch nicht erobert.'}</p>
+        ${halten}
+        <div class="klein"><span class="etikett">Wache am Posten</span> ${wache}</div>
+        <div class="klein"><span class="etikett">Im Anflug</span> ${unterwegs}</div>
+        <div class="zeile">${knoepfe}<button data-a="galzeige" data-w="${g.id}">${ic('galaxie')} Auf der Karte</button></div>
+        ${bauen}</div>`;
+    }).join('') || '<p class="leise">Gerade ist keine Bonusgalaxie offen. Sobald eine auftaucht, bekommst du eine Nachricht.</p>';
+    return `<div class="panel abschnitt"><h2>Boni deiner Galaxie</h2>${meine}</div>
+      <div class="bonusraster">${karten}</div>
+      <div class="panel"><p class="leise klein">So geht es: Bonusgalaxien tauchen zufällig auf (etwa eine pro Tag je 10 Galaxien) und bleiben bis zu 24 Stunden offen.
+        Besiege die Wache am Posten und halte ihn ${C.SELTEN_HALTEN} Ticks ohne Gegner. An Bonusgalaxien bleiben Angreifer bis zu ${tickText(C.OP_ANGRIFF_SELTEN)} im Orbit (sonst ${C.OP_ANGRIFF} Ticks), Dauer <span class="platz">PLATZHALTER</span>.
+        Fliegen Spieler aus mehreren Galaxien mit, bekommen alle Galaxien den Bonus. Nach der Eroberung läuft der Bonus 24 Stunden, dann verschwindet die Galaxie.
+        Erobern andere sie vorher, beginnt der Zähler für sie bei 0, und euer befristeter Bonus endet <span class="platz">Lesart</span>. Mit 1 % Chance ist ein Bonus dauerhaft bis Rundenende.
+        Posten bauen Kommandant und Vertreter aus der Galaxiekasse <span class="platz">Lesart, bis es Allianzen gibt</span>. Bonusstärke 10 % <span class="platz">PLATZHALTER</span></p></div>`;
   }
 
   function bauen() {
@@ -1081,7 +1149,7 @@
     }).join('');
     const gesperrt = C.REIHENFOLGE.filter((t) => !frei(t)).map((t) => {
       const e = E[t];
-      if (e.nurGalaxie) return `<tr><td><b>${e.name}</b></td><td class="leise">Baut nur Galaxie, Allianz oder Meta (im Prototyp: Testwerkzeuge).</td></tr>`;
+      if (e.nurGalaxie) return `<tr><td><b>${e.name}</b></td><td class="leise">Baut nur Galaxie oder Allianz (im Prototyp: Testwerkzeuge).</td></tr>`;
       const fo = S.einheitForschung(t);
       return `<tr><td><b>${e.name}</b> <span class="leise">${e.art}</span></td><td>Braucht: ${T[fo].braucht.map((x) => `<span class="${S.erfuellt(p, x) ? 'gut' : 'schlecht'}">${S.erfuellt(p, x) ? '✓' : '✗'} ${T[x].name}</span>`).join(', ')}</td></tr>`;
     }).join('');
@@ -1548,7 +1616,7 @@
       <div class="zeile">Metall <input type="number" id="tRobM" value="${p.roboter.metall}"> Kristall <input type="number" id="tRobK" value="${p.roboter.kristall}">
         <button data-a="robsetzen">Setzen</button></div>
       <h3>Troja (Raumbasis) einer Galaxie</h3>
-      <p class="leise">Troja wird von Galaxie, Allianz oder Meta aus der Kasse gebaut. Kassen und Steuern sind noch nicht im Prototyp, darum hier von Hand.</p>
+      <p class="leise">Troja wird von Galaxie oder Allianz aus der Kasse gebaut. Kassen und Steuern sind noch nicht im Prototyp, darum hier von Hand.</p>
       <div class="zeile"><select id="tGal">${galOpt}</select> Anzahl <input type="number" id="tTroja" value="1"><button data-a="troja">Setzen</button></div>
       <h3>Weitere Testspieler</h3>
       <div class="zeile"><button data-a="neuerspieler" data-w="0">+1 Testspieler</button><button data-a="neuerspieler" data-w="1">+1 NPC</button>
@@ -1615,9 +1683,10 @@
     if (!s.spieler[ich]) ich = Object.keys(s.spieler)[0];
     document.getElementById('kopf').innerHTML = kopf();
     document.getElementById('reiter').innerHTML = menue();
-    const seiten = { hilfe: hilfeSeite, planet, konstruktion: () => techSeite('gebaeude'), forschung: () => techSeite('forschung'), meinegalaxie: meineGalaxie, aufklaerung: aufklaerungSeite, briefe: briefeSeite, verwaltung: verwaltungSeite, forum: forumSeite, bauen, flotte, galaxien, berichte, kampf: kampfSeite, rechner: rechnerSeite, test: testSeite, werte: werteSeite, neu: neuSeite };
+    const seiten = { bonusgalaxien: bonusSeite, hilfe: hilfeSeite, planet, konstruktion: () => techSeite('gebaeude'), forschung: () => techSeite('forschung'), meinegalaxie: meineGalaxie, aufklaerung: aufklaerungSeite, briefe: briefeSeite, verwaltung: verwaltungSeite, forum: forumSeite, bauen, flotte, galaxien, berichte, kampf: kampfSeite, rechner: rechnerSeite, test: testSeite, werte: werteSeite, neu: neuSeite };
     // Jeder Bereich bekommt seinen eigenen Kopf mit Symbol und Farbe
     const KOEPFE = {
+      bonusgalaxien: ['t-flagge', '#F5C542', 'Bonusgalaxien', 'Tauchen zufällig auf. Wer sie hält, bekommt mit seiner ganzen Galaxie einen Bonus'],
       verwaltung: ['wahl', '#E8E3B0', 'Galaxie verwalten', 'Kommandant wählen, Steuer, Kasse und Galaxiegebäude'],
       forum: ['forum', '#4CC9F0', 'Galaxieforum', 'Absprachen in deiner Galaxie: schreiben, antworten, lesen'],
       briefe: ['brief', '#E8E3B0', 'Nachrichtenfach', 'Briefe, Kampfberichte Tick für Tick und Abschlussberichte'],
@@ -1681,8 +1750,8 @@
       el.value = Math.floor(Math.min(p.metall / e.kosten.metall, p.kristall / e.kosten.kristall));
       zeigeBauKosten(el);
     },
-    galblaettern: (w) => { const ids = s.galaxien.map((g) => g.id); const i = ids.indexOf(galAnsicht); galAnsicht = ids[(i + Number(w) + ids.length) % ids.length]; zeichne(false); },
-    galspringen: () => { const n = zahlWert('galNr'); if (s.galaxien.some((g) => g.id === n)) { galAnsicht = n; zeichne(false); } else melde('Diese Galaxie gibt es nicht.'); },
+    galblaettern: (w) => { const ids = s.galaxien.filter((g) => !g.weg).map((g) => g.id); const i = ids.indexOf(galAnsicht); galAnsicht = ids[(i + Number(w) + ids.length) % ids.length]; zeichne(false); },
+    galspringen: () => { const n = zahlWert('galNr'); if (s.galaxien.some((g) => g.id === n && !g.weg)) { galAnsicht = n; zeichne(false); } else melde('Diese Galaxie gibt es nicht.'); },
     galeigene: () => { galAnsicht = s.spieler[ich].galaxie; galWahl = ich; zeichne(false); },
     galzeige: (w) => { galAnsicht = Number(w); reiter = 'meinegalaxie'; zeichne(false); },
     galwahl: (id) => { galWahl = id; zeichne(); },
@@ -1798,6 +1867,9 @@
     tech: (k) => versuche(() => S.starteTech(s, ich, k), 'Gestartet: ' + T[k].name + ', fertig in ' + tickText(T[k].dauer) + '.'),
     abbruch: (slot) => versuche(() => { const q = S.brichAb(s, ich, slot); melde('Abgebrochen, ' + Math.round(q * 100) + ' % der Kosten zurück.', true); }),
     verteidigen: (id) => AKTIONEN.schnell('verteidigung|' + id),
+    postenbau: (pid) => versuche(() => { const n = S.postenBauen(s, ich, pid, wert('pbTyp_' + pid), zahlWert('pbAnz_' + pid)); melde(n + ' ' + E[wert('pbTyp_' + pid)].name + ' am Posten gebaut.', true); }),
+    vertreter: (id) => versuche(() => { const ja = S.ernenneVertreter(s, ich, id); melde(s.spieler[id].name + (ja ? ' ist jetzt Vertreter.' : ' ist kein Vertreter mehr.'), true); }),
+    bonusneu: () => versuche(() => { const id = S.seltenErscheinen(s); melde(s.spieler[id].name.replace('Posten ', '') + ' ist aufgetaucht.', true); }),
     freischalten: () => versuche(() => S.allesFreischalten(s, ich), 'Alles freigeschaltet.'),
     rueckruf: (id) => versuche(() => S.rueckruf(s, ich, id), 'Flotte kehrt um.'),
     zielwahl: (id) => AKTIONEN.schnell('angriff|' + id),
@@ -1820,9 +1892,10 @@
     testkom: () => versuche(() => S.setzeTestKommandant(s, s.testKommandant === ich ? null : ich), 'Testschalter geändert.'),
     auffuellen: () => versuche(() => { const n = S.auffuellen(s, C.GALAXIE_MAX_SPIELER); melde(n ? n + ' NPCs angelegt.' : 'Alle Galaxien sind schon voll.', true); }),
     neuegalaxie: () => versuche(() => {
-      s.galaxien.push({ id: s.galaxien.length + 1, name: 'Galaxie ' + (s.galaxien.length + 1), troja: 0 });
+      const nr = Math.max(...s.galaxien.filter((g) => !g.selten).map((g) => g.id)) + 1;
+      s.galaxien.push({ id: nr, name: 'Galaxie ' + nr, troja: 0 });
       const n = S.auffuellen(s, C.GALAXIE_MAX_SPIELER);
-      melde('Galaxie ' + s.galaxien.length + ' mit ' + n + ' NPCs angelegt.', true);
+      melde('Galaxie ' + nr + ' mit ' + n + ' NPCs angelegt.', true);
     }),
     neuerspieler: (w) => versuche(() => {
       const anzahl = Object.values(s.spieler).filter((p) => p.npc === (w === '1')).length + 1;

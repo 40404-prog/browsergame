@@ -144,6 +144,7 @@
     },
     SELTEN_BONUS_DAUER: 96, // [N] Standardbonus 24 Std = 96 Ticks; danach verschwindet die Galaxie
     SELTEN_OFFEN: 96, // [N] Startwert: ohne Eroberung bleibt sie bis zu 24 Std offen
+    OP_ANGRIFF_SELTEN: 24, // [N] An Bonusgalaxien bleiben Angreifer länger im Orbit; Dauer [PLATZHALTER] 6 Std
     SELTEN_HALTEN: 8, // [N] Startwert: erobert nach 8 Ticks (2 Std) ohne Gegner im Orbit
     SELTEN_JE_10_GALAXIEN_PRO_TAG: 1, // [N] Startwert: etwa 1 Bonusgalaxie pro Tag je 10 Galaxien
     TICKS_PRO_TAG: 96, // 24 Std × 4 Ticks

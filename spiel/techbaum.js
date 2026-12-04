@@ -117,7 +117,7 @@
     atlas: { name: 'Träger', art: 'einheit', braucht: ['maktol_werften', 'quantumkanone'], einheit: 'atlas', wirkung: 'Atlas baubar' },
     herakles: { name: 'Schweres Raumgeschütz', art: 'einheit', braucht: ['antimaterieantrieb', 'positronenlaserartillerie'], einheit: 'herakles', wirkung: 'Herakles baubar' },
     troja: { name: 'Raumbasis', art: 'einheit', braucht: ['antimaterieantrieb', 'laserphalanx'], einheit: 'troja',
-      wirkung: 'Troja – baut nur Galaxie/Allianz/Meta (Entscheidung Punkt 18)' },
+      wirkung: 'Troja – baut nur Galaxie/Allianz (Entscheidung Punkt 18; Meta gestrichen)' },
     prometheus: { name: 'Schlachter', art: 'einheit', braucht: ['antimaterieantrieb', 'antimaterietorpedos'], einheit: 'prometheus', wirkung: 'Prometheus baubar' },
     agamemnon: { name: 'Kommandoschiff', art: 'einheit', braucht: ['antimaterieantrieb', 'antimaterietorpedos', 'kristalline_ki'], einheit: 'agamemnon', wirkung: 'Agamemnon baubar' },
   };

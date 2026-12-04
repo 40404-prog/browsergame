@@ -197,7 +197,7 @@
     const e = E[typ];
     anzahl = Math.floor(anzahl);
     if (!e) fehler('Unbekannte Einheit.');
-    if (e.nurGalaxie) fehler(e.name + ' kann nur von Galaxie, Allianz oder Meta gebaut werden.');
+    if (e.nurGalaxie) fehler(e.name + ' kann nur von Galaxie oder Allianz gebaut werden.');
     if (!(anzahl > 0)) fehler('Anzahl muss mindestens 1 sein.');
     const f = einheitForschung(typ);
     if (f && !erfuellt(sp, f)) fehler(e.name + ' ist noch nicht freigeschaltet (braucht ' + fehlend(sp, f) + ').');
@@ -237,6 +237,7 @@
     if (!traegerOk(einh)) fehler('Zu wenig Träger (Atlas): je Träger ' + C.TRAEGER_KAPAZITAET + ' Jäger/Bomber.');
     const gleicheGalaxie = sp.galaxie === zp.galaxie;
     if (zp.weg) fehler('Diese Bonusgalaxie ist verschwunden.');
+    if (zp.selten && auftrag === 'angriff' && (seltenGalaxie(s, zp).besitzer || []).includes(sp.galaxie)) fehler('Deine Galaxie hält ' + seltenGalaxie(s, zp).name + ' schon.');
     if (zp.selten && auftrag === 'verteidigung' && !((seltenGalaxie(s, zp).besitzer || []).includes(sp.galaxie))) fehler('Verteidigen können nur die Halter dieser Bonusgalaxie.'); // [Lesart]
     if (!ohnePruefung) {
       // [GN] Ohne Marineakademie keine Flotte.
@@ -256,7 +257,7 @@
       } else fehler('Unbekannter Auftrag.');
     }
     let flug, op;
-    if (auftrag === 'angriff') { flug = C.FLUG_ANGRIFF; op = C.OP_ANGRIFF; }
+    if (auftrag === 'angriff') { flug = C.FLUG_ANGRIFF; op = zp.selten ? C.OP_ANGRIFF_SELTEN : C.OP_ANGRIFF; } // [N] länger an Bonusgalaxien
     else if (gleicheGalaxie) { flug = C.FLUG_VERT_GALAXIE; op = C.OP_VERT_GALAXIE; }
     else { flug = C.FLUG_VERT_SONST; op = C.OP_VERT_SONST; }
     flug = flugzeit(s, id, auftrag, gleicheGalaxie);
@@ -553,9 +554,7 @@
       metall: 0, kristall: 0, ehre: 0, roboter: { metall: 0, kristall: 0 },
       einheiten: Object.assign(leer(), C.SELTEN_GARNISON), verstaerker: 0, blocker: 0, bau: [], reparatur: null, nachrichten: [], vorlage: null,
     };
-    // [N] Das Auftauchen wird allen gemeldet, mit Bonus.
-    for (const sp of Object.values(s.spieler)) if (!sp.npc) systemBrief(s, sp.id, 'Bonusgalaxie aufgetaucht: ' + v.name,
-      v.name + ' ist aufgetaucht und bleibt bis zu 24 Stunden offen. Bonus: ' + C.BONI[v.bonus].text + '.\nErobert hat, wer ' + C.SELTEN_HALTEN + ' Ticks ohne Gegner im Orbit steht. Ziel: ' + 'Posten ' + v.name + '.', { art: 'system' });
+    // [N] Das Auftauchen zeigt ein blinkender Hinweis oben an (keine Nachricht ins Postfach).
     return id;
   }
   // Alte Spielstände: Bonusgalaxien gibt es noch nicht → eine erscheinen lassen.
@@ -644,7 +643,8 @@
       if (f.status === 'hinflug') { f.flugzeit = Math.max(1, s.tick - f.start); } // [Lesart] dreht um, Rückweg so lang wie bisher geflogen
       startRueckflug(s, f);
     }
-    for (const sp of Object.values(s.spieler)) if (!sp.npc) systemBrief(s, sp.id, 'Bonusgalaxie verschwunden: ' + g.name,
+    // [Lesart] Nur die Halter bekommen eine Nachricht, dass sie verschwunden ist.
+    for (const sp of g.besitzer.flatMap((gid) => mitglieder(s, gid))) if (!sp.npc) systemBrief(s, sp.id, 'Bonusgalaxie verschwunden: ' + g.name,
       g.name + ' ist verschwunden' + (g.besitzer.length ? ' (zuletzt gehalten von Galaxie ' + g.besitzer.join(', ') + ').' : ', ohne erobert zu werden.') + ' Flotten dorthin kehren um.', { art: 'system' });
   }
   function seltenTick(s) {
@@ -1032,7 +1032,7 @@
     if (!(satz >= 0 && satz <= C.STEUER_MAX_PROZENT)) fehler('Steuersatz 0 bis ' + C.STEUER_MAX_PROZENT + ' %.');
     galaxieVon(s, s.spieler[id]).steuer = satz;
   }
-  // [N] Galaxiegebäude werden aus der Kasse gebaut, Troja nur von Galaxie, Allianz oder Meta.
+  // [N] Galaxiegebäude werden aus der Kasse gebaut, Troja nur von Galaxie oder Allianz [N: Meta gestrichen].
   function galaxieBaut(s, id, typ, anzahl) {
     if (!istKommandant(s, id)) fehler('Nur der Kommandant baut für die Galaxie.');
     if (typ !== 'troja' && typ !== 'blocker') fehler('Die Galaxie kann im Prototyp nur Troja und Scanblocker bauen.');
@@ -1299,7 +1299,7 @@
   }
 
   // ---------------- Chat ----------------
-  // [N] Ein Chat für alles, umschaltbar: Alle, Galaxie, privat zu zweit (Allianz und Meta später).
+  // [N] Ein Chat für alles, umschaltbar: Alle, Galaxie, privat zu zweit (Allianz später; Meta gestrichen [N]).
   // Kanäle: 'alle', 'galaxie:<id>', 'privat:<idA>|<idB>' (Ids sortiert).
   const privatKanal = (a, b) => 'privat:' + [a, b].sort().join('|');
   function chatDarf(s, id, kanal) {
@@ -1332,14 +1332,14 @@
   const privatChats = (s, id) => Object.keys(s.chat || {}).filter((k) => k.startsWith('privat:') && k.slice(7).split('|').includes(id));
 
   // ---------------- Forum ----------------
-  // [Nuter-Wunsch] Kleines internes Forum je Bereich (Galaxie, später Allianz und Meta).
+  // [Nuter-Wunsch] Kleines internes Forum je Bereich (Galaxie, später Allianz; Meta gestrichen [N]).
   // Bereich-Schlüssel: 'galaxie:<id>'. Lesen und schreiben dürfen nur Mitglieder.
   function forumDarf(s, id, bereich) {
     const sp = s.spieler[id];
     if (!sp) return false;
     const [art, wert] = bereich.split(':');
     if (art === 'galaxie') return sp.galaxie === Number(wert);
-    return false; // Allianz und Meta gibt es im Prototyp noch nicht
+    return false; // Allianz gibt es im Prototyp noch nicht
   }
   function forum(s, id, bereich) {
     if (!forumDarf(s, id, bereich)) fehler('Dieses Forum ist nur für Mitglieder.');
