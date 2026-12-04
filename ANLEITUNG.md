@@ -82,8 +82,17 @@ Oben siehst du deine Bergbauroboter (Gold), deinen Scanschutz, die Rohstoffe und
 - **Aufklärung** in vier Schritten: 1. Ziel wählen und Scanart anklicken, 2. Ergebnis als
   Dossier mit Genauigkeitsring und einem Reiter je Scanart, 3. Ausrüstung (Verstärker,
   Blocker, Genauigkeit, Radar), 4. gespeicherte Scans (teilbar per `[scan:sc12]`).
-- **Nachrichten**: Nachrichtenfach mit Briefen, Kampfberichten Tick für Tick und
-  Abschlussberichten; Chat unten rechts (Alle, Galaxie, privat); Blockieren.
+- **Nachrichten**: Nachrichtenfach mit vorsortierten Reitern: Alles, Briefe, Kampfberichte,
+  Scans, Fertig gebaut, Galaxie & Allianz, Gespeichert, Gesendet. Jede Zeile hat ☆ (speichern
+  ins Logbuch) und ✕ (löschen). Mit den Häkchen mehrere auswählen und gemeinsam speichern oder
+  löschen; „Gelesene hier löschen“ räumt einen Reiter auf, Gespeichertes bleibt dabei stehen.
+  Wenn Konstruktion, Forschung, Einheiten oder Galaxie- und Allianzgebäude fertig sind, kommt
+  eine Nachricht (Reiter „Fertig gebaut“), dazu kurz ein Hinweis unten rechts.
+  Chat unten rechts (Alle, Galaxie, privat); Blockieren.
+- **Entwicklung** (unter Mein Planet): wie du über die Zeit wächst. Sechs Diagramme: Punkte,
+  Ertrag je Tick, Flottenwert, Geschützwert, Roboter, Ehre; Zeitraum letzter Tag, letzte
+  Woche oder alles. Maus über ein Diagramm zeigt den Wert zu jedem Zeitpunkt. Darunter, was
+  im Zeitraum fertig wurde, und alles als Tabelle.
 - **Kampf**: **Kampf ansehen** zeigt den Kampf als Karte: der Planet in der Mitte mit seiner
   Heimatverteidigung, jeder Angreifer links und jeder Helfer rechts als eigene Flotte mit
   Herkunft, Einheiten und Verlusten, Schusslinien, gekaperte Roboter fliegen zum Angreifer.

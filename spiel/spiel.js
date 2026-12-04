@@ -810,6 +810,8 @@
           sp.tech[a.key] = true;
           sp[slot] = null;
           nachricht(s, sp, (slot === 'forschung' ? 'Forschung' : 'Konstruktion') + ' fertig: ' + B[a.key].name + '.');
+          // [N] (Nuter, 04.12.2026) Nachricht ins Postfach, wenn etwas fertig ist
+          systemBrief(s, sp.id, (slot === 'forschung' ? 'Forschung' : 'Konstruktion') + ' fertig: ' + B[a.key].name, (B[a.key].wirkung ? 'Wirkt jetzt: ' + B[a.key].wirkung.replace(/ *\[[^\]]*\]/g, '') : B[a.key].name + ' ist fertig.'), { art: 'fertig', tech: a.key });
           (sp.fertigZuletzt || (sp.fertigZuletzt = {}))[slot] = { key: a.key, tick: t };
         }
       }
@@ -829,6 +831,7 @@
         if (b.fertig > t) return true;
         sp.einheiten[b.typ] += b.anzahl;
         (sp.fertigZuletzt || (sp.fertigZuletzt = {})).einheiten = { typ: b.typ, anzahl: b.anzahl, tick: t };
+        systemBrief(s, sp.id, 'Einheiten fertig: ' + b.anzahl + ' ' + E[b.typ].name, b.anzahl + ' ' + E[b.typ].name + ' (' + E[b.typ].art + ') stehen jetzt im Orbit bereit.', { art: 'fertig', einheit: b.typ });
         return false;
       });
     }
@@ -868,7 +871,26 @@
     if (t % C.NPC_BAU_INTERVALL === 0) for (const sp of alle) if (sp.npc) npcBaut(s, sp);
     // Nur Testbetrieb [N]: Bots greifen in Gruppen an
     if (s.testAngriffe && t % C.TEST_ANGRIFF_INTERVALL === 0) testAngriffsWelle(s);
+    // 7. Verlauf für die Übersicht „Entwicklung“ [N] (Nuter, 04.12.2026)
+    for (const sp of alle) if (!sp.npc) verlaufMerken(s, sp);
   }
+
+  // [Lesart] Kennzahlen je Tick: Punkte, Ertrag Metall und Kristall je Tick (nach Steuer),
+  // Flottenwert (Rohstoffwert aller Schiffe, auch unterwegs), Geschützwert, Roboter, Ehre.
+  // Ältere Einträge werden ausgedünnt, damit der Spielstand klein bleibt (technisch, keine Spielregel).
+  const VERLAUF_FELDER = ['tick', 'punkte', 'ertragMetall', 'ertragKristall', 'flotte', 'geschuetze', 'roboter', 'ehre'];
+  const VERLAUF_MAX = 1200;
+  function verlaufMerken(s, sp) {
+    const e = einkommen(sp, s);
+    let flotte = 0, gesch = 0;
+    for (const [ty, n] of Object.entries(sp.einheiten)) if (n) { if (E[ty].geschuetz) gesch += n * kosten(ty); else flotte += n * kosten(ty); }
+    for (const f of s.flotten) if (f.besitzer === sp.id) for (const [ty, n] of Object.entries(f.einheiten)) flotte += n * kosten(ty);
+    const v = sp.verlauf || (sp.verlauf = []);
+    v.push([s.tick, punkte(s, sp.id), Math.floor(e.metall.summe), Math.floor(e.kristall.summe), Math.floor(flotte), Math.floor(gesch), sp.roboter.metall + sp.roboter.kristall, sp.ehre || 0]);
+    if (v.length > VERLAUF_MAX) { const alt = v.splice(0, VERLAUF_MAX / 2); v.unshift(...alt.filter((_, i) => i % 2 === 0)); }
+  }
+  // Verlauf als Liste von Objekten
+  const verlauf = (s, id) => ((s.spieler[id] || {}).verlauf || []).map((r) => Object.fromEntries(VERLAUF_FELDER.map((k, i) => [k, r[i]])));
 
   function startRueckflug(s, f) {
     f.status = 'rueckflug';
@@ -1181,7 +1203,8 @@
     ebene.gebaeude[b.key] = b.stufe;
     ebene.gebaeudeBau = null;
     ebene.gebaeudeFertig = { key: b.key, stufe: b.stufe, tick: s.tick };
-    for (const sp of an) systemBrief(s, sp.id, 'Fertig: ' + liste[b.key].name + (liste[b.key].stufen > 1 ? ' Stufe ' + b.stufe : ''), liste[b.key].text, { art: 'system' });
+    const wo = liste === C.ALLIANZ_GEBAEUDE ? 'Allianzgebäude' : 'Galaxiegebäude';
+    for (const sp of an) systemBrief(s, sp.id, wo + ' fertig: ' + liste[b.key].name + (liste[b.key].stufen > 1 ? ' Stufe ' + b.stufe : ''), liste[b.key].text, { art: 'fertig', gebaeude: b.key });
   }
   // [N] Kommandozentrale: 1 % der Roboter je Stufe vor Kapern geschützt (gilt für die Galaxie).
   const roboterSchutzProzent = (s, sp) => gebaeudeStufe(galaxieVon(s, sp), 'kommandozentrale');
@@ -1192,7 +1215,7 @@
     text = String(text || '').trim();
     if (!text) fehler('Bitte einen Text eingeben.');
     let n = 0;
-    for (const q of mitglieder(s, g.id)) if (!q.npc && q.id !== id) { s.briefe.unshift({ id: 'm' + s.naechsteId++, von: id, an: q.id, tick: s.tick, betreff: '[Galaxie] ' + (String(betreff || '').trim() || 'Rundbrief').slice(0, 100), text: text.slice(0, 4000), gelesen: false }); n++; }
+    for (const q of mitglieder(s, g.id)) if (!q.npc && q.id !== id) { s.briefe.unshift({ id: 'm' + s.naechsteId++, von: id, an: q.id, tick: s.tick, betreff: '[Galaxie] ' + (String(betreff || '').trim() || 'Rundbrief').slice(0, 100), text: text.slice(0, 4000), gelesen: false, art: 'rundbrief' }); n++; }
     return n;
   }
 
@@ -1323,7 +1346,7 @@
     text = String(text || '').trim();
     if (!text) fehler('Bitte einen Text eingeben.');
     let n = 0;
-    for (const q of allianzMitglieder(s, a)) if (!q.npc && q.id !== id) { s.briefe.unshift({ id: 'm' + s.naechsteId++, von: id, an: q.id, tick: s.tick, betreff: '[Allianz] ' + (String(betreff || '').trim() || 'Rundbrief').slice(0, 100), text: text.slice(0, 4000), gelesen: false }); n++; }
+    for (const q of allianzMitglieder(s, a)) if (!q.npc && q.id !== id) { s.briefe.unshift({ id: 'm' + s.naechsteId++, von: id, an: q.id, tick: s.tick, betreff: '[Allianz] ' + (String(betreff || '').trim() || 'Rundbrief').slice(0, 100), text: text.slice(0, 4000), gelesen: false, art: 'rundbrief' }); n++; }
     return n;
   }
 
@@ -1523,7 +1546,10 @@
     if (g <= 0) {
       // [GN] Der Gegner erfährt vom gescheiterten Scan und von wem er kam.
       nachricht(s, zp, 'Deine Scanblocker haben einen ' + SCANS[typ].name + ' von ' + sp.name + ' abgewehrt.');
-      return scanSpeichern(s, id, { erfolg: false, typ, ziel, tick: s.tick, genauigkeit: 0, verstaerker: sp.verstaerker });
+      systemBrief(s, ziel, 'Scan abgewehrt: ' + SCANS[typ].name + ' von ' + sp.name, 'Deine Scanblocker haben einen ' + SCANS[typ].name + ' von ' + sp.name + ' abgewehrt.', { art: 'scan' });
+      const fb = scanSpeichern(s, id, { erfolg: false, typ, ziel, tick: s.tick, genauigkeit: 0, verstaerker: sp.verstaerker });
+      systemBrief(s, id, SCANS[typ].name + ' bei ' + zp.name + ' gescheitert', 'Die Scanblocker von ' + zp.name + ' waren stärker als deine Verstärker. ' + scanLink(fb), { art: 'scan', gelesen: true });
+      return fb;
     }
     const z = (n) => verzerre(s, n, g);
     const einh = (liste, quelle) => { const o = {}; for (const t of liste) { const n = z(quelle[t] || 0); if (n) o[t] = n; } return o; };
@@ -1556,7 +1582,10 @@
       // [Lesart] Jede Nachricht ist mit der Wahrscheinlichkeit der Genauigkeit lesbar, sonst verstümmelt.
       daten = { nachrichten: zp.nachrichten.slice(0, 15).map((n) => ({ tick: n.tick, text: zufall(s) < g ? n.text : n.text.replace(/[^ ]/g, (c) => (zufall(s) < g ? c : '#')) })) };
     }
-    return scanSpeichern(s, id, { erfolg: true, typ, ziel, tick: s.tick, genauigkeit: g, verstaerker: sp.verstaerker, daten });
+    const bericht = scanSpeichern(s, id, { erfolg: true, typ, ziel, tick: s.tick, genauigkeit: g, verstaerker: sp.verstaerker, daten });
+    // [Lesart] Jeder eigene Scan landet als gelesene Nachricht im Reiter „Scans“ (mit Link zum Bericht).
+    systemBrief(s, id, SCANS[typ].name + ' bei ' + zp.name + ' (' + Math.round(g * 100) + ' % genau)', 'Scanbericht: ' + scanLink(bericht), { art: 'scan', gelesen: true });
+    return bericht;
   }
   // [N] Scanergebnisse werden automatisch gespeichert: je Ziel und Scanart die letzten 10, neueste zuerst.
   function scanSpeichern(s, id, bericht) {
@@ -1640,7 +1669,7 @@
     s.briefe.unshift({ id: 'm' + s.naechsteId++, von: 'system', an, tick: s.tick, betreff, text, gelesen: false, ...extra });
     // [PLATZHALTER] höchstens 1.000 Systemnachrichten insgesamt im Prototyp-Speicher
     let n = 0;
-    s.briefe = s.briefe.filter((b) => b.von !== 'system' || ++n <= 1000);
+    s.briefe = s.briefe.filter((b) => b.von !== 'system' || b.gespeichert || ++n <= 1000);
   }
   // [N] Am Ende eines Angriffs ein Abschlussbericht für alle Beteiligten.
   function abschlussbericht(s, f) {
@@ -1706,7 +1735,37 @@
   }
   const posteingang = (s, id) => (s.briefe || []).filter((b) => b.an === id);
   const berichtNachId = (s, bid) => s.berichte.find((b) => b.id === bid) || null;
-  const postausgang = (s, id) => (s.briefe || []).filter((b) => b.von === id);
+  const postausgang = (s, id) => (s.briefe || []).filter((b) => b.von === id && !b.ausgangWeg);
+  // [N] (Nuter, 04.12.2026) Nachrichten in vorsortierten Reitern. [Lesart] Reiter:
+  // Briefe von Spielern, Kampfberichte, Scans, Fertig gebaut, Galaxie & Allianz (Wahlen,
+  // Einladungen, Rundbriefe, Aufbauhilfe, Bonusgalaxien, Kommandant), Gespeichert.
+  function briefKategorie(b) {
+    if (b.art === 'kampf' || b.art === 'abschluss') return 'kampf';
+    if (b.art === 'fertig') return 'fertig';
+    if (b.art === 'scan') return 'scan';
+    if (b.art === 'rundbrief' || b.von === 'system') return 'gemeinschaft';
+    return 'briefe';
+  }
+  // [N] Nachrichten speichern. [Lesart] Gespeichert = ins eigene Logbuch: bleibt dauerhaft,
+  // fällt nie aus der Speichergrenze und wird beim Sammel-Löschen übersprungen.
+  function briefSpeichern(s, id, bid, an) {
+    const b = (s.briefe || []).find((x) => x.id === bid && (x.an === id || x.von === id));
+    if (!b) fehler('Brief nicht gefunden.');
+    if (b.an === id) b.gespeichert = an !== false; else b.ausgangGespeichert = an !== false;
+    return b;
+  }
+  // [N] Mehrere Nachrichten löschen. Gespeicherte bleiben, außer man löscht sie einzeln.
+  function briefeLoeschen(s, id, bids) {
+    const weg = new Set(bids);
+    let n = 0;
+    for (const b of s.briefe || []) {
+      if (!weg.has(b.id)) continue;
+      if (b.an === id && !b.gespeichert) { b.geloeschtVonEmpfaenger = true; n++; }
+      else if (b.von === id && b.an !== id && !b.ausgangGespeichert) { b.ausgangWeg = true; n++; }
+    }
+    s.briefe = (s.briefe || []).filter((b) => !b.geloeschtVonEmpfaenger);
+    return n;
+  }
   function briefLesen(s, id, bid) {
     const b = (s.briefe || []).find((x) => x.id === bid && (x.an === id || x.von === id));
     if (!b) fehler('Brief nicht gefunden.');
@@ -1714,9 +1773,10 @@
     return b;
   }
   function briefLoeschen(s, id, bid) {
-    const b = (s.briefe || []).find((x) => x.id === bid && x.an === id);
+    const b = (s.briefe || []).find((x) => x.id === bid && (x.an === id || x.von === id));
     if (!b) fehler('Brief nicht gefunden.');
-    s.briefe = s.briefe.filter((x) => x !== b);
+    if (b.an === id) s.briefe = s.briefe.filter((x) => x !== b);
+    else b.ausgangWeg = true;
   }
 
   // ---------------- Blockieren ----------------
@@ -1914,9 +1974,9 @@
     neuesSpiel, neuerSpieler, auffuellen, testAngriffsWelle, gebaeudeStufe, galaxieGebaeudeBauen, galaxieRundbrief, roboterSchutzProzent, allianzVon, allianzVonSpieler, istAllianzChef, allianzGruendenStimme, beitrittStimme, allianzAnlegen, allianzMitglieder, allianzEinladen, allianzWaehlen, allianzKommandantErmitteln, allianzVertreter, allianzSteuer, allianzGebaeudeBauen, allianzRundbrief, kassenchefErnennen, galaxieKassenchef, allianzKassenchef, eigeneVerluste, aufbauhilfeRechnung, kbEinreichen, antragEntscheiden, antragAbheben, antraegeFuer, kommandeurInfo, faehigkeitLernen, erfahrungGeben, artefaktWurf, seltenAnlegen, seltenErscheinen, seltenVerschwinden, seltenTick, seltenEnde, postenLage, seltenePosten, aktiveBoni, bonusWert, flugzeit, eroberungPruefen, darfPostenBauen, ernenneVertreter, postenBauen, tick, punkte, roboterPreis, roboterGesamtpreis, roboterEhre, kaufeRoboter,
     baue, sendeFlotte, rueckruf, mitglieder, galaxieVon, globalerDurchschnitt, istNeuling, kosten,
     einkommen, techStatus, erfuellt, starteTech, brichAb, allesFreischalten, einheitForschung, macht,
-    vormerken, ausSchlange, kampfVorschau, vorschauAnnahme, forum, forumDarf, forumThema, forumAntwort, forumBewerten,
+    vormerken, ausSchlange, kampfVorschau, vorschauAnnahme, verlauf, forum, forumDarf, forumThema, forumAntwort, forumBewerten,
     SCANS, kannScan, blockerVon, genauigkeit, baueAufklaerung, scanne, letzterScan, scanLink, scanNachId, offenSichtbar, GEBAEUDE_SICHT, scanEinfuegen, bekannteScans,
-    sendeBrief, berichtNachId, posteingang, postausgang, briefLesen, briefLoeschen,
+    sendeBrief, berichtNachId, posteingang, postausgang, briefLesen, briefLoeschen, briefeLoeschen, briefSpeichern, briefKategorie,
     blockieren, blockiert, privatKanal, chatDarf, chatLesen, chatSchreiben, privatChats,
     waehle, kommandantErmitteln, istKommandant, setzeTestKommandant, setzeSteuer, galaxieBaut, stimmeAusschluss, setzeInaktiv,
   };

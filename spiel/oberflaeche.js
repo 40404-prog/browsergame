@@ -25,6 +25,7 @@
   const forumKey = () => { const p = s.spieler[ich]; if (forumBereich === 'allianz') { const a = S.allianzVonSpieler(s, p); return a ? 'allianz:' + a.id : 'galaxie:' + p.galaxie; } return 'galaxie:' + p.galaxie; };
   let briefAnsicht = 'alle';
   let briefFilter = 'alle';
+  const briefWahl = new Set();
   let scanAnsicht = null;
   let aufSchaetzung = 0;
   let chatOffen = false;
@@ -91,7 +92,7 @@
   // ---------------- Zeit ----------------
   function ticks(n) {
     const p = s.spieler[ich];
-    const vorher = { k: p.konstruktion && p.konstruktion.key, f: p.forschung && p.forschung.key, bau: p.bau.map((b) => b) };
+    const vorher = { k: p.konstruktion && p.konstruktion.key, f: p.forschung && p.forschung.key, bau: p.bau.map((b) => b), briefe: new Set((s.briefe || []).map((b) => b.id)) };
     for (let i = 0; i < n; i++) S.tick(s);
     speichern();
     zeichne();
@@ -99,14 +100,15 @@
     const fertig = [];
     for (const k of [vorher.k, vorher.f]) if (k && p.tech[k]) fertig.push([techSymbol(k), T[k].name]);
     for (const b of vorher.bau) if (!p.bau.includes(b)) fertig.push(['u-' + b.typ, b.anzahl + ' ' + E[b.typ].name]);
+    for (const b of s.briefe || []) if (b.an === ich && b.art === 'fertig' && b.gebaeude && !vorher.briefe.has(b.id)) fertig.push([null, b.betreff.replace(/ fertig:/, ':'), tic(b.gebaeude)]);
     if (fertig.length) zeigeFertig(fertig);
   }
   function zeigeFertig(liste) {
     let box = document.getElementById('fertigToast');
     if (!box) { box = document.createElement('div'); box.id = 'fertigToast'; document.body.appendChild(box); }
-    for (const [sym, text] of liste.slice(0, 4)) {
+    for (const [sym, text, html] of liste.slice(0, 4)) {
       const d = document.createElement('div');
-      d.innerHTML = ic(sym) + ' <span>Fertig: <b>' + esc(text) + '</b></span>';
+      d.innerHTML = (html || ic(sym)) + ' <span>Fertig: <b>' + esc(text) + '</b></span>';
       box.appendChild(d);
       setTimeout(() => d.remove(), 5200);
     }
@@ -187,14 +189,14 @@
   const REITER = [
     ['G', 'Galaxie', '#9FDDF5', [['meinegalaxie', 'Übersicht'], ['bonusgalaxien', 'Bonusgalaxien'], ['verwaltung', 'Verwaltung & Wahl'], ['gebaeude', 'Gebäude & Lagebild'], ['forum', 'Forum']]],
     ['A', 'Allianz', '#C9B8F5', [['allianz', 'Allianz & Verwaltung'], ['allianzforum', 'Allianzforum']]],
-    ['P', 'Mein Planet', '#A8E0C8', [['planet', 'Gebäude & Roboter'], ['konstruktion', 'Konstruktion'], ['forschung', 'Forschung'], ['techbaum', 'Technologiebaum'], ['bauen', 'Einheiten bauen']]],
+    ['P', 'Mein Planet', '#A8E0C8', [['planet', 'Gebäude & Roboter'], ['konstruktion', 'Konstruktion'], ['forschung', 'Forschung'], ['techbaum', 'Technologiebaum'], ['bauen', 'Einheiten bauen'], ['entwicklung', 'Entwicklung']]],
     ['F', 'Flotten', '#4CC9F0', [['flotte', 'Flottenübersicht'], ['kommandeur', 'Flottenkommandant']]],
     ['S', 'Aufklärung', '#9FDDF5', [['aufklaerung', 'Scannen & Scanschutz']]],
     ['N', 'Nachrichten', '#E8E3B0', [['briefe', 'Nachrichtenfach'], ['chat', 'Chat']]],
     ['K', 'Kampf', '#FF9F43', [['kampf', 'Kampf ansehen'], ['berichte', 'Kampfberichte'], ['rechner', 'Kampfrechner']]],
     ['W', 'Werkzeuge', '#9AA8C4', [['hilfe', 'Hilfe'], ['galaxien', 'Alle Galaxien (Liste)'], ['test', 'Testwerkzeuge'], ['werte', 'Werte'], ['neu', 'Neues Spiel']]],
   ];
-  const MSYM = { allianz: 'allianz', allianzforum: 'forum', gebaeude: 't-station', kommandeur: 't-kommandeur', meinegalaxie: 'galaxie', bonusgalaxien: 't-flagge', verwaltung: 'wahl', forum: 'forum', planet: 'planet', konstruktion: 'bau', forschung: 'forschung', techbaum: 't-labor', bauen: 'u-hektor', flotte: 'flotte',
+  const MSYM = { allianz: 'allianz', allianzforum: 'forum', gebaeude: 't-station', kommandeur: 't-kommandeur', meinegalaxie: 'galaxie', bonusgalaxien: 't-flagge', verwaltung: 'wahl', forum: 'forum', planet: 'planet', konstruktion: 'bau', forschung: 'forschung', techbaum: 't-labor', bauen: 'u-hektor', entwicklung: 'punkte', flotte: 'flotte',
     aufklaerung: 'scan', briefe: 'brief', kampf: 'kampf', berichte: 'kampf', rechner: 'punkte', hilfe: 'werkzeug', galaxien: 'galaxie', test: 'werkzeug', werte: 'punkte', neu: 'werkzeug' };
   const MENUE = 'browsergame-prototyp-menue2';
   let menueZustand = (() => { try { return JSON.parse(localStorage.getItem(MENUE)) || null; } catch (e) { return null; } })() || { offen: true, auf: { G: true, P: true, S: true, N: true, K: true } };
@@ -941,21 +943,34 @@
       oben = `<div class="panel abschnitt"><p><button data-a="briefliste" data-w="${eingehend ? briefFilter : 'ausgang'}">◀ Zurück</button></p>
         <span class="etikett">${eingehend ? 'Von ' + name(offen.von) : 'An ' + name(offen.an)} · ${spielzeit(offen.tick)}</span>
         <h2>${esc(offen.betreff)}</h2>${inhalt}
-        ${eingehend ? `${offen.von !== 'system' ? `<button data-a="briefantwort" data-w="${offen.id}" class="an">Antworten</button> ` : ''}<button data-a="briefloeschen" data-w="${offen.id}">Löschen</button>` : ''}</div>`;
+        <div class="zeile">${eingehend && offen.von !== 'system' ? `<button data-a="briefantwort" data-w="${offen.id}" class="an">Antworten</button>` : ''}
+          <button data-a="briefspeichern" data-w="${offen.id}">${(eingehend ? offen.gespeichert : offen.ausgangGespeichert) ? '★ Gespeichert (aus dem Logbuch nehmen)' : '☆ Speichern'}</button>
+          <button data-a="briefloeschen" data-w="${offen.id}">✕ Löschen</button></div></div>`;
     } else {
       const ansicht = briefAnsicht === 'ausgang' ? 'ausgang' : briefFilter;
-      const liste = ansicht === 'ausgang' ? aus : ansicht === 'kampf' ? ein.filter((b) => b.art === 'kampf' || b.art === 'abschluss')
-        : ansicht === 'briefe' ? ein.filter((b) => b.von !== 'system') : ein;
-      const symbol = (b) => (b.art === 'abschluss' ? '🏁 ' : b.art === 'kampf' ? '⚔ ' : '✉ ');
-      const zeilen = liste.slice(0, 200).map((b) => `<tr class="${!b.gelesen && b.an === ich ? 'ungelesen' : ''}"><td>${ansicht === 'ausgang' ? 'an ' + name(b.an) : name(b.von)}</td>
-        <td><a href="#" data-a="briefoeffnen" data-w="${b.id}">${symbol(b)}${!b.gelesen && b.an === ich ? '<b>' + esc(b.betreff) + '</b>' : esc(b.betreff)}</a></td><td class="leise klein">${spielzeit(b.tick)}</td></tr>`).join('');
+      const kat = (b) => S.briefKategorie(b);
+      const liste = ansicht === 'ausgang' ? aus : ansicht === 'alle' ? ein : ansicht === 'gespeichert' ? [...ein.filter((b) => b.gespeichert), ...aus.filter((b) => b.ausgangGespeichert)] : ein.filter((b) => kat(b) === ansicht);
+      const symbol = (b) => (b.art === 'abschluss' ? '🏁' : b.art === 'kampf' ? '⚔' : b.art === 'fertig' ? (b.gebaeude ? tic(b.gebaeude) : b.tech ? tic(b.tech) : b.einheit ? uic(b.einheit) : '🏗') : b.art === 'scan' ? ic('scan') : kat(b) === 'gemeinschaft' ? ic('galaxie') : '✉');
+      const gesp = (b) => (b.an === ich ? b.gespeichert : b.ausgangGespeichert);
+      const zeilen = liste.slice(0, 200).map((b) => `<tr class="${!b.gelesen && b.an === ich ? 'ungelesen' : ''} ${briefWahl.has(b.id) ? 'gewaehlt' : ''}">
+        <td class="bwahl"><input type="checkbox" data-briefwahl="${b.id}" ${briefWahl.has(b.id) ? 'checked' : ''} aria-label="auswählen"></td>
+        <td>${b.an === ich ? name(b.von) : 'an ' + name(b.an)}</td>
+        <td><a href="#" data-a="briefoeffnen" data-w="${b.id}"><span class="bsym">${symbol(b)}</span> ${!b.gelesen && b.an === ich ? '<b>' + esc(b.betreff) + '</b>' : esc(b.betreff)}</a></td>
+        <td class="leise klein">${spielzeit(b.tick)}</td>
+        <td class="baktion"><button class="mini ${gesp(b) ? 'gespeichert' : ''}" data-a="briefspeichern" data-w="${b.id}" title="${gesp(b) ? 'Gespeichert, Klick nimmt es aus dem Logbuch' : 'Speichern: bleibt dauerhaft im Logbuch'}">${gesp(b) ? '★' : '☆'}</button><button class="mini" data-a="briefloeschen" data-w="${b.id}" title="Löschen">✕</button></td></tr>`).join('');
       const neu = (f) => ein.filter((b) => !b.gelesen && f(b)).length;
-      const tab = (k, t, n) => `<button data-a="briefliste" data-w="${k}" class="${ansicht === k ? 'an' : ''}">${t}${n ? ' (' + n + ' neu)' : ''}</button>`;
-      oben = `<div class="panel abschnitt"><h2>Postfach</h2><div class="zeile">
-          ${tab('alle', 'Alles', neu(() => true))}${tab('briefe', '✉ Briefe', neu((b) => b.von !== 'system'))}${tab('kampf', '⚔ Kampfberichte', neu((b) => b.von === 'system'))}${tab('ausgang', 'Gesendet', 0)}
+      const REIT = [['alle', '📥 Alles', () => true], ['briefe', '✉ Briefe', (b) => kat(b) === 'briefe'], ['kampf', '⚔ Kampfberichte', (b) => kat(b) === 'kampf'], ['scan', '🔭 Scans', (b) => kat(b) === 'scan'], ['fertig', '🏗 Fertig gebaut', (b) => kat(b) === 'fertig'], ['gemeinschaft', '🌌 Galaxie & Allianz', (b) => kat(b) === 'gemeinschaft'], ['gespeichert', '★ Gespeichert', () => false], ['ausgang', '📤 Gesendet', () => false]];
+      const anzahl = (k, f) => (k === 'ausgang' ? aus.length : k === 'gespeichert' ? ein.filter((b) => b.gespeichert).length + aus.filter((b) => b.ausgangGespeichert).length : ein.filter(f).length);
+      const tab = ([k, t, f]) => { const n = neu(f); return `<button data-a="briefliste" data-w="${k}" class="breiter ${ansicht === k ? 'aktiv' : ''} ${n ? 'hatneu' : ''}">${t} <span class="bzahl">${n ? n + ' neu' : anzahl(k, f)}</span></button>`; };
+      const gewaehlt = liste.filter((b) => briefWahl.has(b.id)).length;
+      oben = `<div class="panel abschnitt"><h2>Postfach</h2><div class="breiterleiste">${REIT.map(tab).join('')}</div>
+        <div class="zeile bleiste"><label class="klein"><input type="checkbox" data-briefalle="1" ${liste.length && gewaehlt === Math.min(200, liste.length) ? 'checked' : ''}> alle hier</label>
+          <button class="mini" data-a="briefwahlspeichern" ${gewaehlt ? '' : 'disabled'}>☆ Ausgewählte speichern${gewaehlt ? ' (' + gewaehlt + ')' : ''}</button>
+          <button class="mini" data-a="briefwahlloeschen" ${gewaehlt ? '' : 'disabled'}>✕ Ausgewählte löschen${gewaehlt ? ' (' + gewaehlt + ')' : ''}</button>
+          ${ansicht !== 'gespeichert' ? `<button class="mini" data-a="briefgelesenloeschen" data-w="${ansicht}">${ansicht === 'ausgang' ? 'Alle gesendeten löschen' : 'Gelesene hier löschen'}</button>` : ''}
           ${neu(() => true) ? '<button data-a="allesgelesen" class="mini">alles als gelesen markieren</button>' : ''}</div>
-        ${zeilen ? `<div class="overflow"><table><tr><th>${ansicht === 'ausgang' ? 'Empfänger' : 'Absender'}</th><th>Betreff</th><th>Wann</th></tr>${zeilen}</table></div>` : '<p class="leise">Nichts da.</p>'}
-        <p class="leise klein">Kampfberichte kommen Tick für Tick (⚔) und am Ende als Abschlussbericht (🏁).</p></div>`;
+        ${zeilen ? `<div class="overflow"><table class="btab"><tr><th></th><th>${ansicht === 'ausgang' ? 'Empfänger' : 'Absender'}</th><th>Betreff</th><th>Wann</th><th></th></tr>${zeilen}</table></div>` : '<p class="leise">Nichts da.</p>'}
+        <p class="leise klein">☆ speichert eine Nachricht im Logbuch (Reiter „Gespeichert“): sie bleibt dauerhaft und wird beim Sammel-Löschen übersprungen. Einzeln mit ✕ lässt sie sich trotzdem löschen. Die Reiter sind vorsortiert. <span class="platz">Lesart</span></p></div>`;
     }
     const blockiert = (p.blockiert || []).map((id) => `<span class="chip">${name(id)} <button data-a="freigeben" data-w="${id}" class="klein">freigeben</button></span>`).join(' ');
     return `${oben}
@@ -2073,6 +2088,69 @@
     for (const v of T[k].braucht) if (!mit.has(v)) { vorgaenger(v, mit); mit.add(v); }
     return mit;
   }
+  // ---------------- Entwicklung: Leistungssteigerung über die Zeit [N] (Nuter, 04.12.2026) ----------------
+  // [Lesart] Kennzahlen: Punkte, Ertrag je Tick, Flottenwert, Geschützwert, Roboter, Ehre.
+  let entwZeit = 'alles';
+  const ENTW_ZEIT = { tag: ['Letzter Tag', 1440], woche: ['Letzte Woche', 10080], alles: ['Alles', 0] };
+  const ENTW_KARTEN = [
+    { k: 'punkte', titel: 'Punkte', farbe: 'var(--eigen)', sym: 'punkte', text: 'Roboter, Einheiten und Rohstoffe zusammen' },
+    { k: 'ertrag', titel: 'Ertrag je Tick', farbe: 'var(--hell)', sym: 'planet', text: 'Metall und Kristall je Tick, nach Steuer', wert: (r) => r.ertragMetall + r.ertragKristall, extra: (r) => zahl(r.ertragMetall) + ' Metall · ' + zahl(r.ertragKristall) + ' Kristall' },
+    { k: 'flotte', titel: 'Flottenwert', farbe: 'var(--vert)', sym: 'flotte', text: 'Rohstoffwert aller Schiffe, auch unterwegs' },
+    { k: 'geschuetze', titel: 'Geschützwert', farbe: '#8FB3FF', sym: 'u-hektor', text: 'Rohstoffwert aller Geschütze' },
+    { k: 'roboter', titel: 'Roboter', farbe: 'var(--roboter)', sym: 'roboter', text: 'Metall- und Kristallroboter zusammen' },
+    { k: 'ehre', titel: 'Ehre', farbe: 'var(--warn)', sym: 't-flagge', text: 'Ehre aus Verteidigung und Kämpfen' },
+  ];
+  const kurzZahl = (n) => (Math.abs(n) >= 1e9 ? (n / 1e9).toFixed(1).replace('.', ',') + ' Mrd' : Math.abs(n) >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' Mio' : Math.abs(n) >= 1e4 ? Math.round(n / 1e3) + ' Tsd' : zahl(Math.round(n)));
+  function entwDiagramm(karte, reihe) {
+    const W = 520, H = 170, L = 52, R = 10, O = 12, U = 24;
+    const wert = karte.wert || ((r) => r[karte.k]);
+    const werte = reihe.map(wert);
+    const t0 = reihe[0].tick, t1 = reihe[reihe.length - 1].tick;
+    let lo = Math.min(...werte), hi = Math.max(...werte);
+    // Flache Reihen ab 0 zeigen, sonst wirkt jede Kleinigkeit riesig
+    if (hi - lo < Math.max(1, Math.abs(hi) * 0.02)) { lo = Math.min(0, lo); hi = Math.max(hi * 1.25, lo + 4); }
+    else if (lo > 0 && (hi - lo) < hi * 0.5) lo = Math.max(0, lo - (hi - lo) * 0.3); else lo = Math.min(0, lo);
+    const x = (tk) => L + (t1 === t0 ? (W - L - R) / 2 : (tk - t0) / (t1 - t0) * (W - L - R));
+    const y = (v) => O + (1 - (v - lo) / (hi - lo)) * (H - O - U);
+    const pfad = reihe.map((r, i) => (i ? 'L' : 'M') + x(r.tick).toFixed(1) + ' ' + y(werte[i]).toFixed(1)).join('');
+    const flaeche = pfad + `L${x(t1).toFixed(1)} ${y(lo).toFixed(1)}L${x(t0).toFixed(1)} ${y(lo).toFixed(1)}Z`;
+    const gitter = [lo, (lo + hi) / 2, hi].filter((v, i, a) => a.findIndex((w) => kurzZahl(w) === kurzZahl(v)) === i).map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="vg"/><text x="${L - 6}" y="${y(v) + 4}" class="va" text-anchor="end">${kurzZahl(v)}</text>`).join('');
+    const xl = [t0, Math.round((t0 + t1) / 2), t1].filter((v, i, a) => a.indexOf(v) === i).map((tk, i, a) => `<text x="${x(tk)}" y="${H - 6}" class="va" text-anchor="${a.length > 1 && i === 0 ? 'start' : i === a.length - 1 && a.length > 1 ? 'end' : 'middle'}">${spielzeit(tk)}</text>`).join('');
+    const punkte = reihe.map((r, i) => [Math.round(x(r.tick) * 10) / 10, Math.round(y(werte[i]) * 10) / 10, r.tick, werte[i], karte.extra ? karte.extra(r) : '']);
+    const letzt = punkte[punkte.length - 1];
+    return `<svg viewBox="0 0 ${W} ${H}" class="vdiag" style="--vf:${karte.farbe}" data-punkte='${esc(JSON.stringify(punkte))}' role="img" aria-label="${esc(karte.titel)} über die Zeit">
+      ${gitter}${xl}<path d="${flaeche}" class="vfl"/><path d="${pfad}" class="vli"/>
+      <circle cx="${letzt[0]}" cy="${letzt[1]}" r="4" class="vpt"/>
+      <g class="vhover" hidden><line class="vkreuz" y1="${O}" y2="${H - U}"/><circle r="4" class="vpt"/></g>
+      <rect x="${L}" y="0" width="${W - L - R}" height="${H - U}" fill="transparent" class="vfang"/></svg>`;
+  }
+  function entwicklungSeite() {
+    const p = s.spieler[ich];
+    const alle = S.verlauf(s, ich);
+    const ab = ENTW_ZEIT[entwZeit][1] ? s.tick - ENTW_ZEIT[entwZeit][1] / C.TICK_MINUTEN : -Infinity;
+    const reihe = alle.filter((r) => r.tick >= ab);
+    const knopf = Object.entries(ENTW_ZEIT).map(([k, [t]]) => `<button data-a="entwzeit" data-w="${k}" class="${entwZeit === k ? 'an' : ''}">${t}</button>`).join('');
+    const kopf = `<div class="panel"><div class="zeile"><b>Zeitraum</b>${knopf}<span class="leise klein">Jeder Tick wird gemerkt. Ältere Ticks werden ausgedünnt.</span></div></div>`;
+    if (reihe.length < 2) return `${kopf}<div class="panel"><p>Noch zu wenig Verlauf. Er wächst mit jedem Tick: drück oben auf <b>+1 Std</b> oder lass die Zeit laufen.</p></div>`;
+    const karten = ENTW_KARTEN.map((k) => {
+      const w = k.wert || ((r) => r[k.k]);
+      const a = w(reihe[0]), b = w(reihe[reihe.length - 1]);
+      const d = b - a, pz = a > 0 ? Math.round(d / a * 100) : null;
+      return `<div class="vkarte"><div class="vkopf">${ic(k.sym)}<div><small>${k.titel}</small><b>${zahl(Math.round(b))}</b>
+          <em class="${d > 0 ? 'gut' : d < 0 ? 'schlecht' : 'leise'}">${d > 0 ? '▲ +' : d < 0 ? '▼ ' : '± '}${zahl(Math.round(d))}${pz !== null && d ? ' (' + (d > 0 ? '+' : '') + pz + ' %)' : ''}</em></div></div>
+        ${entwDiagramm(k, reihe)}<p class="leise klein">${k.text}</p><div class="vtipp" hidden></div></div>`;
+    }).join('');
+    const fertig = (s.briefe || []).filter((b) => b.an === ich && b.art === 'fertig' && b.tick >= ab).slice(0, 12);
+    const stufen = (s.briefe || []).filter((b) => b.an === ich && b.art === 'fertig' && b.tick >= ab);
+    const stueck = Math.max(1, Math.ceil(reihe.length / 40));
+    const tabelle = reihe.filter((_, i) => i % stueck === 0 || i === reihe.length - 1).reverse().map((r) => `<tr><td>${spielzeit(r.tick)}</td><td class="z">${zahl(r.punkte)}</td><td class="z">${zahl(r.ertragMetall)} / ${zahl(r.ertragKristall)}</td><td class="z">${zahl(r.flotte)}</td><td class="z">${zahl(r.geschuetze)}</td><td class="z">${zahl(r.roboter)}</td><td class="z">${zahl(r.ehre)}</td></tr>`).join('');
+    return `${kopf}<div class="vraster">${karten}</div>
+      <div class="raster"><div class="panel"><h2>${ic('bau')} Was in diesem Zeitraum fertig wurde <span class="leise">(${stufen.length})</span></h2>
+        ${fertig.length ? `<ul class="vmeilen">${fertig.map((b) => `<li><span class="leise klein">${spielzeit(b.tick)}</span> ${b.gebaeude ? tic(b.gebaeude) : b.tech ? tic(b.tech) : b.einheit ? uic(b.einheit) : ''} ${esc(b.betreff)}</li>`).join('')}</ul>` : '<p class="leise">Noch nichts.</p>'}</div>
+      <div class="panel"><details><summary><b>Als Tabelle</b> <span class="leise klein">(${reihe.length > 40 ? 'jeder ' + stueck + '. Tick' : 'alle Ticks'})</span></summary><div class="overflow"><table><tr><th>Wann</th><th class="z">Punkte</th><th class="z">Ertrag M / K</th><th class="z">Flotte</th><th class="z">Geschütze</th><th class="z">Roboter</th><th class="z">Ehre</th></tr>${tabelle}</table></div></details>
+      <p class="leise klein">Was genau gezeigt wird (Kennzahlen) ist eine Lesart. <span class="platz">Lesart</span></p></div></div>`;
+  }
+
   function techbaumSeite() {
     const p = s.spieler[ich];
     const L = baumAnordnen();
@@ -2627,7 +2705,7 @@
     gesehenSetzen(reiter);
     document.getElementById('kopf').innerHTML = kopf();
     document.getElementById('reiter').innerHTML = menue();
-    const seiten = { allianz: allianzSeite, allianzforum: () => { forumBereich = 'allianz'; return forumSeite(); }, gebaeude: gebaeudeSeite, kommandeur: kommandeurSeite, bonusgalaxien: bonusSeite, hilfe: hilfeSeite, planet, konstruktion: () => techSeite('gebaeude'), forschung: () => techSeite('forschung'), techbaum: techbaumSeite, meinegalaxie: meineGalaxie, aufklaerung: aufklaerungSeite, briefe: briefeSeite, verwaltung: verwaltungSeite, forum: () => { forumBereich = 'galaxie'; return forumSeite(); }, bauen, flotte, galaxien, berichte, kampf: kampfSeite, rechner: rechnerSeite, test: testSeite, werte: werteSeite, neu: neuSeite };
+    const seiten = { allianz: allianzSeite, allianzforum: () => { forumBereich = 'allianz'; return forumSeite(); }, gebaeude: gebaeudeSeite, kommandeur: kommandeurSeite, bonusgalaxien: bonusSeite, hilfe: hilfeSeite, planet, konstruktion: () => techSeite('gebaeude'), forschung: () => techSeite('forschung'), techbaum: techbaumSeite, entwicklung: entwicklungSeite, meinegalaxie: meineGalaxie, aufklaerung: aufklaerungSeite, briefe: briefeSeite, verwaltung: verwaltungSeite, forum: () => { forumBereich = 'galaxie'; return forumSeite(); }, bauen, flotte, galaxien, berichte, kampf: kampfSeite, rechner: rechnerSeite, test: testSeite, werte: werteSeite, neu: neuSeite };
     // Jeder Bereich bekommt seinen eigenen Kopf mit Symbol und Farbe
     const KOEPFE = {
       allianz: ['allianz', '#C9B8F5', 'Allianz', 'Bis zu 6 Galaxien, eigene Chefs, Kasse und Gebäude'],
@@ -2641,6 +2719,7 @@
       konstruktion: ['bau', '#A8E0C8', 'Konstruktion', 'Gebäude bauen, eins nach dem anderen'],
       forschung: ['forschung', '#A8E0C8', 'Forschung', 'Neue Technik freischalten'],
       techbaum: ['t-labor', '#A8E0C8', 'Technologiebaum', 'Alle Gebäude, Forschungen und Einheiten mit ihren Abhängigkeiten'],
+      entwicklung: ['punkte', '#A8E0C8', 'Entwicklung', 'Wie dein Planet über die Zeit wächst: Punkte, Ertrag, Flotte, Roboter'],
       bauen: ['u-hektor', '#A8E0C8', 'Einheiten bauen', 'Geschütze schützen deinen Planeten, Schiffe fliegen los'],
       flotte: ['flotte', '#FF9F43', 'Flottenübersicht', 'Alle deine Schiffe auf einen Blick: zu Hause, unterwegs und was auf dich zufliegt'],
       berichte: ['kampf', '#FF6B6B', 'Kampfberichte', 'Jeder Kampf mit Bilanz, Einzelheiten aufklappbar'],
@@ -2709,6 +2788,7 @@
     blurscan: (w) => blurScan(w),
     kassetest: () => versuche(() => { const g = S.galaxieVon(s, s.spieler[ich]); g.kasse = g.kasse || { metall: 0, kristall: 0 }; g.kasse.metall += 1e6; g.kasse.kristall += 1e6; }, 'Galaxiekasse +1 Mio (nur Test).'),
     scanhilfezu: () => { scanHilfe = null; zeichne(); },
+    entwzeit: (w) => { entwZeit = w; zeichne(false); },
     techzeigen: (k) => { techWahl = k; reiter = 'techbaum'; zeichne(false); },
     scaneinfuegen: () => versuche(() => { const b = S.scanEinfuegen(s, ich, wert('scanEin')); galAnsicht = s.spieler[b.ziel].galaxie; galWahl = b.ziel; reiter = 'meinegalaxie'; }, 'Scan eingefügt.'),
     scanuebernehmen: (id) => versuche(() => { const b = S.scanEinfuegen(s, ich, id); galAnsicht = s.spieler[b.ziel].galaxie; galWahl = b.ziel; reiter = 'meinegalaxie'; }, 'Scan in deine Galaxieübersicht übernommen.'),
@@ -2789,7 +2869,7 @@
       try { navigator.clipboard.writeText(t).then(() => melde('Link kopiert: ' + t + '. Füge ihn in Chat, Brief oder Forum ein.', true), () => melde('Bitte von Hand kopieren: ' + t)); }
       catch (e) { melde('Bitte von Hand kopieren: ' + t); }
     },
-    briefliste: (w) => { briefAnsicht = w; if (w !== 'ausgang') briefFilter = w; zeichne(false); },
+    briefliste: (w) => { briefAnsicht = w; if (w !== 'ausgang') briefFilter = w; briefWahl.clear(); zeichne(false); },
     allesgelesen: () => { for (const b of S.posteingang(s, ich)) b.gelesen = true; speichern(); zeichne(false); },
     briefoeffnen: (id) => { briefAnsicht = id; S.briefLesen(s, ich, id); speichern(); zeichne(false); },
     briefsenden: () => versuche(() => {
@@ -2802,7 +2882,15 @@
       document.getElementById('brBetreff').value = b.betreff.startsWith('Re: ') ? b.betreff : 'Re: ' + b.betreff;
       const t = document.getElementById('brText'); t.focus();
     },
-    briefloeschen: (id) => versuche(() => { S.briefLoeschen(s, ich, id); briefAnsicht = briefFilter; }, 'Gelöscht.'),
+    briefloeschen: (id) => versuche(() => { S.briefLoeschen(s, ich, id); briefWahl.delete(id); if (briefAnsicht === id) briefAnsicht = briefFilter; }, 'Gelöscht.'),
+    briefspeichern: (id) => versuche(() => { const b = (s.briefe || []).find((x) => x.id === id); const jetzt = b && (b.an === ich ? b.gespeichert : b.ausgangGespeichert); S.briefSpeichern(s, ich, id, !jetzt); melde(jetzt ? 'Aus dem Logbuch genommen.' : 'Gespeichert. Steht jetzt unter „Gespeichert“.', true); }),
+    briefwahlspeichern: () => versuche(() => { for (const id of briefWahl) S.briefSpeichern(s, ich, id, true); melde(briefWahl.size + ' gespeichert.', true); briefWahl.clear(); }),
+    briefwahlloeschen: () => versuche(() => { const n = S.briefeLoeschen(s, ich, [...briefWahl]); const ueber = briefWahl.size - n; briefWahl.clear(); melde(n + ' gelöscht.' + (ueber ? ' ' + ueber + ' gespeicherte übersprungen.' : ''), true); }),
+    briefgelesenloeschen: (k) => versuche(() => {
+      const ein = S.posteingang(s, ich);
+      const ids = (k === 'ausgang' ? S.postausgang(s, ich) : ein.filter((b) => b.gelesen && (k === 'alle' || S.briefKategorie(b) === k))).map((b) => b.id);
+      const n = S.briefeLoeschen(s, ich, ids); melde(n + ' gelöscht. Gespeicherte bleiben.', true);
+    }),
     schreiben: (id) => { reiter = 'briefe'; briefAnsicht = briefFilter; zeichne(false); document.getElementById('brAn').value = id; document.getElementById('brBetreff').focus(); },
     blockieren: () => versuche(() => S.blockieren(s, ich, wert('blWen'), true), 'Blockiert.'),
     freigeben: (id) => versuche(() => S.blockieren(s, ich, id, false), 'Freigegeben.'),
@@ -2927,6 +3015,25 @@
       ${feinde.length ? `<div class="leise">Wird beschossen von: ${feinde.join(', ')}</div>` : ''}
       ${e.vorfeuer ? `<div class="leise">Vorfeuer: ${e.vorfeuer.map((v) => Math.round(v * 100) + ' %').join(' / ')} (3/2/1 Tick vorher)</div>` : ''}`;
   }
+  // Entwicklung: Fadenkreuz und Tooltip am nächsten Tick
+  document.addEventListener('mousemove', (ev) => {
+    const svg = ev.target.closest && ev.target.closest('svg.vdiag');
+    document.querySelectorAll('svg.vdiag .vhover:not([hidden])').forEach((g) => { if (g.ownerSVGElement !== svg) { g.setAttribute('hidden', ''); const tp = g.closest('.vkarte').querySelector('.vtipp'); tp.hidden = true; } });
+    if (!svg) return;
+    const pts = JSON.parse(svg.dataset.punkte);
+    const r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal;
+    const mx = (ev.clientX - r.left) / r.width * vb.width;
+    let best = pts[0]; for (const q of pts) if (Math.abs(q[0] - mx) < Math.abs(best[0] - mx)) best = q;
+    const g = svg.querySelector('.vhover'); g.removeAttribute('hidden');
+    g.querySelector('line').setAttribute('x1', best[0]); g.querySelector('line').setAttribute('x2', best[0]);
+    g.querySelector('circle').setAttribute('cx', best[0]); g.querySelector('circle').setAttribute('cy', best[1]);
+    const tp = svg.closest('.vkarte').querySelector('.vtipp');
+    tp.innerHTML = `<b>${zahl(Math.round(best[3]))}</b><span>${spielzeit(best[2])}</span>${best[4] ? `<span>${esc(best[4])}</span>` : ''}`;
+    tp.hidden = false;
+    const kr = svg.closest('.vkarte').getBoundingClientRect();
+    const px = r.left - kr.left + best[0] / vb.width * r.width, py = r.top - kr.top + best[1] / vb.height * r.height;
+    tp.style.left = Math.min(kr.width - 170, Math.max(4, px + 10)) + 'px'; tp.style.top = Math.max(4, py - 54) + 'px';
+  });
   document.addEventListener('mouseover', (ev) => {
     const el = ev.target.closest && ev.target.closest('[data-einheit]');
     let tipp = document.getElementById('tipp');
@@ -2940,7 +3047,9 @@
   });
   document.addEventListener('change', (ev) => {
     if (ev.target.id === 'kampfWahl') { kampfAnsicht.id = ev.target.value; kampfAnsicht.schritt = 0; kampfAnsicht.spielt = true; zeichne(false); }
-    if (ev.target.id === 'ichwahl') { ich = ev.target.value; forumThema = null; zeichne(false); }
+    if (ev.target.id === 'ichwahl') { ich = ev.target.value; forumThema = null; briefWahl.clear(); zeichne(false); }
+    if (ev.target.dataset.briefwahl) { if (ev.target.checked) briefWahl.add(ev.target.dataset.briefwahl); else briefWahl.delete(ev.target.dataset.briefwahl); zeichne(false); }
+    if (ev.target.dataset.briefalle) { const ids = [...document.querySelectorAll('[data-briefwahl]')].map((x) => x.dataset.briefwahl); for (const id of ids) { if (ev.target.checked) briefWahl.add(id); else briefWahl.delete(id); } zeichne(false); }
     if (ev.target.dataset.flotte) { zeigeFlottenInfo(); vorschauLeeren(); }
   });
   document.addEventListener('input', (ev) => {

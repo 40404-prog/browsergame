@@ -225,6 +225,21 @@ Lesarten:
 - Menü-Hinweise: „frei“ bei Konstruktion und Forschung, wenn nichts läuft und nichts
   vorgemerkt ist.
 
+## J. Nachrichten, Entwicklung (Lesarten, 04.12.2026)
+
+- Fertig-Nachrichten: für jede fertige Konstruktion, Forschung, jeden fertigen Einheiten-Auftrag
+  und jedes Galaxie- und Allianzgebäude eine Nachricht im Postfach.
+- Entwicklung: gezeigt werden Punkte, Ertrag je Tick (Metall plus Kristall nach Steuer),
+  Flottenwert (Rohstoffwert aller Schiffe, auch unterwegs), Geschützwert, Roboter, Ehre.
+  Jeder Tick wird gemerkt; ältere Ticks werden ausgedünnt, damit der Spielstand klein bleibt.
+- Postfach-Reiter: Briefe von Spielern, Kampfberichte, Scans, Fertig gebaut, Galaxie & Allianz
+  (Wahlen, Einladungen, Rundbriefe, Aufbauhilfe, Bonusgalaxien), Gespeichert, Gesendet.
+- Scans im Postfach: jeder eigene Scan kommt als bereits gelesene Nachricht mit Link zum
+  Bericht; ein abgewehrter Scan meldet sich beim Gescannten.
+- Speichern = ins eigene Logbuch: bleibt dauerhaft, fällt nicht aus der Speichergrenze für
+  Systemnachrichten und wird beim Sammel-Löschen übersprungen. Einzeln löschen geht trotzdem.
+- Gesendete Briefe: der Absender kann sie aus seinem Ausgang löschen, der Empfänger behält sie.
+
 ## E. Bewusst noch nicht im Prototyp
 
 Austritt und Ausschluss aus der Allianz, Verträge und Krieg, Allianzscanner und

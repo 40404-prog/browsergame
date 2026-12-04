@@ -743,6 +743,64 @@ pruefe('[N] Kampfvorschau nimmt nie die echten verdeckten Werte, nur Scan oder E
   assert.ok(v2.gekapert.metall <= 3 && v2.gekapert.kristall === 0);
 });
 
+pruefe('[N] Nachricht ins Postfach, wenn Konstruktion, Forschung, Einheiten oder Galaxiegebäude fertig sind', () => {
+  const { s, a } = zweiGalaxien();
+  a.metall = 1e9; a.kristall = 1e9;
+  const vor = (s.briefe || []).length;
+  S.baue(s, a.id, 'ikarus', 3);
+  for (let i = 0; i < C.EINHEITEN.ikarus.bauzeit; i++) S.tick(s);
+  const b = s.briefe.filter((x) => x.an === a.id && x.art === 'fertig');
+  assert.ok(b.some((x) => x.einheit === 'ikarus' && /3 Ikarus/.test(x.betreff)), 'Einheiten-Brief fehlt');
+  assert.ok(s.briefe.length > vor);
+  // Galaxiegebäude
+  const g = s.galaxien.find((x) => x.id === a.galaxie);
+  g.gebaeudeBau = { key: 'kommandozentrale', stufe: 1, fertig: s.tick + 1 };
+  S.tick(s);
+  assert.ok(s.briefe.some((x) => x.an === a.id && x.art === 'fertig' && x.gebaeude === 'kommandozentrale'));
+});
+
+pruefe('[N] Verlauf: jeder Tick wird gemerkt, alte Ticks ausgedünnt, Reihenfolge bleibt', () => {
+  const { s, a } = zweiGalaxien();
+  for (let i = 0; i < 30; i++) S.tick(s);
+  const v = S.verlauf(s, a.id);
+  assert.strictEqual(v.length, 30);
+  assert.strictEqual(v[29].tick, s.tick);
+  assert.strictEqual(v[29].punkte, S.punkte(s, a.id));
+  for (let i = 0; i < 1500; i++) S.tick(s);
+  const w = S.verlauf(s, a.id);
+  assert.ok(w.length <= 1200, 'zu lang: ' + w.length);
+  assert.strictEqual(w[0].tick, 1);
+  assert.strictEqual(w[w.length - 1].tick, s.tick);
+  for (let i = 1; i < w.length; i++) assert.ok(w[i].tick > w[i - 1].tick);
+});
+
+pruefe('[N] Nachrichten speichern und löschen; vorsortierte Reiter', () => {
+  const { s, a, b } = zweiGalaxien();
+  S.sendeBrief(s, b.id, a.id, 'Hallo', 'Text');
+  S.sendeBrief(s, b.id, a.id, 'Wichtig', 'Text');
+  const [w, h] = S.posteingang(s, a.id).filter((x) => x.von === b.id);
+  assert.strictEqual(S.briefKategorie(h), 'briefe');
+  S.briefSpeichern(s, a.id, w.id, true);
+  const n = S.briefeLoeschen(s, a.id, [w.id, h.id]);
+  assert.strictEqual(n, 1, 'gespeicherte wird übersprungen');
+  assert.ok(S.posteingang(s, a.id).some((x) => x.id === w.id));
+  assert.ok(!S.posteingang(s, a.id).some((x) => x.id === h.id));
+  // einzeln geht auch gespeichert
+  S.briefLoeschen(s, a.id, w.id);
+  assert.ok(!S.posteingang(s, a.id).some((x) => x.id === w.id));
+  // Gesendet: der Absender kann aus seinem Ausgang löschen
+  S.sendeBrief(s, a.id, b.id, 'Raus', 'x');
+  const r = S.postausgang(s, a.id)[0];
+  S.briefeLoeschen(s, a.id, [r.id]);
+  assert.strictEqual(S.postausgang(s, a.id).length, 0);
+  assert.ok(S.posteingang(s, b.id).some((x) => x.id === r.id), 'Empfänger behält ihn');
+  // Kategorien
+  assert.strictEqual(S.briefKategorie({ art: 'kampf' }), 'kampf');
+  assert.strictEqual(S.briefKategorie({ art: 'fertig' }), 'fertig');
+  assert.strictEqual(S.briefKategorie({ art: 'scan' }), 'scan');
+  assert.strictEqual(S.briefKategorie({ von: 'system', art: 'system' }), 'gemeinschaft');
+});
+
 pruefe('[Nuter-Wunsch] Galaxie-Forum: nur Mitglieder lesen und schreiben', () => {
   const { s, a, b } = zweiGalaxien();
   const bereich = 'galaxie:' + a.galaxie;

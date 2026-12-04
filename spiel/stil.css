@@ -808,3 +808,37 @@ nav .mpunkt.hat-neu:not(.n-leise) > span:first-child { color: #fff; font-weight:
 .an-feld span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .an-feld input { width: 76px; padding: 2px 4px; }
 .schnellflug .an-gitter { grid-template-columns: 1fr; }
+
+/* Entwicklung: Leistungssteigerung über die Zeit */
+.vraster { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.vkarte { position: relative; padding: 12px 14px 8px; border-radius: 12px; background: linear-gradient(160deg, #13203A, #0E1528); border: 1px solid var(--rand); }
+.vkopf { display: flex; gap: 10px; align-items: center; }
+.vkopf > svg.ic { width: 26px; height: 26px; flex-shrink: 0; color: var(--leise); }
+.vkopf small { display: block; color: var(--leise); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+.vkopf b { font-family: var(--titel); font-size: 20px; margin-right: 8px; } .vkopf em { font-style: normal; font-size: 12px; }
+.vdiag { width: 100%; height: auto; display: block; margin-top: 6px; }
+.vdiag .vg { stroke: var(--rand); stroke-width: 1; }
+.vdiag .va { fill: var(--leise); font-size: 10px; font-variant-numeric: tabular-nums; }
+.vdiag .vli { fill: none; stroke: var(--vf); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.vdiag .vfl { fill: var(--vf); opacity: .12; }
+.vdiag .vpt { fill: var(--vf); stroke: #0E1528; stroke-width: 2; }
+.vdiag .vkreuz { stroke: var(--leise); stroke-width: 1; stroke-dasharray: 3 3; }
+.vdiag .vfang { cursor: crosshair; }
+.vtipp { position: absolute; pointer-events: none; background: #0B1020; border: 1px solid var(--rand2); border-radius: 8px; padding: 5px 8px; font-size: 12px; min-width: 120px; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+.vtipp b { display: block; font-size: 14px; } .vtipp span { display: block; color: var(--leise); }
+.vmeilen { list-style: none; padding: 0; margin: 0; } .vmeilen li { padding: 3px 0; border-bottom: 1px solid var(--rand); }
+.vmeilen li svg.ic { width: 16px; height: 16px; vertical-align: -3px; }
+
+/* Postfach: vorsortierte Reiter, Auswahl, Speichern */
+.breiterleiste { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+.breiter { display: inline-flex; align-items: center; gap: 6px; }
+.breiter .bzahl { font-size: 11px; color: var(--leise); background: #0B1020; border-radius: 8px; padding: 0 6px; }
+.breiter.hatneu .bzahl { color: #06202B; background: var(--akzent); font-weight: 600; }
+.breiter.aktiv { background: #1C2C4D; border-color: var(--akzent); }
+.bleiste { gap: 8px; margin-bottom: 6px; } .bleiste button[disabled] { opacity: .45; cursor: default; }
+.btab td.bwahl { width: 26px; } .btab td.baktion { white-space: nowrap; text-align: right; width: 70px; }
+.btab tr.gewaehlt td { background: rgba(76,201,240,.08); }
+.btab .bsym svg.ic { width: 15px; height: 15px; vertical-align: -3px; }
+.btab button.gespeichert { color: var(--roboter); border-color: var(--roboter); }
+.btab a { color: var(--text); text-decoration: none; } .btab a:hover { color: var(--hell); text-decoration: underline; } .btab tr:not(.ungelesen) a { color: #C4CEE2; }
+.vdiag .vhover[hidden] { display: none; }
