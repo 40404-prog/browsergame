@@ -474,7 +474,7 @@
         : `<button data-a="zielwahl" data-w="${q.id}">Angreifen</button>`;
       return `<tr class="${q.id === ich ? 'ich' : ''}"><td>${gid}:${q.platz}</td><td class="z">${i + 1}</td>
         <td><b>${esc(q.name)}</b>${q.npc ? ' <span class="leise">(NPC)</span>' : ''}</td>
-        <td class="z">${zahl(S.punkte(s, q.id))}</td><td class="z">${q.roboter.metall + q.roboter.kristall}</td><td class="z">${zahl(S.macht(s, q.id))}</td>
+        <td class="z">${zahl(S.punkte(s, q.id))}</td><td class="z">${roboterSicht(q) ? roboterSicht(q).text : '<span class="leise" title="Erst scannen">?</span>'}</td><td class="z">${S.offenSichtbar(s, ich, q.id) ? zahl(S.macht(s, q.id)) : '<span class="leise" title="Nur in der eigenen Galaxie sichtbar">?</span>'}</td>
         <td>${flottenText(rein.filter((f) => f.auftrag === 'angriff'), (f) => f.besitzer) || '<span class="leise">–</span>'}</td>
         <td>${flottenText(rein.filter((f) => f.auftrag === 'verteidigung'), (f) => f.besitzer) || '<span class="leise">–</span>'}</td>
         <td>${flottenText(raus, (f) => f.ziel) || '<span class="leise">–</span>'}</td>
@@ -625,7 +625,7 @@
       inhalt = d.nachrichten.length ? `<table>${d.nachrichten.map((n) => `<tr><td class="leise">${n.tick}</td><td>${esc(n.text)}</td></tr>`).join('')}</table>` : '<p class="leise">Keine Nachrichten.</p>';
     }
     return `${kopf}<p>Genauigkeit <b class="${g >= 80 ? 'gut' : g >= 40 ? 'warn' : 'schlecht'}">${g} %</b> ${g < 100 ? '<span class="leise">(Zahlen können um bis zu ' + (100 - g) + ' % daneben liegen)</span>' : ''}</p>${inhalt}
-      <div class="zeile"><button data-a="scanteilen" data-w="${b.id}" title="Den Link in den Galaxie-Chat schreiben">Im Galaxie-Chat teilen</button>
+      <div class="zeile">${b.von !== ich ? `<button data-a="scanuebernehmen" data-w="${b.id}" class="an" title="Die Werte erscheinen dann in deiner Galaxieübersicht">In meine Übersicht einfügen</button>` : ''}<button data-a="scanteilen" data-w="${b.id}" title="Den Link in den Galaxie-Chat schreiben">Im Galaxie-Chat teilen</button>
         <button data-a="scankopieren" data-w="${b.id}" title="Link zum Einfügen in Chat, Brief oder Forum">Link kopieren</button> <code>${S.scanLink(b)}</code></div>`;
   }
 
@@ -858,7 +858,7 @@
     };
     const zeilen = liste.map((q, i) => {
       const ichSelbst = q.id === ich, gewaehlt = q.id === galWahl;
-      const rob = q.roboter.metall + q.roboter.kristall;
+      const rs = roboterSicht(q);
       const [hell, dunkel] = FARBEN[(Number(String(q.id).replace(/\D/g, '')) || i) % FARBEN.length];
       const angriffe = proZiel[q.id + 'angriff'] || [];
       const kampf = angriffe.some((w) => w.orbit), bedroht = angriffe.length > 0;
@@ -874,7 +874,8 @@
           <span class="gdot" style="background:radial-gradient(circle at 35% 30%, ${hell}, ${dunkel})"></span>
           <span class="gplatz">${q.platz}</span>
           <span class="gname">${esc(q.name)}${ichSelbst ? ' <small>(du)</small>' : ''}</span>
-          <span class="grob" title="Bergbauroboter">${ic('roboter')}${zahl(rob)}</span>
+          ${rs ? `<span class="grob${rs.scan ? ' gescannt' : ''}" title="${rs.scan ? 'Bergbauroboter laut Sektorscan von Tick ' + rs.scan.bericht.tick + ' (' + Math.round(rs.scan.bericht.genauigkeit * 100) + ' % genau)' : 'Bergbauroboter'}">${ic('roboter')}${rs.text}</span>`
+            : `<span class="grob blurzahl" data-a="blurscan" data-w="${q.id}|sektor" title="Unbekannt. Klicken: Sektorscan (${zahl(C.SCAN_KOSTEN.sektor)} Kristall)">${ic('roboter')}<i>8.888</i></span>`}
           <span class="gpunkte" title="Punkte">${zahl(S.punkte(s, q.id) / 1000)}k</span>
           <span class="gstatus">${status}</span>
         </div>
@@ -1025,6 +1026,103 @@
       <p class="leise klein">Nur deine Flotte gegen das Ziel, wie es heute steht; andere Angreifer sind nicht eingerechnet. <span class="platz">Lesart</span></p>`;
   }
 
+
+  // ---------------- Spielerinfos: offen in der eigenen Galaxie, sonst per Scan [N] ----------------
+  const SCAN_REIHE = ['sektor', 'einheiten', 'geschuetz', 'militaer', 'nachrichten'];
+  const SCAN_WAS = { sektor: 'Roboter, Punkte, Rohstoffe, Zahl der Schiffe und Geschütze', einheiten: 'Alle Schiffe nach Typ', geschuetz: 'Alle Geschütze nach Typ', militaer: 'Wo die Flotten sind und was drin ist', nachrichten: 'Die letzten Nachrichten des Spielers' };
+  const QUELLE = { eigen: 'dein Scan', eingefuegt: 'eingefügter Scan', datenbank: 'aus der Datenbank der Galaxie' };
+  let scanHilfe = null; // { ziel, typ, text, knoepfe }
+  // Echte Daten in derselben Form wie ein Scan (für die eigene Galaxie)
+  function offeneDaten(q, typ) {
+    const unterwegs = s.flotten.filter((f) => f.besitzer === q.id);
+    const schiffe = {};
+    for (const t of C.SCHIFFE) { const n = (q.einheiten[t] || 0) + unterwegs.reduce((a, f) => a + (f.einheiten[t] || 0), 0); if (n) schiffe[t] = n; }
+    const nur = (liste, o) => { const r = {}; for (const t of liste) if (o[t]) r[t] = o[t]; return r; };
+    if (typ === 'sektor') return { punkte: S.punkte(s, q.id), roboterMetall: q.roboter.metall, roboterKristall: q.roboter.kristall, schiffe: Object.values(schiffe).reduce((a, n) => a + n, 0), geschuetze: C.GESCHUETZE.reduce((a, t) => a + (q.einheiten[t] || 0), 0), metall: q.metall, kristall: q.kristall };
+    if (typ === 'einheiten') return { einheiten: schiffe };
+    if (typ === 'geschuetz') return { einheiten: nur(C.GESCHUETZE, q.einheiten) };
+    if (typ === 'militaer') return { flotten: [{ ort: 'Orbit (zu Hause)', einheiten: nur(C.SCHIFFE, q.einheiten) }, ...unterwegs.map((f) => ({ ort: (f.auftrag === 'angriff' ? 'Angriff auf ' : 'Verteidigung bei ') + s.spieler[f.ziel].name + ' (' + (f.status === 'hinflug' ? 'Hinflug' : f.status === 'im_ziel' ? 'im Ziel' : 'Rückflug') + ')', einheiten: f.einheiten }))] };
+    return { nachrichten: q.nachrichten.slice(0, 15) };
+  }
+  // Was weiß ich über q? { offen, scans: {typ: {bericht, quelle}} }
+  const wissen = (q) => ({ offen: S.offenSichtbar(s, ich, q.id), scans: S.offenSichtbar(s, ich, q.id) ? {} : S.bekannteScans(s, ich, q.id) });
+  // Roboterzahl, wie ich sie sehen darf
+  function roboterSicht(q, w = wissen(q)) {
+    if (w.offen) return { n: q.roboter.metall + q.roboter.kristall, text: zahl(q.roboter.metall + q.roboter.kristall) };
+    const sk = w.scans.sektor;
+    if (sk) return { n: sk.bericht.daten.roboterMetall + sk.bericht.daten.roboterKristall, text: '~' + zahl(sk.bericht.daten.roboterMetall + sk.bericht.daten.roboterKristall), scan: sk };
+    return null;
+  }
+  // Warum kann ich (noch) nicht scannen? '' = kann
+  function scanGrund(t) {
+    const p = s.spieler[ich];
+    if (!S.kannScan(p, t)) {
+      const namen = [...new Set(S.SCANS[t].tech.map((k) => T[k].name))];
+      return { text: `Für den ${S.SCANS[t].name} fehlt dir die Forschung ${namen.join(' oder ')}.`, tech: S.SCANS[t].tech[0] };
+    }
+    if (!(p.verstaerker > 0)) return { text: 'Du hast noch keine Scanverstärker. Ohne Verstärker kein Scan. Baue sie unter Aufklärung (sie brauchen die Forschung Sektorscan).', aufkl: true };
+    if (C.SCAN_KOSTEN[t] > p.kristall) return { text: `Ein ${S.SCANS[t].name} kostet ${zahl(C.SCAN_KOSTEN[t])} Kristall, du hast ${zahl(p.kristall)}.` };
+    return null;
+  }
+  function verschwommen(ziel, t, inhalt) {
+    return `<div class="blurfeld" data-a="blurscan" data-w="${ziel}|${t}" role="button" tabindex="0" title="Klicken: ${S.SCANS[t].name} starten (${zahl(C.SCAN_KOSTEN[t])} Kristall)">
+      <div class="blurinhalt" aria-hidden="true">${inhalt}</div>
+      <span class="blurknopf">${ic('scan')} ${S.SCANS[t].name} · ${zahl(C.SCAN_KOSTEN[t])} K</span></div>`;
+  }
+  // Platzhalter, die nichts verraten
+  const ATTRAPPE = () => ({
+    sektor: `<div class="sinfo-zahlen"><div><small>Roboter</small><b>88.888</b></div><div><small>Rohstoffe</small><b>888.888</b></div><div><small>Schiffe</small><b>8.888</b></div><div><small>Geschütze</small><b>888</b></div></div>`,
+    einheiten: `<div class="fschiffe">${['jason', 'odysseus', 'autolykos'].map((t) => `<span class="fschiff">${uic(t)}<b>888</b><small>Schiff</small></span>`).join('')}</div>`,
+    geschuetz: `<div class="fschiffe">${['hektor', 'achilles'].map((t) => `<span class="fschiff">${uic(t)}<b>888</b><small>Geschütz</small></span>`).join('')}</div>`,
+    militaer: '<p>Orbit: 888 Schiffe<br>Flotte 1: unterwegs, 888 Schiffe</p>',
+    nachrichten: '<p>Tick 88: Lorem ipsum dolor sit amet<br>Tick 88: consectetur adipiscing</p>',
+  });
+  function scanTeil(q, t, w) {
+    let d, fuss = '';
+    if (w.offen) d = offeneDaten(q, t);
+    else if (w.scans[t]) {
+      const { bericht: b, quelle } = w.scans[t];
+      d = b.daten;
+      const alter = s.tick - b.tick;
+      fuss = `<div class="sinfo-fuss">${Math.round(b.genauigkeit * 100)} % genau · ${alter ? 'vor ' + tickText(alter) : 'gerade eben'} · ${QUELLE[quelle]} <button class="mini" data-a="blurscan" data-w="${q.id}|${t}" title="Neu scannen (${zahl(C.SCAN_KOSTEN[t])} Kristall)">${ic('scan')} neu</button></div>`;
+    } else return verschwommen(q.id, t, ATTRAPPE()[t]);
+    const un = w.offen ? '' : '~';
+    let inhalt;
+    if (t === 'sektor') inhalt = `<div class="sinfo-zahlen">
+        <div><small>${ic('roboter', 'c-rob')} Roboter</small><b class="c-rob">${un}${zahl(d.roboterMetall + d.roboterKristall)}</b><em>${zahl(d.roboterMetall)} M · ${zahl(d.roboterKristall)} K</em></div>
+        <div><small>Rohstoffe</small><b>${un}${zahl(d.metall + d.kristall)}</b><em>${zahl(d.metall)} M · ${zahl(d.kristall)} K</em></div>
+        <div><small>Schiffe</small><b>${un}${zahl(d.schiffe)}</b></div><div><small>Geschütze</small><b>${un}${zahl(d.geschuetze)}</b></div></div>`;
+    else if (t === 'einheiten' || t === 'geschuetz') inhalt = schiffKacheln(d.einheiten).replace('keine Schiffe', t === 'geschuetz' ? 'keine Geschütze' : 'keine Schiffe');
+    else if (t === 'militaer') inhalt = d.flotten.map((f) => `<div class="sinfo-flotte"><small>${esc(f.ort)}</small>${schiffKacheln(f.einheiten)}</div>`).join('');
+    else inhalt = d.nachrichten.length ? `<ul class="sinfo-nachr">${d.nachrichten.slice(0, 5).map((n) => `<li><span class="leise">T${n.tick}</span> ${esc(n.text)}</li>`).join('')}</ul>` : '<p class="leise klein">Keine Nachrichten.</p>';
+    return inhalt + fuss;
+  }
+  function spielerInfo(q) {
+    if (q.id === ich) return '';
+    const w = wissen(q);
+    const hilfe = scanHilfe && scanHilfe.ziel === q.id ? `<div class="scanhilfe">${ic('scan')}<div><b>So kannst du scannen</b><p>${esc(scanHilfe.text)}</p>
+        <div class="zeile">${scanHilfe.tech ? `<button class="mini" data-a="techzeigen" data-w="${scanHilfe.tech}">${ic('t-labor')} Im Technologiebaum zeigen</button>` : ''}
+        ${scanHilfe.aufkl ? `<button class="mini" data-a="reiter" data-w="aufklaerung">${ic('scan')} Zur Aufklärung</button>` : ''}
+        <button class="mini" data-a="scanhilfezu">Schließen</button></div></div></div>` : '';
+    const teile = SCAN_REIHE.map((t) => `<div class="sinfo-teil"><div class="sinfo-kopf"><b>${w.offen ? { sektor: 'Überblick', einheiten: 'Schiffe', geschuetz: 'Geschütze', militaer: 'Flotten', nachrichten: 'Nachrichten' }[t] : S.SCANS[t].name}</b><small>${SCAN_WAS[t]}</small></div>${scanTeil(q, t, w)}</div>`).join('');
+    return `<div class="karte-box sinfo">
+      <span class="etikett">${ic(w.offen ? 'vert' : 'scan')} ${w.offen ? 'Eigene Galaxie: alles offen' : 'Fremder Spieler: sichtbar nach Scan'}</span>
+      ${hilfe}${teile}
+      ${w.offen ? '' : `<div class="zeile einfuegen"><input type="text" id="scanEin" placeholder="Scan-Link einfügen, z. B. [scan:sc12]"><button class="mini" data-a="scaneinfuegen">Einfügen</button></div>`}</div>`;
+  }
+  function blurScan(w) {
+    const [ziel, t] = w.split('|');
+    const grund = scanGrund(t);
+    galWahl = ziel;
+    if (grund) { scanHilfe = { ziel, typ: t, ...grund }; zeichne(); return; }
+    scanHilfe = null;
+    try {
+      const b = S.scanne(s, ich, ziel, t);
+      speichern(); zeichne();
+      melde(b.erfolg ? S.SCANS[t].name + ' fertig, Genauigkeit ' + Math.round(b.genauigkeit * 100) + ' %.' : 'Scan gescheitert: zu viele Blocker beim Ziel. Es weiß jetzt, dass du es warst.', b.erfolg);
+    } catch (e) { if (e.spielFehler) melde(e.message); else { console.error(e); melde('Interner Fehler: ' + e.message); } }
+  }
+
   function meineGalaxie() {
     const p = s.spieler[ich];
     if (!s.galaxien.some((g) => g.id === galAnsicht && !g.weg)) galAnsicht = p.galaxie;
@@ -1042,7 +1140,7 @@
     const q = s.spieler[galWahl];
     let karteWahl = '';
     if (q) {
-      const rob = q.roboter.metall + q.roboter.kristall;
+      const robSicht = roboterSicht(q);
       const rein = s.flotten.filter((f) => f.ziel === q.id && f.status !== 'rueckflug');
       const raus = s.flotten.filter((f) => f.besitzer === q.id);
       // Gebündelt: je Auftrag und Ankunft eine Zeile, eigene Flotten mit Rückruf-Knopf
@@ -1062,16 +1160,15 @@
       const gleich = q.galaxie === p.galaxie;
       const knoepfe = q.id === ich ? `<button data-a="reiter" data-w="planet" class="vert">Mein Planet</button><button data-a="reiter" data-w="bauen">Verteidigung bauen</button>`
         : `${gleich ? '' : `<button data-a="schnell" data-w="angriff|${q.id}" class="angr">${ic('angriff')} Angreifen</button>`}<button data-a="schnell" data-w="verteidigung|${q.id}" class="${gleich ? 'vert' : ''}">${ic('vert')} Verteidigen</button>
-           <button data-a="scanziel" data-w="${q.id}">${ic('scan')} Scannen</button> <button data-a="schreiben" data-w="${q.id}" title="Brief">${ic('brief')}</button> <button data-a="chatprivat" data-w="${q.id}" title="Privatchat">${ic('chat')}</button>
+           <button data-a="schreiben" data-w="${q.id}" title="Brief">${ic('brief')}</button> <button data-a="chatprivat" data-w="${q.id}" title="Privatchat">${ic('chat')}</button>
            ${!q.npc ? `<button data-a="werden" data-w="${q.id}" title="Diesen Testspieler übernehmen">${ic('person')}</button>` : ''}`;
       karteWahl = `<div class="karte-box">
         <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><h2 style="margin:0;font-size:18px">${esc(q.name)}</h2>
           <span class="leise klein">${q.galaxie}:${q.platz}${q.npc ? ' · NPC' : ''}${S.galaxieVon(s, q).kommandant === q.id ? ' · <span style="color:#E8E3B0">Kommandant</span>' : ''}</span></div>
-        <div><b class="titelschrift" style="font-size:22px;color:#FFE08A">${zahl(rob)}</b> <span class="leise">Bergbauroboter</span> · <span class="leise">${zahl(S.punkte(s, q.id))} Punkte</span></div>
+        <div>${robSicht ? `<b class="titelschrift" style="font-size:22px;color:#FFE08A">${robSicht.text}</b>` : `<b class="titelschrift blurzahl" data-a="blurscan" data-w="${q.id}|sektor" title="Klicken: Sektorscan">88.888</b>`} <span class="leise">Bergbauroboter</span> · <span class="leise">${zahl(S.punkte(s, q.id))} Punkte</span></div>
         <div class="klein">${lage}</div>
         <div class="zeile">${knoepfe}</div>
-        ${q.id !== ich ? `<div class="zeile">${scanKnoepfe(q.id)}</div>` : ''}
-        <div class="leise" style="font-size:11px">${gleich ? 'Eigene Galaxie: nur verteidigen, nicht angreifen.' : 'Fremde Galaxie: angreifen oder verteidigen.'}</div></div>`;
+        <div class="leise" style="font-size:11px">${gleich ? 'Eigene Galaxie: nur verteidigen, nicht angreifen.' : 'Fremde Galaxie: angreifen oder verteidigen.'}</div></div>${spielerInfo(q)}`;
     }
     const nAngr = s.flotten.filter((f) => f.auftrag === 'angriff' && f.status !== 'rueckflug' && s.spieler[f.ziel].galaxie === g.id).length;
     return `<div class="galaxie2d">
@@ -1488,7 +1585,7 @@
     // fremde Galaxien zuerst, die eigene zuletzt
     const gruppen = [...s.galaxien].sort((x, y) => (x.id === p.galaxie) - (y.id === p.galaxie)).map((g) => {
       const opts = S.mitglieder(s, g.id).filter((q) => q.id !== ich).map((q) =>
-        `<option value="${q.id}">${esc(q.name)}${q.npc ? ' (NPC)' : ''} – ${zahl(S.punkte(s, q.id))} Punkte – ${q.roboter.metall + q.roboter.kristall} Roboter${g.id === p.galaxie ? ' – nur verteidigen' : ''}</option>`).join('');
+        `<option value="${q.id}">${esc(q.name)}${q.npc ? ' (NPC)' : ''} – ${zahl(S.punkte(s, q.id))} Punkte – ${roboterSicht(q) ? roboterSicht(q).text : '?'} Roboter${g.id === p.galaxie ? ' – nur verteidigen' : ''}</option>`).join('');
       return opts ? `<optgroup label="${esc(g.name)}${g.id === p.galaxie ? ' (deine Galaxie)' : ''}">${opts}</optgroup>` : '';
     }).join('');
     const schiffe = C.SCHIFFE.filter((t) => p.einheiten[t] > 0).map((t) => `<tr><td>${E[t].name} <span class="leise">${E[t].art}</span></td><td class="z">${zahl(p.einheiten[t])}</td>
@@ -2209,6 +2306,11 @@
     galeigene: () => { galAnsicht = s.spieler[ich].galaxie; galWahl = ich; zeichne(false); },
     galzeige: (w) => { galAnsicht = Number(w); reiter = 'meinegalaxie'; zeichne(false); },
     galwahl: (id) => { galWahl = id; zeichne(); },
+    blurscan: (w) => blurScan(w),
+    scanhilfezu: () => { scanHilfe = null; zeichne(); },
+    techzeigen: (k) => { techWahl = k; reiter = 'techbaum'; zeichne(false); },
+    scaneinfuegen: () => versuche(() => { const b = S.scanEinfuegen(s, ich, wert('scanEin')); galAnsicht = s.spieler[b.ziel].galaxie; galWahl = b.ziel; reiter = 'meinegalaxie'; }, 'Scan eingefügt.'),
+    scanuebernehmen: (id) => versuche(() => { const b = S.scanEinfuegen(s, ich, id); galAnsicht = s.spieler[b.ziel].galaxie; galWahl = b.ziel; reiter = 'meinegalaxie'; }, 'Scan in deine Galaxieübersicht übernommen.'),
     kampfschritt: (w) => {
       const k = gewaehlterKampf(); if (!k) return;
       const n = k.teile.length;

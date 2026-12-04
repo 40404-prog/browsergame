@@ -1582,6 +1582,37 @@
     return l.find((b) => b.erfolg) || null;
   }
 
+  // [N] Spielerinfos: eigene Galaxie offen, fremde erst nach Scan oder eingefügtem Scan.
+  const offenSichtbar = (s, id, ziel) => id === ziel || (s.spieler[id] && s.spieler[ziel] && s.spieler[id].galaxie === s.spieler[ziel].galaxie);
+  // [N] Einen geteilten Scan (Link [scan:…]) in die eigene Übersicht einfügen.
+  function scanEinfuegen(s, id, text) {
+    const m = String(text || '').match(/sc\d+/);
+    if (!m) fehler('Das ist kein Scan-Link. Er sieht so aus: [scan:sc123]');
+    const b = scanNachId(s, m[0]);
+    if (!b) fehler('Diesen Scan gibt es nicht mehr.');
+    if (!b.erfolg) fehler('Dieser Scan ist gescheitert und zeigt nichts.');
+    if (!s.eingefuegt) s.eingefuegt = {};
+    const l = s.eingefuegt[id] || (s.eingefuegt[id] = []);
+    if (!l.includes(b.id)) l.push(b.id);
+    return b;
+  }
+  // Neuester bekannter Scan je Scanart: eigene, eingefügte und, mit der Interstellaren
+  // Datenbank, die der Galaxiemitglieder. Ergebnis { typ: { bericht, quelle } }
+  function bekannteScans(s, id, ziel) {
+    const sp = s.spieler[id];
+    const raus = {};
+    const nimm = (b, quelle) => {
+      if (!b || !b.erfolg || b.ziel !== ziel) return;
+      const alt = raus[b.typ];
+      if (!alt || b.tick > alt.bericht.tick || (b.tick === alt.bericht.tick && quelle === 'eigen')) raus[b.typ] = { bericht: b, quelle };
+    };
+    const von = (qid, quelle) => { for (const l of Object.values((((s.scans || {})[qid] || {})[ziel]) || {})) for (const b of l) nimm(b, quelle); };
+    von(id, 'eigen');
+    for (const sid of ((s.eingefuegt || {})[id] || [])) nimm(scanNachId(s, sid), 'eingefuegt');
+    if (sp && gebaeudeStufe(galaxieVon(s, sp), 'datenbank')) for (const q of mitglieder(s, sp.galaxie)) if (q.id !== id) von(q.id, 'datenbank');
+    return raus;
+  }
+
   // Liste mehrerer Verlust-Objekte als Text
   function einheitenListe(liste) {
     const o = {};
@@ -1837,7 +1868,7 @@
     baue, sendeFlotte, rueckruf, mitglieder, galaxieVon, globalerDurchschnitt, istNeuling, kosten,
     einkommen, techStatus, erfuellt, starteTech, brichAb, allesFreischalten, einheitForschung, macht,
     vormerken, ausSchlange, kampfVorschau, forum, forumDarf, forumThema, forumAntwort, forumBewerten,
-    SCANS, kannScan, blockerVon, genauigkeit, baueAufklaerung, scanne, letzterScan, scanLink, scanNachId,
+    SCANS, kannScan, blockerVon, genauigkeit, baueAufklaerung, scanne, letzterScan, scanLink, scanNachId, offenSichtbar, scanEinfuegen, bekannteScans,
     sendeBrief, berichtNachId, posteingang, postausgang, briefLesen, briefLoeschen,
     blockieren, blockiert, privatKanal, chatDarf, chatLesen, chatSchreiben, privatChats,
     waehle, kommandantErmitteln, istKommandant, setzeTestKommandant, setzeSteuer, galaxieBaut, stimmeAusschluss, setzeInaktiv,

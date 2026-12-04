@@ -605,3 +605,28 @@ svg.ic.portrait-gross { width: 96px; height: 96px; color: #9FB4D6; background: #
 .fanflug > svg.ic { width: 20px; height: 20px; flex-shrink: 0; } .fanflug > div { flex: 1; }
 .fanflug.angr { border-color: #6A2A30; } .fanflug.angr > svg.ic { color: #FF6B6B; } .fanflug.vert > svg.ic { color: var(--vert); }
 details.karte-box > summary { cursor: pointer; }
+
+/* Spielerinfos per Scan [N] */
+.sinfo { display: flex; flex-direction: column; gap: 10px; }
+.sinfo-teil { border-top: 1px solid var(--rand); padding-top: 8px; }
+.sinfo-kopf { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; margin-bottom: 6px; }
+.sinfo-kopf small { color: var(--leise); font-size: 11px; text-align: right; }
+.sinfo-zahlen { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; }
+.sinfo-zahlen small { display: block; color: var(--leise); font-size: 11px; } .sinfo-zahlen small svg.ic { width: 12px; height: 12px; vertical-align: -2px; }
+.sinfo-zahlen b { font-family: var(--titel); font-size: 17px; } .sinfo-zahlen em { display: block; font-style: normal; font-size: 11px; color: var(--leise); }
+.sinfo-flotte small { color: var(--leise); font-size: 11px; display: block; margin: 4px 0 2px; }
+.sinfo-nachr { margin: 0; padding-left: 16px; font-size: 12px; }
+.sinfo-fuss { margin-top: 6px; font-size: 11px; color: var(--leise); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.sinfo .fschiff { padding: 2px 8px 2px 4px; } .sinfo .fschiff svg.ic { width: 20px; height: 20px; }
+.blurfeld { position: relative; cursor: pointer; border-radius: 8px; overflow: hidden; min-height: 48px; }
+.blurinhalt { filter: blur(6px); opacity: .55; pointer-events: none; user-select: none; }
+.blurknopf { position: absolute; inset: 0; margin: auto; height: fit-content; width: fit-content; padding: 5px 12px; border-radius: 16px; background: rgba(11,16,32,.85); border: 1px solid #2A5A70; color: #9FDDF5; font-size: 12px; font-weight: 600; display: inline-flex; gap: 6px; align-items: center; }
+.blurknopf svg.ic { width: 14px; height: 14px; }
+.blurfeld:hover .blurknopf { border-color: #9FDDF5; box-shadow: 0 0 12px rgba(159,221,245,.35); }
+.blurzahl { filter: blur(5px); cursor: pointer; user-select: none; }
+.blurzahl:hover { filter: blur(3px); }
+.grob.blurzahl { filter: none; } .grob.blurzahl i { filter: blur(4px); font-style: normal; } .grob.blurzahl:hover i { filter: blur(2px); }
+.grob.gescannt { color: #CFE3F2; }
+.scanhilfe { display: flex; gap: 10px; padding: 10px 12px; border-radius: 10px; background: #13233A; border: 1px solid #2A5A70; }
+.scanhilfe > svg.ic { width: 22px; height: 22px; color: #9FDDF5; flex-shrink: 0; } .scanhilfe p { margin: 4px 0 8px; font-size: 13px; }
+.einfuegen input { flex: 1; min-width: 0; }
