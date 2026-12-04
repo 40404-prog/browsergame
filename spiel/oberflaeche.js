@@ -705,32 +705,61 @@
     }).join('')}</span> `;
   }
 
-  // Ein Scanbericht als HTML
+  // Ein Scanbericht als Dossier: Kopf mit Ziel und Genauigkeit, Reiter je Scanart, Inhalt als Kacheln
+  const SCAN_SYM = { sektor: 'scan', einheiten: 'u-jason', geschuetz: 'u-hektor', militaer: 'flotte', nachrichten: 'brief' };
+  function genauRing(g) {
+    const u = 2 * Math.PI * 26, f = g >= 0.8 ? '#6FD6A8' : g >= 0.4 ? '#F5C542' : '#FF6B6B';
+    return `<svg class="gring" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="#22304F" stroke-width="7"/>
+      <circle cx="32" cy="32" r="26" fill="none" stroke="${f}" stroke-width="7" stroke-dasharray="${(u * g).toFixed(1)} ${u.toFixed(1)}" transform="rotate(-90 32 32)" stroke-linecap="round"/>
+      <text x="32" y="37" text-anchor="middle" fill="${f}">${Math.round(g * 100)}%</text></svg>`;
+  }
   function scanBerichtHtml(b) {
     const zp = s.spieler[b.ziel];
-    const kopf = `<span class="etikett">${S.SCANS[b.typ].name} von ${personName(b.von)} · ${spielzeit(b.tick)}</span>
-      <h2>${esc(zp ? zp.name : '?')} ${zp ? `<span class="leise">(${zp.galaxie}:${zp.platz})</span>` : ''}</h2>`;
-    if (!b.erfolg) return `${kopf}<p class="schlecht"><b>Gescheitert.</b> Die Scanblocker des Ziels waren mindestens so viele wie deine Verstärker. Das Ziel weiß, dass du es versucht hast.</p>`;
-    const g = Math.round(b.genauigkeit * 100);
+    // Reiter: neuester Scan je Art für dieses Ziel (eigene, eingefügte, Datenbank)
+    const bekannt = zp ? S.bekannteScans(s, ich, b.ziel) : {};
+    const eigeneLetzte = {};
+    for (const t of Object.keys(S.SCANS)) { const l = (((s.scans || {})[ich] || {})[b.ziel] || {})[t] || []; if (l[0]) eigeneLetzte[t] = l[0]; }
+    const reiterHtml = Object.keys(S.SCANS).map((t) => {
+      const x = t === b.typ ? b : (bekannt[t] && bekannt[t].bericht) || eigeneLetzte[t];
+      const an = t === b.typ;
+      if (x) return `<button class="sreiter${an ? ' aktiv' : ''}${x.erfolg ? '' : ' fehl'}" data-a="scanzeigen" data-w="${x.id}">${ic(SCAN_SYM[t])} ${S.SCANS[t].name}<small>${x.erfolg ? (s.tick - x.tick ? 'vor ' + (s.tick - x.tick) + ' T' : 'neu') : 'gescheitert'}</small></button>`;
+      const grund = scanGrund(t);
+      return `<button class="sreiter leer" data-a="scan" data-w="${b.ziel}|${t}" ${grund ? `disabled title="${esc(grund.text)}"` : `title="Jetzt scannen (${zahl(C.SCAN_KOSTEN[t])} Kristall)"`}>${ic(SCAN_SYM[t])} ${S.SCANS[t].name}<small>${grund ? 'gesperrt' : '+ scannen'}</small></button>`;
+    }).join('');
+    const kopf = `<div class="dossier-kopf">
+        ${b.erfolg ? genauRing(b.genauigkeit) : `<div class="gring fehl">✗</div>`}
+        <div class="dk-text"><span class="etikett">${ic(SCAN_SYM[b.typ])} ${S.SCANS[b.typ].name} · ${spielzeit(b.tick)} · von ${personName(b.von)}</span>
+          <h2>${esc(zp ? zp.name : '?')} ${zp ? `<span class="leise">${zp.galaxie}:${zp.platz}${zp.npc ? ' · NPC' : ''}</span>` : ''}</h2>
+          ${b.erfolg ? `<small class="leise">${b.genauigkeit < 1 ? 'Zahlen können um bis zu ' + Math.round((1 - b.genauigkeit) * 100) + ' % daneben liegen.' : 'Alle Zahlen genau.'}</small>` : ''}</div>
+        ${zp ? `<div class="dk-knoepfe"><button class="mini" data-a="galspieler" data-w="${zp.id}">${ic('galaxie')} In der Galaxie zeigen</button>
+          ${zp.galaxie !== s.spieler[ich].galaxie ? `<button class="mini angr" data-a="schnell" data-w="angriff|${zp.id}">${ic('angriff')} Angreifen</button>` : ''}</div>` : ''}
+      </div><div class="sreiterleiste">${reiterHtml}</div>`;
+    if (!b.erfolg) return `${kopf}<div class="scanfehl">${ic('blocker')}<div><b>Gescheitert.</b><p>Die Scanblocker des Ziels waren mindestens so viele wie deine Verstärker. Das Ziel weiß jetzt, dass du es versucht hast. Mehr Verstärker helfen.</p></div></div>`;
     const d = b.daten;
+    const wert = (o) => Object.entries(o || {}).reduce((a, [t, n]) => a + n * (E[t].kosten.metall + E[t].kosten.kristall), 0);
     let inhalt = '';
-    const einh = (o) => Object.entries(o).map(([t, n]) => `<tr><td>${E[t].name} <span class="leise">${E[t].art}</span></td><td class="z"><b>${zahl(n)}</b></td></tr>`).join('') || '<tr><td class="leise">nichts</td></tr>';
     if (b.typ === 'sektor') {
-      inhalt = `<div class="bilanz">
-        <div><span class="etikett">🤖 Bergbauroboter</span><b class="gross-wert">${zahl(d.roboterMetall + d.roboterKristall)}</b><span class="leise klein">${zahl(d.roboterMetall)} Metall · ${zahl(d.roboterKristall)} Kristall</span></div>
-        <div><span class="etikett">Punkte</span><b class="gross-wert">${zahl(d.punkte)}</b></div>
-        <div><span class="etikett">Schiffe</span><b class="gross-wert">${zahl(d.schiffe)}</b></div>
-        <div><span class="etikett">Geschütze</span><b class="gross-wert">${zahl(d.geschuetze)}</b></div>
-        <div><span class="etikett">Rohstoffe</span><b class="gross-wert">${zahl(d.metall + d.kristall)}</b><span class="leise klein">${zahl(d.metall)} M · ${zahl(d.kristall)} K</span></div></div>`;
+      const kachel = (sym, cls, wort, w, unter) => `<div class="skachel ${cls}">${ic(sym)}<div><small>${wort}</small><b>${zahl(w)}</b>${unter ? `<em>${unter}</em>` : ''}</div></div>`;
+      inhalt = `<div class="skacheln">
+        ${kachel('roboter', 'rob', 'Bergbauroboter', d.roboterMetall + d.roboterKristall, `${zahl(d.roboterMetall)} Metall · ${zahl(d.roboterKristall)} Kristall`)}
+        ${kachel('punkte', '', 'Punkte', d.punkte)}
+        ${kachel('flotte', 'schiff', 'Schiffe', d.schiffe, 'alle, auch unterwegs')}
+        ${kachel('vert', 'gesch', 'Geschütze', d.geschuetze)}
+        ${kachel('metall', 'res', 'Rohstoffe', d.metall + d.kristall, `${zahl(d.metall)} Metall · ${zahl(d.kristall)} Kristall`)}</div>`;
     } else if (b.typ === 'einheiten' || b.typ === 'geschuetz') {
-      inhalt = `<table>${einh(d.einheiten)}</table>`;
+      const n = Object.values(d.einheiten).reduce((a, x) => a + x, 0);
+      inhalt = `<div class="ssumme"><b>${zahl(n)}</b> ${b.typ === 'geschuetz' ? 'Geschütze' : 'Schiffe'} · Wert etwa <b>${zahl(wert(d.einheiten))}</b></div>
+        <div class="sgross">${schiffKacheln(d.einheiten).replace('keine Schiffe', b.typ === 'geschuetz' ? 'keine Geschütze' : 'keine Schiffe')}</div>`;
     } else if (b.typ === 'militaer') {
-      inhalt = d.flotten.map((f) => `<h3>${esc(f.ort)}</h3><table>${einh(f.einheiten)}</table>`).join('');
+      inhalt = `<div class="sflotten">${d.flotten.map((f, i) => {
+        const angr = /^Angriff/.test(f.ort), vert = /^Verteidigung/.test(f.ort);
+        return `<div class="fkarte ${i === 0 ? 'heim' : angr ? 'angr' : vert ? 'vert' : 'rueck'}"><div class="fkopf">${ic(i === 0 ? 'planet' : angr ? 'angriff' : vert ? 'vert' : 'flotte')}<div><b>${esc(f.ort)}</b><small>${zahl(Object.values(f.einheiten).reduce((a, x) => a + x, 0))} Schiffe · Wert etwa ${zahl(wert(f.einheiten))}</small></div></div>${schiffKacheln(f.einheiten)}</div>`;
+      }).join('')}</div>`;
     } else {
-      inhalt = d.nachrichten.length ? `<table>${d.nachrichten.map((n) => `<tr><td class="leise">${n.tick}</td><td>${esc(n.text)}</td></tr>`).join('')}</table>` : '<p class="leise">Keine Nachrichten.</p>';
+      inhalt = d.nachrichten.length ? `<ul class="snachr">${d.nachrichten.map((n) => `<li><span class="stick">Tick ${n.tick}</span><span>${esc(n.text)}</span></li>`).join('')}</ul>` : '<p class="leise">Keine Nachrichten.</p>';
     }
-    return `${kopf}<p>Genauigkeit <b class="${g >= 80 ? 'gut' : g >= 40 ? 'warn' : 'schlecht'}">${g} %</b> ${g < 100 ? '<span class="leise">(Zahlen können um bis zu ' + (100 - g) + ' % daneben liegen)</span>' : ''}</p>${inhalt}
-      <div class="zeile">${b.von !== ich ? `<button data-a="scanuebernehmen" data-w="${b.id}" class="an" title="Die Werte erscheinen dann in deiner Galaxieübersicht">In meine Übersicht einfügen</button>` : ''}<button data-a="scanteilen" data-w="${b.id}" title="Den Link in den Galaxie-Chat schreiben">Im Galaxie-Chat teilen</button>
+    return `${kopf}<div class="dossier-inhalt">${inhalt}</div>
+      <div class="dossier-fuss">${b.von !== ich ? `<button data-a="scanuebernehmen" data-w="${b.id}" class="an" title="Die Werte erscheinen dann in deiner Galaxieübersicht">In meine Übersicht einfügen</button>` : ''}<button data-a="scanteilen" data-w="${b.id}" title="Den Link in den Galaxie-Chat schreiben">${ic('chat')} Im Galaxie-Chat teilen</button>
         <button data-a="scankopieren" data-w="${b.id}" title="Link zum Einfügen in Chat, Brief oder Forum">Link kopieren</button> <code>${S.scanLink(b)}</code></div>`;
   }
 
@@ -742,9 +771,10 @@
     const vk = C.VERSTAERKER_KOSTEN, bk = C.BLOCKER_KOSTEN;
     const typen = Object.keys(S.SCANS);
     const scanZeilen = typen.map((t) => {
-      const ok = S.kannScan(p, t);
-      const grund = !ok ? 'Forschung fehlt: ' + S.SCANS[t].tech.map((k) => T[k].name).filter((x, i, a) => a.indexOf(x) === i).join(' oder ') : !(p.verstaerker > 0) ? 'Erst Verstärker bauen' : C.SCAN_KOSTEN[t] > p.kristall ? 'Zu wenig Kristall' : '';
-      return `<button data-a="scanform" data-w="${t}" ${grund ? 'disabled' : ''} title="${esc(grund || zahl(C.SCAN_KOSTEN[t]) + ' Kristall')}">${S.SCANS[t].kurz} · ${S.SCANS[t].name} <span class="leise">${zahl(C.SCAN_KOSTEN[t])} K</span></button>`;
+      const grund = scanGrund(t);
+      return `<button class="scankarte${grund ? ' zu' : ''}" data-a="scanform" data-w="${t}" ${grund ? `disabled title="${esc(grund.text)}"` : ''}>
+        <span class="sk-sym">${ic(SCAN_SYM[t])}</span><b>${S.SCANS[t].name}</b><small>${SCAN_WAS[t]}</small>
+        <span class="sk-preis">${grund ? (S.kannScan(p, t) ? (p.verstaerker > 0 ? 'zu wenig Kristall' : 'erst Verstärker bauen') : 'Forschung fehlt') : zahl(C.SCAN_KOSTEN[t]) + ' Kristall'}</span></button>`;
     }).join('');
     const offen = scanAnsicht ? S.scanNachId(s, scanAnsicht) : null;
     // [GN] Interstellare Datenbank: Scans aller Mitglieder für die ganze Galaxie
@@ -762,7 +792,7 @@
         const l = zu[t] || [];
         if (!l.length) return '<td class="leise">–</td>';
         const neu = l[0];
-        return `<td><button data-a="scanzeigen" data-w="${neu.id}" class="mini ${neu.erfolg ? 'hat' : 'fehl'}">${neu.erfolg ? Math.round(neu.genauigkeit * 100) + ' %' : '✗'} · T${neu.tick}</button>
+        return `<td><button data-a="scanzeigen" data-w="${neu.id}" class="dbchip ${neu.erfolg ? 'hat' : 'fehl'}${scanAnsicht === neu.id ? ' aktiv' : ''}" title="Tick ${neu.tick}">${neu.erfolg ? Math.round(neu.genauigkeit * 100) + ' %' : '✗'}<small>${s.tick - neu.tick ? 'vor ' + (s.tick - neu.tick) + ' T' : 'neu'}</small></button>
           ${l.length > 1 ? `<details class="klein"><summary>${l.length - 1} ältere</summary>${l.slice(1).map((x) => `<button data-a="scanzeigen" data-w="${x.id}" class="mini">T${x.tick}</button>`).join(' ')}</details>` : ''}</td>`;
       }).join('');
       return `<tr><td><b>${esc(zp ? zp.name : '?')}</b> <span class="leise">${zp ? zp.galaxie + ':' + zp.platz : ''}</span></td>${zellen}</tr>`;
@@ -780,8 +810,34 @@
     }).join('');
     return `<div class="bereich" style="--farbe:#A8E0C8">
       ${bereichKopf('scan', 'Aufklärung', 'Sieh, was der Gegner hat, und verstecke, was du hast')}
-      <div class="scan-held">
-        <div class="radar"><svg viewBox="0 0 280 280" role="img" aria-label="Radar">
+      <h2 class="schritt"><span>1</span> Ziel wählen und scannen</h2>
+      <div class="karte-box scanwahl">
+        <div class="zeile"><label>Ziel <select id="scZiel">${spielerOptionen(scanAnsicht && S.scanNachId(s, scanAnsicht) ? S.scanNachId(s, scanAnsicht).ziel : undefined)}</select></label>
+          <span class="leise klein">Schneller: in der Galaxieübersicht auf ein verschwommenes Feld klicken.</span></div>
+        <div class="scankarten">${scanZeilen}</div>
+        <p class="leise klein">Kosten [GN] in Kristall. Ein gescheiterter Scan kostet auch, und das Ziel erfährt, wer es war.</p></div>
+      <h2 class="schritt"><span>2</span> Ergebnis</h2>
+      ${offen ? `<div class="karte-box dossier" id="scanBericht">${scanBerichtHtml(offen)}</div>` : '<div class="karte-box"><p class="leise">Noch kein Scan ausgewählt. Scanne oben ein Ziel oder öffne unten einen gespeicherten Scan.</p></div>'}
+      <h2 class="schritt"><span>3</span> Deine Ausrüstung</h2>
+      <div class="ausruestung">
+        <div class="karte-box auf-karte verst"><span class="etikett">${ic('scan')} Scanverstärker</span>
+          <b class="gross-wert c-scan">${zahl(V)}</b>
+          ${p.tech.sektorscan ? `<div class="zeile"><input type="number" id="aufV" min="1" value="10"><button data-a="aufbau" data-w="verstaerker" class="scan">${ic('scan')} Bauen</button></div>
+            <p class="leise klein">Je ${zahl(vk.metall)} Metall und ${zahl(vk.kristall)} Kristall, sofort fertig. <span class="platz">Platzhalter</span></p>`
+            : `<p class="warn">Braucht die Forschung Sektorscan.</p><button class="mini" data-a="techzeigen" data-w="sektorscan">${ic('t-labor')} Im Technologiebaum zeigen</button>`}</div>
+        <div class="karte-box auf-karte block"><span class="etikett">${ic('blocker')} Scanblocker (dein Scanschutz)</span>
+          <b class="gross-wert c-vert">${zahl(B)}</b><span class="leise klein">${zahl(p.blocker || 0)} eigene${anteil ? ' + ' + zahl(anteil) + ' Anteil der Galaxie' : ''}</span>
+          ${p.tech.stoerfelder ? `<div class="zeile"><input type="number" id="aufB" min="1" value="10"><button data-a="aufbau" data-w="blocker" class="vert">${ic('blocker')} Bauen</button></div>`
+            : `<p class="warn">Braucht die Forschung Optoelektrische Störfelder.</p><button class="mini" data-a="techzeigen" data-w="stoerfelder">${ic('t-labor')} Im Technologiebaum zeigen</button>`}
+          <p class="leise klein">Je ${zahl(bk.metall)} Metall und ${zahl(bk.kristall)} Kristall. <span class="platz">Platzhalter</span> Die Galaxie kann aus der Kasse Blocker für alle bauen (${zahl(g.blocker || 0)} gebaut).</p></div>
+        <div class="karte-box genau">
+          <span class="etikett">So genau wird dein Scan</span>
+          <div class="genau-zahl ${V && gen > 0 ? '' : 'schlecht'}">${V ? Math.round(gen * 100) + ' %' : '–'}</div>
+          <div class="genau-balken"><i style="width:${Math.round(gen * 100)}%"></i></div>
+          <label class="klein">Geschätzte Blocker des Ziels: <b id="aufSchaetzWert">${zahl(schaetz)}</b>
+            <input type="range" id="aufSchaetz" min="0" max="${Math.max(V * 2, 10)}" value="${schaetz}" style="width:100%"></label>
+          <p class="klein" style="margin:0">Genauigkeit = (Verstärker − Blocker) ÷ Verstärker. ${V ? `Ab <b>${zahl(V)}</b> Blockern beim Ziel scheitert dein Scan.` : 'Ohne Verstärker kein Scan.'}</p></div>
+        <div class="radar klein-radar"><svg viewBox="0 0 280 280" role="img" aria-label="Radar">
           <defs><linearGradient id="sweepG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#A8E0C8" stop-opacity="0"/><stop offset="1" stop-color="#A8E0C8" stop-opacity=".45"/></linearGradient></defs>
           <circle cx="140" cy="140" r="130" fill="#0A1A1C" stroke="#2A5A50"/>
           ${[95, 62, 30].map((r) => `<circle cx="140" cy="140" r="${r}" fill="none" stroke="#2A5A50" stroke-dasharray="3 5"/>`).join('')}
@@ -789,35 +845,10 @@
           <g class="sweep"><path d="M140 140 L140 10 A130 130 0 0 1 252.6 75 Z" fill="url(#sweepG)"/></g>
           ${punkte}
           <circle cx="140" cy="140" r="6" fill="#4CC9F0"/></svg>
-          <span class="leise klein">Punkte = gescannte Spieler (grün geglückt, rot gescheitert), nahe der Mitte = frischer Scan</span></div>
-        <div class="genau">
-          <span class="etikett">So genau wird dein Scan</span>
-          <div class="genau-zahl ${V && gen > 0 ? '' : 'schlecht'}">${V ? Math.round(gen * 100) + ' %' : '–'}</div>
-          <div class="genau-balken"><i style="width:${Math.round(gen * 100)}%"></i></div>
-          <label class="klein">Geschätzte Blocker des Ziels: <b id="aufSchaetzWert">${zahl(schaetz)}</b>
-            <input type="range" id="aufSchaetz" min="0" max="${Math.max(V * 2, 10)}" value="${schaetz}" style="width:100%"></label>
-          <p class="klein" style="margin:0">Genauigkeit = (Verstärker − Blocker) ÷ Verstärker. Mit <b>${zahl(V)}</b> Verstärkern ${V ? `scheitert dein Scan ab <b>${zahl(V)}</b> Blockern beim Ziel, und das Ziel erfährt, dass du es warst.` : 'kannst du noch nicht scannen.'}</p>
-        </div>
+          <span class="leise klein">Gescannte Spieler: grün geglückt, rot gescheitert, nahe der Mitte = frisch</span></div>
       </div>
-      <div class="raster">
-        <div class="karte-box auf-karte verst"><span class="etikett">${ic('scan')} Scanverstärker</span>
-          <b class="gross-wert c-scan">${zahl(V)}</b>
-          ${p.tech.sektorscan ? `<div class="zeile"><input type="number" id="aufV" min="1" value="10"><button data-a="aufbau" data-w="verstaerker" class="scan">${ic('scan')} Bauen</button></div>
-            <p class="leise klein">Je ${zahl(vk.metall)} Metall und ${zahl(vk.kristall)} Kristall, sofort fertig. <span class="platz">Platzhalter</span></p>`
-            : '<p class="warn">Braucht die Forschung Sektorscan. <button data-a="reiter" data-w="forschung">Zur Forschung</button></p>'}</div>
-        <div class="karte-box auf-karte block"><span class="etikett">${ic('blocker')} Scanblocker (dein Scanschutz)</span>
-          <b class="gross-wert c-vert">${zahl(B)}</b><span class="leise klein">${zahl(p.blocker || 0)} eigene${anteil ? ' + ' + zahl(anteil) + ' Anteil der Galaxie' : ''}</span>
-          ${p.tech.stoerfelder ? `<div class="zeile"><input type="number" id="aufB" min="1" value="10"><button data-a="aufbau" data-w="blocker" class="vert">${ic('blocker')} Bauen</button></div>`
-            : '<p class="warn">Braucht die Forschung Optoelektrische Störfelder. <button data-a="reiter" data-w="forschung">Zur Forschung</button></p>'}
-          <p class="leise klein">Je ${zahl(bk.metall)} Metall und ${zahl(bk.kristall)} Kristall, sofort fertig. <span class="platz">Platzhalter</span> Die Galaxie kann aus der Kasse Blocker für alle bauen (${zahl(g.blocker || 0)} gebaut).</p></div>
-      </div>
-      <div class="karte-box"><h2 style="margin:0">${ic('scan', 'c-scan')} Scannen</h2>
-        <div class="zeile"><label>Ziel <select id="scZiel">${spielerOptionen()}</select></label></div>
-        <div class="zeile" style="margin-top:8px">${scanZeilen}</div>
-        <p class="leise klein">Schneller: in jeder Galaxieansicht stehen hinter jedem Spieler die Buchstaben S E G M N. Ein Klick scannt sofort.
-          Kosten [GN]: Sektor 2.000, Einheiten und Geschütz 4.000, Militär und Nachrichten 8.000 Kristall.</p></div>
-      ${offen ? `<div class="karte-box" id="scanBericht">${scanBerichtHtml(offen)}</div>` : ''}
-      <div class="karte-box"><h2 style="margin:0">Scan-Datenbank <span class="leise">(automatisch gespeichert, je Ziel und Scanart die letzten ${C.SCAN_HISTORIE})</span></h2>
+      <h2 class="schritt"><span>4</span> Gespeicherte Scans</h2>
+      <div class="karte-box"><p class="leise klein" style="margin-top:0">Automatisch gespeichert, je Ziel und Scanart die letzten ${C.SCAN_HISTORIE}. Klick öffnet den Scan oben unter „Ergebnis“.</p>
         ${dbZeilen ? `<div class="overflow"><table><tr><th>Ziel</th>${typen.map((t) => `<th>${S.SCANS[t].name}</th>`).join('')}</tr>${dbZeilen}</table></div>` : '<p class="leise">Noch keine Scans.</p>'}</div></div>`;
   }
 
