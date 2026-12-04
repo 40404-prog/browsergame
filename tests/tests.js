@@ -368,6 +368,20 @@ pruefe('[N] Trümmer landen beim Angegriffenen, automatisch nur mit Bergungstech
   assert.strictEqual(a.metall - am0, S.einkommen(a, s).metall.summe);
 });
 
+pruefe('[N] Eingesammelte Trümmer stehen im Kampfbericht und im Abschlussbericht', () => {
+  const s = neu();
+  const a = s.spieler.p1;
+  const b = Object.values(s.spieler).find((p) => !p.npc && p.galaxie !== a.galaxie);
+  b.roboter.metall = 1000; b.einheiten.hektor = 1000; b.tech.bergungstechnologie = true;
+  a.einheiten.autolykos = 100;
+  S.sendeFlotte(s, a.id, b.id, 'angriff', { autolykos: 100 });
+  for (let i = 0; i < C.FLUG_ANGRIFF + C.OP_ANGRIFF + 2; i++) S.tick(s);
+  const tick = s.briefe.find((x) => x.an === b.id && x.art === 'kampf' && /Trümmer für dich: \d/.test(x.text));
+  assert.ok(tick, 'Kampfbericht mit Trümmern');
+  const ab = s.briefe.find((x) => x.an === b.id && x.art === 'abschluss');
+  assert.ok(ab && ab.abschluss.truemmer[b.id].metall + ab.abschluss.truemmer[b.id].kristall > 0, 'Abschlussbericht mit Trümmern');
+  assert.ok(/Trümmer für dich/.test(ab.text));
+});
 pruefe('[N] Trümmer: Angegriffener 60 %, helfende Verteidiger teilen sich 40 % gleichmäßig', () => {
   const s = neu();
   const a = s.spieler.p1;
@@ -610,6 +624,17 @@ pruefe('[GN] NPCs greifen nie an und bauen nur Einheiten, die Spieler schon geba
   assert.ok(Object.values(s.spieler).some((p) => p.npc && p.einheiten.hektor > 0));
 });
 
+pruefe('[N] Bots verteidigen blind auch einen angegriffenen Menschen ihrer Galaxie', () => {
+  const s = neu();
+  const opfer = Object.values(s.spieler).find((p) => !p.npc && S.mitglieder(s, p.galaxie).some((q) => q.npc));
+  const a = Object.values(s.spieler).find((p) => !p.npc && p.galaxie !== opfer.galaxie);
+  for (const p of S.mitglieder(s, opfer.galaxie)) if (p.npc) p.einheiten.jason = 100;
+  a.einheiten.autolykos = 10;
+  const f = S.sendeFlotte(s, a.id, opfer.id, 'angriff', { autolykos: 10 }, true);
+  const hilfe = s.flotten.filter((x) => x.auftrag === 'verteidigung' && x.ziel === opfer.id);
+  assert.ok(hilfe.length > 0, 'keine Bot-Verteidigung');
+  assert.ok(hilfe.every((x) => x.ankunft < f.ankunft), 'Bots kommen rechtzeitig');
+});
 pruefe('[GN] Angriff auf NPC: andere NPCs der Galaxie schicken Verteidigung', () => {
   const s = neu();
   const npc = Object.values(s.spieler).find((p) => p.npc && S.mitglieder(s, p.galaxie).filter((q) => q.npc).length > 1);

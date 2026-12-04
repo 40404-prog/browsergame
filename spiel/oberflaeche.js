@@ -975,7 +975,9 @@
         const ichAngr = d.angreifer === s.spieler[ich].name;
         inhalt = `<div class="bilanz">
             <div><span class="etikett">Roboter gekapert</span><b class="gross-wert ${!r ? '' : ichAngr ? 'gut' : 'schlecht'}">${zahl(r)}</b><span class="leise klein">${d.roboter.metall} Metall · ${d.roboter.kristall} Kristall</span></div>
-            <div><span class="etikett">Kampfticks</span><b class="gross-wert">${d.ticks}</b><span class="leise klein">Tick ${d.von}–${d.bis}</span></div></div>
+            <div><span class="etikett">Kampfticks</span><b class="gross-wert">${d.ticks}</b><span class="leise klein">Tick ${d.von}–${d.bis}</span></div>
+            ${(() => { const t = (d.truemmer || {})[ich]; if (!t) return ''; const n = t.metall + t.kristall;
+              return `<div><span class="etikett">${tic('bergungstechnologie')} Trümmer für dich</span><b class="gross-wert ${n ? 'gut' : ''}">${zahl(n)}</b><span class="leise klein">${n ? zahl(t.metall) + ' Metall · ' + zahl(t.kristall) + ' Kristall' : t.verfallen ? 'verfallen, Bergungstechnologie fehlt' : ''}</span></div>`; })()}</div>
           <p><b>Verluste ${esc(d.angreifer)}:</b> <span class="schlecht">${esc(d.verlusteAngreifer)}</span></p>
           <p><b>Verluste Verteidiger:</b> ${esc(d.verlusteVerteidiger)}</p>
           <p><b>${esc(d.angreifer)} behält:</b> ${esc(d.uebrig)}</p>`;

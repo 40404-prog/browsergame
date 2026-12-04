@@ -288,7 +288,8 @@
     nachricht(s, zp, (auftrag === 'angriff' ? 'ANGRIFF: ' : 'Verteidigung: ') + sp.name + ' fliegt dich an, Ankunft Tick ' + f.ankunft + '.');
 
     // [GN] NPCs verteidigen einander in der Galaxie mit einem zufälligen Teil der Flotte.
-    if (auftrag === 'angriff' && zp.npc) npcHilfe(s, zp);
+    // [N] (Nuter, 04.12.2026) Bots verteidigen auch blind, ohne Scan. [Lesart] Sie helfen jedem angegriffenen Mitglied ihrer Galaxie, auch Menschen.
+    if (auftrag === 'angriff' && !zp.selten) npcHilfe(s, zp);
     return f;
   }
 
@@ -545,8 +546,10 @@
       const angr = [...new Set(fl.map((f) => s.spieler[f.besitzer].name))].join(', ');
       const robo = erg.gekapert.metall + erg.gekapert.kristall;
       for (const pid of bericht.beteiligte) {
+        const g = gewinn[pid];
+        const trText = g && (g.truemmer.metall + g.truemmer.kristall) ? '\nTrümmer für dich: ' + g.truemmer.metall + ' Metall, ' + g.truemmer.kristall + ' Kristall' : g && g.truemmerVerfallen ? '\nTrümmer für dich: verfallen (Bergungstechnologie fehlt)' : '';
         systemBrief(s, pid, 'Kampfbericht Tick ' + t + ': ' + angr + ' → ' + zp.name + (phase === 'voll' ? '' : ' (Vorfeuer)'),
-          'Verluste Angreifer: ' + einheitenListe(erg.verlusteAngreifer) + '\nVerluste Verteidiger: ' + einheitenListe(erg.verlusteVerteidiger) + '\nGekaperte Roboter: ' + robo,
+          'Verluste Angreifer: ' + einheitenListe(erg.verlusteAngreifer) + '\nVerluste Verteidiger: ' + einheitenListe(erg.verlusteVerteidiger) + '\nGekaperte Roboter: ' + robo + trText,
           { art: 'kampf', berichtId: bericht.id });
       }
     }
@@ -2431,10 +2434,18 @@
     stat(s.spieler[f.besitzer])[siegA ? 'siege' : 'niederlagen']++;
     for (const pid of seiteV) if (s.spieler[pid]) stat(s.spieler[pid])[siegA ? 'niederlagen' : 'siege']++;
     daten.xp = { angreifer: xpA, verteidiger: xpV, siegA };
+    // [N] Trümmer je Empfänger, damit man sieht, was eingesammelt wurde.
+    daten.truemmer = {};
+    for (const b of teile) for (const [pid, g] of Object.entries(b.gewinn || {})) {
+      const t = daten.truemmer[pid] || (daten.truemmer[pid] = { metall: 0, kristall: 0, verfallen: false });
+      t.metall += g.truemmer.metall; t.kristall += g.truemmer.kristall; t.verfallen = t.verfallen || g.truemmerVerfallen;
+    }
     for (const pid of beteiligte) {
+      const tr = daten.truemmer[pid];
+      const trText = tr && tr.metall + tr.kristall ? '\nTrümmer für dich: ' + tr.metall + ' Metall, ' + tr.kristall + ' Kristall' : tr && tr.verfallen ? '\nTrümmer für dich: verfallen (Bergungstechnologie fehlt)' : '';
       systemBrief(s, pid, 'Abschlussbericht: ' + daten.angreifer + ' → ' + daten.ziel + ' (Tick ' + daten.von + '–' + daten.bis + ')',
         'Kampfticks: ' + daten.ticks + '\nVerluste Angreifer: ' + daten.verlusteAngreifer + '\nVerluste Verteidiger: ' + daten.verlusteVerteidiger +
-        '\nGekaperte Roboter: ' + (f.beute.metall + f.beute.kristall) + ' (' + f.beute.metall + ' Metall, ' + f.beute.kristall + ' Kristall)\nAngreifer behält: ' + daten.uebrig,
+        '\nGekaperte Roboter: ' + (f.beute.metall + f.beute.kristall) + ' (' + f.beute.metall + ' Metall, ' + f.beute.kristall + ' Kristall)\nAngreifer behält: ' + daten.uebrig + trText,
         { art: 'abschluss', abschluss: daten });
     }
   }

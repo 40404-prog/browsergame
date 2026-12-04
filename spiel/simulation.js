@@ -114,7 +114,7 @@
     }
     // Verteidigen: angegriffenes Galaxiemitglied
     const bedroht = s.flotten.find((f) => f.auftrag === 'angriff' && f.status === 'hinflug' && s.spieler[f.ziel] && s.spieler[f.ziel].galaxie === sp.galaxie && f.ziel !== id);
-    if (bedroht && t % 12 === 0 && zufall(s) < SIM.VERTEIDIGUNG_CHANCE && !s.flotten.some((f) => f.besitzer === id)) {
+    if (bedroht && t % 4 === 0 && zufall(s) < SIM.VERTEIDIGUNG_CHANCE && !s.flotten.some((f) => f.besitzer === id)) {
       const e = fliegbar(sp, 0.3);
       if (Object.keys(e).length) versuch(() => S.sendeFlotte(s, id, bedroht.ziel, 'verteidigung', e));
     }
