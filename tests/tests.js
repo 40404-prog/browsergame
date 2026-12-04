@@ -840,6 +840,39 @@ pruefe('[GN] Allianzscanner: bis 6, SV aus der Kasse bauen und zuteilen, wirken 
   assert.strictEqual(al.sv, 10);
 });
 
+pruefe('[GN] Board: eigene Beiträge ändern/löschen, Kommandant löscht fremde, Logbuch', () => {
+  const { s, a } = zweiGalaxien();
+  const andere = S.mitglieder(s, a.galaxie).find((q) => q.id !== a.id);
+  const bereich = 'galaxie:' + a.galaxie;
+  const th = S.forumThema(s, andere.id, bereich, 'Plan', 'Erster Text');
+  S.forumAntwort(s, a.id, bereich, th.id, 'Meine Antwort');
+  S.forumAendern(s, a.id, bereich, th.id, 1, 'Geändert');
+  assert.strictEqual(th.beitraege[1].text, 'Geändert');
+  assert.throws(() => S.forumAendern(s, a.id, bereich, th.id, 0, 'x'), /eigene/);
+  const g = s.galaxien.find((x) => x.id === a.galaxie);
+  g.kommandant = null; g.vertreter = [];
+  assert.throws(() => S.forumLoeschen(s, a.id, bereich, th.id, 0), /Kommandant/);
+  g.kommandant = a.id;
+  S.forumLoeschen(s, a.id, bereich, th.id, 0);
+  assert.ok(th.beitraege[0].geloescht);
+  S.forumLogbuch(s, a.id, bereich, th.id, 1);
+  const lb = s.briefe.find((x) => x.an === a.id && x.art === 'logbuch');
+  assert.ok(lb && lb.gespeichert && /Geändert/.test(lb.text));
+  S.forumThemaLoeschen(s, a.id, bereich, th.id);
+  assert.ok(!S.forum(s, a.id, bereich).some((x) => x.id === th.id));
+});
+
+pruefe('[GN] Steueränderung: jedes Mitglied bekommt eine Mitteilung', () => {
+  const { s, a } = zweiGalaxien();
+  const g = s.galaxien.find((x) => x.id === a.galaxie); g.kommandant = a.id;
+  const vor = (s.briefe || []).length;
+  S.setzeSteuer(s, a.id, 10);
+  const neu = s.briefe.slice(0, s.briefe.length - vor).filter((x) => /Galaxiesteuer: 10/.test(x.betreff));
+  assert.ok(neu.length >= 1);
+  const n = s.briefe.length; S.setzeSteuer(s, a.id, 10);
+  assert.strictEqual(s.briefe.length, n, 'gleicher Satz: keine Mitteilung');
+});
+
 pruefe('[Nuter-Wunsch] Galaxie-Forum: nur Mitglieder lesen und schreiben', () => {
   const { s, a, b } = zweiGalaxien();
   const bereich = 'galaxie:' + a.galaxie;

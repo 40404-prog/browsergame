@@ -22,6 +22,7 @@
   let annahmen = {}; // [N] selbst eingetragene Werte für die Kampfvorschau, je Ziel
   let forumThema = null;
   let forumBereich = 'galaxie';
+  let forumEdit = '';
   const forumKey = () => { const p = s.spieler[ich]; if (forumBereich === 'allianz') { const a = S.allianzVonSpieler(s, p); return a ? 'allianz:' + a.id : 'galaxie:' + p.galaxie; } return 'galaxie:' + p.galaxie; };
   let briefAnsicht = 'alle';
   let briefFilter = 'alle';
@@ -255,7 +256,7 @@
     const ungelesen = S.posteingang(s, ich).filter((b) => !b.gelesen).length;
     const nBonus = S.seltenePosten(s).length;
     const kInfo = S.kommandeurInfo(s.spieler[ich]);
-    const extra = { kommandeur: kInfo.frei > 0 ? kInfo.frei + ' Punkt' + (kInfo.frei > 1 ? 'e' : '') : '', bonusgalaxien: nBonus ? nBonus + ' offen' : '', briefe: ungelesen ? ungelesen + ' neu' : '', berichte: zahlBerichte || '', forum: themen ? themen + ' Themen' : '' };
+    const extra = { kommandeur: kInfo.frei > 0 ? kInfo.frei + ' Punkt' + (kInfo.frei > 1 ? 'e' : '') : '', bonusgalaxien: nBonus ? nBonus + ' offen' : '', briefe: ungelesen ? ungelesen + ' neu' : '', berichte: zahlBerichte || '', forum: themen ? themen + (themen === 1 ? ' Thema' : ' Themen') : '' };
     const neu = neuigkeiten();
     if (ungelesen) neu.briefe = { text: ungelesen + ' neu', art: 'info' };
     if (kInfo.frei > 0) neu.kommandeur = { text: extra.kommandeur, art: 'gold' };
@@ -658,12 +659,18 @@
     const textHtml = mitLinks;
     const thema = liste.find((t) => t.id === forumThema);
     if (thema) {
-      return `<div class="panel abschnitt"><p><button data-a="forumliste">◀ Alle Themen</button></p>
+      const mod = S.forumModerator(s, ich, bereich);
+      return `<div class="panel abschnitt"><p class="zeile"><button data-a="forumliste">◀ Alle Themen</button>${mod || thema.beitraege.every((x) => x.geloescht || x.autor === ich) ? `<button class="mini" data-a="fothemaweg" data-w="${thema.id}">Ganzes Thema löschen</button>` : ''}</p>
         <h2>${esc(thema.titel)}</h2>
         ${thema.beitraege.map((b, i) => {
+          if (b.geloescht) return `<div class="beitrag geloescht"><span class="leise klein">Beitrag von ${name(b.autor)} gelöscht${b.geloescht.von !== b.autor ? ' von ' + name(b.geloescht.von) : ''}.</span></div>`;
           const d = Object.values(b.daumen || {});
           const mein = (b.daumen || {})[ich];
-          return `<div class="beitrag"><div class="beitrag-kopf"><b>${name(b.autor)}</b> <span class="leise klein">${spielzeit(b.tick)} · Tick ${b.tick}</span></div><div>${textHtml(b.text)}</div>
+          const w = thema.id + '|' + i;
+          const bearbeiten = forumEdit === w;
+          const knoepfe = `<span class="fo-aktion">${b.autor === ich ? `<button class="mini" data-a="foaendern" data-w="${w}" title="Ändern">✎ Ändern</button>` : ''}${b.autor === ich || mod ? `<button class="mini" data-a="foloeschen" data-w="${w}" title="Löschen">✕ Löschen</button>` : ''}<button class="mini" data-a="fologbuch" data-w="${w}" title="Ins eigene Logbuch übernehmen (Postfach, Reiter Gespeichert)">★ Ins Logbuch</button></span>`;
+          return `<div class="beitrag"><div class="beitrag-kopf"><b>${name(b.autor)}</b> <span class="leise klein">${spielzeit(b.tick)} · Tick ${b.tick}${b.geaendert ? ' · geändert Tick ' + b.geaendert : ''}</span>${knoepfe}</div>
+            ${bearbeiten ? `<textarea id="foEdit" rows="4">${esc(b.text)}</textarea><p><button class="an" data-a="foaendernok" data-w="${w}">Speichern</button> <button data-a="foaendern" data-w="">Abbrechen</button></p>` : `<div>${textHtml(b.text)}</div>`}
             <div class="daumen"><button data-a="daumen" data-w="${thema.id}|${i}|1" class="${mein === 1 ? 'an' : ''}" title="Daumen hoch">👍 ${d.filter((x) => x === 1).length}</button>
               <button data-a="daumen" data-w="${thema.id}|${i}|-1" class="${mein === -1 ? 'an' : ''}" title="Daumen runter">👎 ${d.filter((x) => x === -1).length}</button></div></div>`;
         }).join('')}
@@ -683,7 +690,7 @@
         <p><input type="text" id="foTitel" placeholder="Titel" class="breit"></p>
         <p><textarea id="foText" rows="4" placeholder="Text"></textarea></p>
         <button data-a="forumneu" class="an">Thema eröffnen</button>
-        <p class="leise klein">Wechsle oben den Spieler, um als anderes Mitglied zu antworten.</p></div>`;
+        <p class="leise klein">Wechsle oben den Spieler, um als anderes Mitglied zu antworten. Eigene Beiträge kannst du ändern und löschen; Kommandant und Vertreter löschen auch fremde. ★ übernimmt einen Beitrag ins eigene Logbuch (Postfach, Reiter Gespeichert).</p></div>`;
   }
 
   // Galaxiefunktionen: Kommandantenwahl, Steuer, Kasse, Galaxiegebäude, Ausschluss
@@ -1693,9 +1700,11 @@
     const ichKom = g.kommandant === ich;
     const st = (k) => S.gebaeudeStufe(g, k);
     const mit = S.mitglieder(s, g.id);
-    const fl = (q) => s.flotten.filter((f) => f.besitzer === q.id);
+    const zunahme = { metall: 0, kristall: 0 };
+    { const al = S.allianzVon(s, g); for (const q of mit) { const e = S.einkommen(q, s); for (const r of ['metall', 'kristall']) zunahme[r] += e[r].steuer - (al ? Math.floor(e[r].steuer * (al.steuer || 0) / 100) : 0); } }
     return `<div class="raster">
-        <div class="panel abschnitt"><h2>Galaxiegebäude</h2><p><span class="etikett">Galaxiekasse</span>${kasseText(g.kasse)}</p>
+        <div class="panel abschnitt"><h2>Galaxiegebäude</h2><p><span class="etikett">Galaxiereserven</span>${kasseText(g.kasse)}
+          <span class="gut klein"> · Zunahme je Tick: +${zahl(zunahme.metall)} Metall, +${zahl(zunahme.kristall)} Kristall</span> <span class="leise klein">(Steuer ${g.steuer || 0} %)</span></p>
           ${gebaeudeListe(g, C.GALAXIE_GEBAEUDE, ichKom, 'galgebaeude')}${ichKom ? '' : '<p class="leise klein">Bauen kann der Kommandant.</p>'}</div>
         <div class="panel abschnitt"><h2>Kassenchef und Aufbauhilfe</h2>
           <p><span class="etikett">Kassenchef der Galaxie</span>${S.galaxieKassenchef(g) ? personName(S.galaxieKassenchef(g)) : '–'}${g.kassenchef ? '' : ' <span class="leise klein">(Kommandant, solange keiner ernannt ist)</span>'}</p>
@@ -3088,6 +3097,11 @@
     alscannerweg: (id) => versuche(() => S.allianzScannerEntfernen(s, ich, id), 'Scanner abberufen, seine SV sind wieder verfügbar.'),
     alsvbau: () => versuche(() => { const n = S.allianzSVBauen(s, ich, zahlWert('alSvN')); melde('Gebaut. Verfügbar: ' + n + ' SV.', true); }),
     alsvtransfer: (w) => versuche(() => { const n = S.allianzSVVerteilen(s, ich, wert('alSvWer'), zahlWert('alSvAnz'), w === '1'); melde('Erledigt. Der Scanner hat jetzt ' + n + ' Allianz-SV.', true); }),
+    foaendern: (w) => { forumEdit = w || ''; zeichne(false); const el = document.getElementById('foEdit'); if (el) el.focus(); },
+    foaendernok: (w) => versuche(() => { const [tid, nr] = w.split('|'); S.forumAendern(s, ich, forumKey(), tid, Number(nr), wert('foEdit')); forumEdit = ''; }, 'Geändert.'),
+    foloeschen: (w) => versuche(() => { const [tid, nr] = w.split('|'); S.forumLoeschen(s, ich, forumKey(), tid, Number(nr)); if (!S.forum(s, ich, forumKey()).some((x) => x.id === tid)) forumThema = null; }, 'Gelöscht.'),
+    fothemaweg: (tid) => versuche(() => { S.forumThemaLoeschen(s, ich, forumKey(), tid); forumThema = null; }, 'Thema gelöscht.'),
+    fologbuch: (w) => versuche(() => { const [tid, nr] = w.split('|'); S.forumLogbuch(s, ich, forumKey(), tid, Number(nr)); }, 'Ins Logbuch übernommen (Postfach, Gespeichert).'),
     taktikliste: (id) => { taktikOffen = taktikOffen === id ? null : id; zeichne(false); },
     galrundbrief: (w) => versuche(() => { const n = S.galaxieRundbrief(s, ich, wert('gRbBetreff' + (w || '')), wert('gRbText' + (w || ''))); melde('An ' + n + ' Mitglieder geschickt.', true); }),
     kassenchef: (e) => versuche(() => S.kassenchefErnennen(s, ich, e, wert(e === 'galaxie' ? 'gKasse' : 'alKasse') || null), 'Kassenchef gesetzt.'),

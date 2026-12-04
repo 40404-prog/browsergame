@@ -893,3 +893,4 @@ table.rang td, table.rang th { white-space: nowrap; } table.rang tr.rang-eigen t
 table.rang a { color: var(--hell); }
 .ainfo { border-color: var(--akzent); } .ainfo-tab th { width: 170px; color: var(--leise); font-weight: 500; }
 .sv-raster { margin: 10px 0; }
+.fo-aktion { float: right; display: inline-flex; gap: 4px; } .beitrag.geloescht { opacity: .6; font-style: italic; }

@@ -89,6 +89,14 @@ Oben siehst du deine Bergbauroboter (Gold), deinen Scanschutz, die Rohstoffe und
   Wenn Konstruktion, Forschung, Einheiten oder Galaxie- und Allianzgebäude fertig sind, kommt
   eine Nachricht (Reiter „Fertig gebaut“), dazu kurz ein Hinweis unten rechts.
   Chat unten rechts (Alle, Galaxie, privat); Blockieren.
+- **Taktikschirm** (unter Galaxie): wie in GN. Flottenbewegungen und Galaxiemitglieder mit Gesamt
+  und Durchschnitt. Jedes Galaxiegebäude schaltet Spalten frei, * = gerade aktiv.
+- **Ranglisten** (unter Galaxie): Top 10 und ganze Listen für Allianzen, Galaxien, Spieler.
+  Admiral anklicken = Brief; Allianzname anklicken = Infoseite (mit Propagandazentrum).
+- **Allianz**: zusätzlich Präsentation (Motto, Beschreibung, Rekrutierung, Homepage) und
+  Allianzscannerverwaltung (Scanner ernennen, Allianzscanverstärker bauen und zuteilen).
+- **Forum**: eigene Beiträge ändern und löschen, Kommandant und Vertreter löschen auch fremde,
+  ★ übernimmt einen Beitrag ins Logbuch.
 - **Entwicklung** (unter Mein Planet): wie du über die Zeit wächst. Sechs Diagramme: Punkte,
   Ertrag je Tick, Flottenwert, Geschützwert, Roboter, Ehre; Zeitraum letzter Tag, letzte
   Woche oder alles. Maus über ein Diagramm zeigt den Wert zu jedem Zeitpunkt. Darunter, was

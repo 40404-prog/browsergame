@@ -1249,7 +1249,11 @@
     if (!istKommandant(s, id)) fehler('Nur der Kommandant legt die Steuer fest.');
     satz = Math.floor(Number(satz));
     if (!(satz >= 0 && satz <= C.STEUER_MAX_PROZENT)) fehler('Steuersatz 0 bis ' + C.STEUER_MAX_PROZENT + ' %.');
-    galaxieVon(s, s.spieler[id]).steuer = satz;
+    const g = galaxieVon(s, s.spieler[id]);
+    const alt = g.steuer || 0;
+    g.steuer = satz;
+    // [GN] Bei einer Änderung des Steuersatzes bekommt jedes Mitglied eine Mitteilung.
+    if (alt !== satz) for (const q of mitglieder(s, g.id)) systemBrief(s, q.id, 'Galaxiesteuer: ' + satz + ' %', s.spieler[id].name + ' hat die Galaxiesteuer von ' + alt + ' % auf ' + satz + ' % geändert. Sie wird bei jedem Tick an die Galaxiekasse überwiesen.', { art: 'system' });
   }
   // [N] Galaxiegebäude werden aus der Kasse gebaut, Troja nur von Galaxie oder Allianz [N: Meta gestrichen].
   function galaxieBaut(s, id, typ, anzahl) {
@@ -1957,6 +1961,48 @@
     liste.unshift(thema);
     return thema;
   }
+  // [GN] Board: eigene Beiträge ändern oder löschen; Kommandant und Vertreter (in der Allianz die
+  //      Allianzchefs) löschen auch fremde Beiträge und ganze Themen. Beiträge ins Logbuch übernehmen.
+  // [Lesart] Ein gelöschter Beitrag bleibt als „gelöscht“ stehen, damit die Reihenfolge stimmt.
+  function forumModerator(s, id, bereich) {
+    const [art, wert] = bereich.split(':');
+    if (art === 'galaxie') { const g = s.galaxien.find((x) => x.id === Number(wert)); return !!g && (g.kommandant === id || (g.vertreter || []).includes(id)); }
+    if (art === 'allianz') return istAllianzChef(s, id) && (allianzVonSpieler(s, s.spieler[id]) || {}).id === wert;
+    return false;
+  }
+  function forumBeitrag(s, id, bereich, themaId, nr) {
+    const thema = forum(s, id, bereich).find((x) => x.id === themaId);
+    if (!thema || !thema.beitraege[nr] || thema.beitraege[nr].geloescht) fehler('Beitrag nicht gefunden.');
+    return { thema, b: thema.beitraege[nr] };
+  }
+  function forumAendern(s, id, bereich, themaId, nr, text) {
+    const { b } = forumBeitrag(s, id, bereich, themaId, nr);
+    if (b.autor !== id) fehler('Nur eigene Beiträge kannst du ändern.');
+    text = String(text || '').trim();
+    if (!text) fehler('Bitte einen Text eingeben.');
+    b.text = text.slice(0, 4000); b.geaendert = s.tick;
+  }
+  function forumLoeschen(s, id, bereich, themaId, nr) {
+    const { thema, b } = forumBeitrag(s, id, bereich, themaId, nr);
+    if (b.autor !== id && !forumModerator(s, id, bereich)) fehler('Fremde Beiträge löschen nur Kommandant und Vertreter.');
+    b.geloescht = { von: id, tick: s.tick }; b.text = ''; b.daumen = {};
+    // Ist nichts mehr übrig, fällt das Thema weg
+    if (thema.beitraege.every((x) => x.geloescht)) s.foren[bereich] = s.foren[bereich].filter((x) => x !== thema);
+  }
+  function forumThemaLoeschen(s, id, bereich, themaId) {
+    const liste = forum(s, id, bereich);
+    const thema = liste.find((x) => x.id === themaId);
+    if (!thema) fehler('Thema nicht gefunden.');
+    const nurEigene = thema.beitraege.every((x) => x.geloescht || x.autor === id);
+    if (!forumModerator(s, id, bereich) && !nurEigene) fehler('Ganze Themen löschen nur Kommandant und Vertreter.');
+    s.foren[bereich] = liste.filter((x) => x !== thema);
+  }
+  function forumLogbuch(s, id, bereich, themaId, nr) {
+    const { thema, b } = forumBeitrag(s, id, bereich, themaId, nr);
+    const autor = s.spieler[b.autor] ? s.spieler[b.autor].name : 'ehemaliges Mitglied';
+    systemBrief(s, id, 'Logbuch: ' + thema.titel, autor + ' (Tick ' + b.tick + '):\n' + b.text, { art: 'logbuch', gespeichert: true, gelesen: true });
+  }
+
   // [N] Daumen hoch/runter je Beitrag. Nochmal klicken nimmt die Stimme zurück.
   function forumBewerten(s, id, bereich, themaId, nr, wert) {
     const thema = forum(s, id, bereich).find((t) => t.id === themaId);
@@ -2073,7 +2119,7 @@
     neuesSpiel, neuerSpieler, auffuellen, testAngriffsWelle, gebaeudeStufe, galaxieGebaeudeBauen, galaxieRundbrief, roboterSchutzProzent, allianzVon, allianzVonSpieler, istAllianzChef, allianzGruendenStimme, beitrittStimme, allianzAnlegen, allianzMitglieder, allianzEinladen, allianzWaehlen, allianzKommandantErmitteln, allianzVertreter, allianzSteuer, allianzGebaeudeBauen, allianzRundbrief, kassenchefErnennen, galaxieKassenchef, allianzKassenchef, eigeneVerluste, aufbauhilfeRechnung, kbEinreichen, antragEntscheiden, antragAbheben, antraegeFuer, kommandeurInfo, faehigkeitLernen, erfahrungGeben, artefaktWurf, seltenAnlegen, seltenErscheinen, seltenVerschwinden, seltenTick, seltenEnde, postenLage, seltenePosten, aktiveBoni, bonusWert, flugzeit, eroberungPruefen, darfPostenBauen, ernenneVertreter, postenBauen, tick, punkte, roboterPreis, roboterGesamtpreis, roboterEhre, kaufeRoboter,
     baue, sendeFlotte, rueckruf, mitglieder, galaxieVon, globalerDurchschnitt, istNeuling, kosten,
     einkommen, techStatus, erfuellt, starteTech, brichAb, allesFreischalten, einheitForschung, macht,
-    vormerken, ausSchlange, kampfVorschau, vorschauAnnahme, verlauf, ranglisten, allianzPraesentation, allianzInfo, SCANRICHTUNG, allianzScannerErnennen, allianzScannerEntfernen, allianzSVBauen, allianzSVVerteilen, allianzSVFuer, forum, forumDarf, forumThema, forumAntwort, forumBewerten,
+    vormerken, ausSchlange, kampfVorschau, vorschauAnnahme, verlauf, ranglisten, allianzPraesentation, allianzInfo, SCANRICHTUNG, allianzScannerErnennen, allianzScannerEntfernen, allianzSVBauen, allianzSVVerteilen, allianzSVFuer, forum, forumDarf, forumThema, forumModerator, forumAendern, forumLoeschen, forumThemaLoeschen, forumLogbuch, forumAntwort, forumBewerten,
     SCANS, kannScan, blockerVon, genauigkeit, baueAufklaerung, scanne, letzterScan, scanLink, scanNachId, offenSichtbar, GEBAEUDE_SICHT, scanEinfuegen, bekannteScans,
     sendeBrief, berichtNachId, posteingang, postausgang, briefLesen, briefLoeschen, briefeLoeschen, briefSpeichern, briefKategorie,
     blockieren, blockiert, privatKanal, chatDarf, chatLesen, chatSchreiben, privatChats,

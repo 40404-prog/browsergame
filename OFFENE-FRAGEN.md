@@ -240,10 +240,49 @@ Lesarten:
   Systemnachrichten und wird beim Sammel-Löschen übersprungen. Einzeln löschen geht trotzdem.
 - Gesendete Briefe: der Absender kann sie aus seinem Ausgang löschen, der Empfänger behält sie.
 
+## K. Abgleich mit der GN-Ingame-Hilfe und deinen GN-Screenshots (04.12.2026)
+
+Umgesetzt nach GN:
+- Taktikschirm wie im Screenshot „Galaxie Taktik“: Flottenbewegungen (greift an, verteidigt,
+  wird angegriffen von, wird verteidigt von, jeweils mit Zeit) und Galaxiemitglieder (Punkte,
+  Flottenstärke, Orbitalgeschütze, Roboter) mit Gesamt und Durchschnitt. Ohne Gebäude nur Sektor,
+  Name, Punkte. Taktikzentrum: greift an/verteidigt. Operationszentrale: wird angegriffen/verteidigt.
+  Führungssystem: Zahlen, Klick zeigt die Einheiten. Relaisstation: Nachricht an die ganze Galaxie.
+- Ranglisten (Top 10, Allianz, Galaxie, Spieler), Allianzliste ab 4 Mitgliedern nach Ø Punkten,
+  Admiral anklicken = Brief schreiben, Infoseite mit Propagandazentrum.
+- Allianzscannerverwaltung: bis zu 6 Scanner, Scanrichtung, Allianzscanverstärker
+  (2.000 Metall, 5.000 Kristall je Stück, Zahl aus deinem Screenshot) bauen und zuteilen.
+- Steueränderung: jedes Mitglied bekommt eine Mitteilung. Galaxiereserven mit Zunahme je Tick.
+- Board: eigene Beiträge ändern und löschen; Kommandant und Vertreter löschen fremde Beiträge
+  und ganze Themen; Beitrag ins eigene Logbuch übernehmen.
+
+[Lesart] dabei:
+- * aktiv = hat in diesem oder dem letzten Tick etwas getan (der Prototyp hat kein Login).
+- Statt Extraktoren stehen die Bergbauroboter in der Liste; offen mit dem Führungssystem.
+  Asteroiden entfallen (Entscheidung: keine Obergrenze).
+- Allianz-Mitglieder = Spieler ihrer Galaxien. NPCs zählen in den Ranglisten mit.
+- Scanrichtung „Geschütz / News“ hilft beim Geschütz- und Nachrichtenscan, „Einheiten / Militär“
+  beim Einheiten- und Militärscan; die SV zählen dort zu den eigenen Verstärkern. Bauen und
+  Zuteilen geht sofort.
+- Bündnisse, NAP und Kriege stehen auf der Infoseite als „keine“, bis die Diplomatie kommt.
+- Ein gelöschter Beitrag bleibt als „gelöscht“ stehen.
+
+Bewusst NICHT wie GN, weil du schon anders entschieden hast:
+- Ausschluss: offen, ohne Zeitlimit (GN: anonym, 24 Stunden).
+- Steuer: 0 bis 40 % (GN: bis 50 %), ein Satz für beide Rohstoffe (GN: Metall und Kristall getrennt).
+- Rohstofftransfer des Kommodore an Mitglieder: entfällt (Entscheidung: keine freien Auszahlungen,
+  nur über eingereichte Kampfberichte).
+
+Offen (noch nicht entschieden, darum noch nicht gebaut):
+- Steuer getrennt für Metall und Kristall?
+- Galaxie verlassen / Umzug mit Kosten je nach Größe und Bedingungsliste?
+- Galaxiename, Galaxiebild und Beitrittspasswort durch den Kommodore?
+- Eingehende Angriffe auf der Galaxiekarte: heute für alle sichtbar. Sollen sie für die eigene
+  Galaxie erst mit der Operationszentrale erscheinen (wie im GN-Taktikschirm)?
+
 ## E. Bewusst noch nicht im Prototyp
 
-Austritt und Ausschluss aus der Allianz, Verträge und Krieg, Allianzscanner und
-Allianz-Verstärker, Allianzflotten, Spielermarkt und Förderprogramm, Recyclen, Handel,
-Urlaubsmodus, echte Inaktivität, Ionensturm, Ranglisten, Rundenende,
+Austritt und Ausschluss aus der Allianz, Verträge und Krieg, Allianzflotten, Spielermarkt und Förderprogramm, Recyclen, Handel,
+Urlaubsmodus, echte Inaktivität, Ionensturm, Rundenende,
 1/6-Grenze für mehrere Angreifer (bisher nur bei den Test-Angriffen der Bots geprüft) und Kriegsgrenze, Flotte 1/2/Orbit-Aufteilung, „Erneuern“ der NPCs,
 Handyansicht.
