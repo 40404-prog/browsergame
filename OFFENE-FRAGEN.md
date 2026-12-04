@@ -154,11 +154,56 @@ Noch meine Deutung [Lesart]:
 - Inaktiv: Im Prototyp gibt es keine Anmeldung. „inaktiv setzen“ in der Verwaltung ist
   nur zum Testen.
 
+## G. Bonusgalaxien, Artefakte, Flottenkommandant (neu)
+
+Entschieden [N, 04.12.2026]: Kommandant und Galaxiekasse stehen für Allianzchef und
+Allianzkasse, solange eine Galaxie in keiner Allianz ist; bei einer Wiedereroberung endet der
+befristete Bonus der alten Halter; verteidigen können nur die Halter. Mit Allianz bauen die
+Allianzchefs die Posten aus der Allianzkasse.
+
+Platzhalter:
+- An Bonusgalaxien bleiben Angreifer bis 24 Ticks (6 Std) im Orbit [N: länger; Dauer offen]
+- Wache am Posten: 150 Hektor, 150 Achilles, 30 Theseus; Posten sind sofort gebaut
+- Bonusstärke je Bonusgalaxie 10 %, mehrere gleiche Boni addieren sich
+- Namen der Bonusgalaxien und der Artefakte
+- Artefakte: Fundchance 10 % je Beteiligtem und beendetem Angriff; Gewichte 60/25/10/4/1;
+  Wirkung 1, 2, 4, 7, 10 %; Bonusart zufällig
+- Flottenkommandant: 10 Erfahrung je Kampf, +10 für den Sieg, ×1,5 gemeinsam; Level L braucht
+  50 × L × (L+1) / 2; höchstens Level 15; 6 Fähigkeiten mit je 5 Stufen (+2 % Feuerkraft,
+  +5 % Kaperung, +2 % Geschütze, +2 Prozentpunkte Reparatur, +1 % Produktion, −1 % Roboterpreis)
+
+Lesarten:
+- Sieg im Kampf: der Angreifer gewinnt, wenn er Roboter kapert oder der Gegner mehr
+  Rohstoffwert verliert, sonst der Verteidiger.
+- Erfahrung und Fundwurf einmal je Angriffsflotte, für ihren Besitzer und alle Verteidiger.
+- NPCs finden keine Artefakte und sammeln keine Erfahrung.
+- Kaperung bei gemeinsamen Angreifern: Bonus gewichtet nach überlebenden Kaperschiffen.
+
+## H. Allianzen, Gebäude, Aufbauhilfe (neu)
+
+Platzhalter:
+- Kosten und Bauzeiten aller Galaxie- und Allianzgebäude (z. B. Kommandozentrale 100.000 M
+  und K je Stufe, steigend)
+
+Lesarten:
+- Gründen ist eine Abstimmung der Galaxie (Name und Kürzel), Beitritt ebenso, jeweils
+  Mehrheit der aktiven Spieler. Bis zur ersten Wahl ist der Kommandant der Gründergalaxie
+  Allianzkommandant; er wechselt nur, wenn jemand eine Mehrheit der Galaxiekommandanten hat.
+- Die 2 Vertreter ernennt der Allianzkommandant.
+- Kassenchef: solange keiner ernannt ist, entscheidet der Kommandant der Ebene.
+- Aufbauhilfe: jeder Beteiligte mit Verlusten kann einreichen (nicht nur nach Totalverlust);
+  gerechnet auf seine Verluste vor der Reparatur. Reicht die Kasse beim Abheben nicht,
+  geht es erst später.
+- Gebäude eines nach dem anderen, Stufen nur bei der Kommandozentrale. Der Schutz der
+  Kommandozentrale gilt zusätzlich zu den ersten 200 geschützten Robotern.
+- Lagebilder (Taktikzentrum, Operationszentrale, Führungssystem) erscheinen erst mit dem
+  Gebäude; die Galaxiekarte bleibt im Prototyp trotzdem für alle sichtbar.
+- Allianzforum und Allianzchat kommen mit dem Komplexen Kommunikationsnetzwerk.
+
 ## E. Bewusst noch nicht im Prototyp
 
-Allianzen (Menüpunkt und Forum sind vorbereitet), Allianzsteuer, Ämter außer
-dem Kommandanten, Kassenchef, Einladungen, Verträge und Krieg,
-Allianzscanner, Interstellare Datenbank (Scans teilen in der Galaxie), Recyclen, Handel, Kommandozentrale (1 % Schutz je Stufe),
-Aufbauhilfe, Urlaubsmodus, echte Inaktivität, Ionensturm, Ranglisten, Rundenende,
+Austritt und Ausschluss aus der Allianz, Verträge und Krieg, Allianzscanner und
+Allianz-Verstärker, Allianzflotten, Spielermarkt und Förderprogramm, Recyclen, Handel,
+Urlaubsmodus, echte Inaktivität, Ionensturm, Ranglisten, Rundenende,
 1/6-Grenze für mehrere Angreifer (bisher nur bei den Test-Angriffen der Bots geprüft) und Kriegsgrenze, Flotte 1/2/Orbit-Aufteilung, „Erneuern“ der NPCs,
 Handyansicht.

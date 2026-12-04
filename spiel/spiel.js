@@ -57,6 +57,7 @@
 
     // Nur zum Testen: NPCs bauen sofort alle Einheiten (GN: erst wenn Spieler sie gebaut haben).
     s.npcAlleEinheiten = !!opt.npcAlleEinheiten;
+    s.ohneVorsprung = !!opt.ohneVorsprung; // „Neues Spiel von vorne“: NPCs ohne Testvorsprung
     const namen = [];
     for (let i = 1; i <= testspieler; i++) namen.push({ name: 'Testspieler ' + i, npc: false });
     for (let i = 1; i <= npcs; i++) namen.push({ name: 'NPC ' + i, npc: true });
@@ -69,7 +70,9 @@
     if (opt.selten !== false) seltenAnlegen(s);
     // Nur Testbetrieb: zwei NPC-Galaxien bilden schon eine Allianz, damit man sie gleich sieht.
     if (opt.testAllianz) {
-      const npcGal = s.galaxien.filter((g) => !g.selten && mitglieder(s, g.id).length && mitglieder(s, g.id).every((p) => p.npc)).slice(0, 2).map((g) => g.id);
+      const haupt = (Object.values(s.spieler).find((p) => !p.npc) || {}).galaxie;
+      const frei = s.galaxien.filter((g) => !g.selten && g.id !== haupt && mitglieder(s, g.id).length);
+      const npcGal = frei.sort((x, y) => mitglieder(s, x.id).filter((p) => !p.npc).length - mitglieder(s, y.id).filter((p) => !p.npc).length).slice(0, 2).map((g) => g.id).sort((x, y) => x - y);
       if (npcGal.length === 2) { const a = allianzAnlegen(s, 'Sternenbund', 'STB', npcGal, null); a.steuer = 10; a.kasse = { metall: 2000000, kristall: 2000000 }; a.gebaeude = { kommunikation: 1 }; }
     }
     // Nur Testbetrieb [N]: Bots greifen gemeinsam an; beim Start sind schon Wellen unterwegs.
@@ -88,7 +91,7 @@
       if (g.selten) continue;
       while (mitglieder(s, g.id).length < ziel) neu.push(neuerSpieler(s, 'NPC ' + ++nr, true, g.id));
     }
-    for (const sp of neu) {
+    for (const sp of s.ohneVorsprung ? [] : neu) {
       const [a, b] = C.NPC_VORSPRUNG_TAGE;
       const tage = a + zufall(s) * (b - a);
       const e = einkommen(sp);

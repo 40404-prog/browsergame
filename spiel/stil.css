@@ -462,3 +462,63 @@ svg.ic.portrait-gross { width: 96px; height: 96px; color: #9FB4D6; background: #
 .pips { display: flex; gap: 4px; margin: 5px 0 2px; }
 .pips span { width: 14px; height: 6px; border-radius: 2px; background: #1C2742; }
 .pips span.an { background: var(--zf); box-shadow: 0 0 6px var(--zf); }
+
+/* ---------- Lesbare Kampfberichte [N] ---------- */
+.bericht.kb-sieg { border-left: 4px solid #6FD6A8; }
+.bericht.kb-niederlage { border-left: 4px solid #FF6B6B; }
+.bericht.kb-laeuft { border-left: 4px solid #FF9F43; }
+.kbkopf { display: flex; gap: 14px; align-items: center; }
+.kbkopf h2 { margin: 2px 0 0; font-size: 18px; }
+.urteil { font-family: var(--titel); font-size: 20px; padding: 8px 14px; border-radius: 10px; min-width: 120px; text-align: center; }
+.kb-sieg .urteil { background: #133528; color: #6FD6A8; border: 1px solid #2E7A5C; }
+.kb-niederlage .urteil { background: #3A1820; color: #FF8C8C; border: 1px solid #7A2E3A; }
+.kb-laeuft .urteil { background: #3A2814; color: #FF9F43; border: 1px solid #7A5226; }
+.ertraege { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.ertrag { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 110px; padding: 8px 10px; border-radius: 10px; background: #0F1628; border: 1px solid #1C2742; text-align: center; }
+.ertrag svg.ic { width: 24px; height: 24px; }
+.ertrag b { font-family: var(--titel); font-size: 20px; }
+.ertrag small { font-size: 11px; color: var(--leise); max-width: 180px; }
+.ertrag.gold { border-color: #8A6E22; } .ertrag.gold b, .ertrag.gold svg.ic { color: #F5C542; }
+.ertrag.gut { border-color: #2E7A5C; } .ertrag.gut b, .ertrag.gut svg.ic { color: #6FD6A8; }
+.ertrag.schlecht { border-color: #7A2E3A; } .ertrag.schlecht b, .ertrag.schlecht svg.ic { color: #FF8C8C; }
+.ertrag.ehre b, .ertrag.ehre svg.ic { color: #E8E3B0; } .ertrag.ehre { border-color: #5A5428; }
+.ertrag.xp b, .ertrag.xp svg.ic { color: #4CC9F0; } .ertrag.xp { border-color: #2A5A70; }
+.ertrag.leer { opacity: .55; }
+.ertrag.art { flex-direction: row; flex-wrap: wrap; gap: 6px; border-color: #8A6E22; }
+.ertrag.art small { width: 100%; color: #FFE08A; }
+.kbseiten { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 800px) { .kbseiten { grid-template-columns: 1fr; } }
+.kbkacheln { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.kbk { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px 3px 4px; border-radius: 7px; background: #111A30; border: 1px solid #22304F; }
+.kbk svg.ic { width: 20px; height: 20px; color: var(--hell); }
+.kbkacheln.verlust .kbk { border-color: #5A2630; }
+.kbk small { color: var(--leise); font-size: 11px; }
+.letztezeile { display: flex; gap: 10px; align-items: center; margin: 12px 0 6px; padding: 10px 12px; border-top: 1px dashed #2C3B60; background: #0D1426; border-radius: 8px; font-size: 13px; }
+.letztezeile > svg.ic { width: 22px; height: 22px; color: #E8E3B0; flex-shrink: 0; }
+.antragteil { display: inline-flex; gap: 6px; align-items: center; padding: 2px 8px; border-radius: 6px; background: #111A30; margin: 4px 6px 0 0; }
+.antragteil.freigegeben { border: 1px solid #2E7A5C; } .antragteil.abgelehnt { opacity: .6; } .antragteil.abgehoben { color: #6FD6A8; }
+/* ---------- Allianz und Gebäude [N] ---------- */
+.tag { color: #C9B8F5; font-family: var(--titel); font-size: .9em; }
+.allianzkopf { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; border-top: 3px solid #C9B8F5; }
+.gebaeude { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid #1C2742; }
+.gebaeude > svg.ic { width: 28px; height: 28px; color: #6B7A99; flex-shrink: 0; }
+.gebaeude.hat > svg.ic { color: #A8E0C8; }
+.gebaeude.gesperrt { opacity: .6; }
+.antrag { display: flex; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid #1C2742; }
+
+/* ---------- Startwahl [N] ---------- */
+#startwahl { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: rgba(5, 8, 18, .82); backdrop-filter: blur(3px); padding: 16px; }
+#startwahl[hidden] { display: none; }
+.startkarte { background: #0F1628; border: 1px solid #2A5A70; border-radius: 16px; padding: 24px; max-width: 520px; width: 100%; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+.startkarte h1 { margin: 0; font-family: var(--titel); }
+.startknopf { display: flex; gap: 14px; align-items: center; text-align: left; white-space: normal; padding: 14px 16px; border-radius: 12px; background: #111A30; border: 1px solid #22304F; color: var(--text); cursor: pointer; }
+.startknopf:hover { border-color: #4CC9F0; background: #14203A; }
+.startknopf svg.ic { width: 30px; height: 30px; color: #4CC9F0; flex-shrink: 0; }
+.startknopf.weiter svg.ic { color: #6FD6A8; }
+.startknopf b { display: block; font-size: 16px; }
+.startknopf small { color: var(--leise); }
+.gebaeude { flex-wrap: wrap; }
+.gebaeude > div { flex: 1 1 180px; min-width: 0; }
+.gebaeude > button { white-space: normal; text-align: center; }
+.allianzkopf { justify-content: space-between; }
+.allianzkopf .bilanz { display: flex; flex-wrap: wrap; gap: 10px; }

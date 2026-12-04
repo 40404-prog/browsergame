@@ -19,8 +19,16 @@ Ein Server ist nicht nötig. Der Spielstand wird im Browser gespeichert.
 2. Doppelklicke auf **index.html**.
 3. Das Spiel öffnet sich im Browser (Chrome, Firefox, Edge oder Safari).
 
-Fertig. Zum Beenden einfach den Tab schließen. Beim nächsten Öffnen geht es
-dort weiter, wo du aufgehört hast.
+Beim Öffnen fragt das Spiel, wie du spielen möchtest:
+
+- **Weiter**: dein bisheriger Spielstand.
+- **Neues Spiel von vorne**: du startest bei null, NPCs füllen die Galaxien, keine
+  Testangriffe, keine Allianz.
+- **Laufendes Testspiel**: alles läuft schon (Angriffswellen der Bots, eine Allianz,
+  eine Bonusgalaxie, du bist Kommandant).
+
+Mit **⟲ Neu starten** oben in der Testleiste kommst du jederzeit zu dieser Auswahl.
+Zum Beenden einfach den Tab schließen.
 
 ## 3. So probierst du es aus
 
@@ -69,13 +77,30 @@ Oben siehst du deine Bergbauroboter (Gold), deinen Scanschutz, die Rohstoffe und
   Abschlussberichten; Chat unten rechts (Alle, Galaxie, privat); Blockieren.
 - **Kampf**: **Kampf ansehen** spielt einen echten Kampf Tick für Tick ab (Angreifer links,
   Verteidiger rechts, Feuerlinien, Treffer, gekaperte Roboter). Dazu Kampfberichte und Rechner.
-- **Galaxie**: Verwaltung und Wahl des Kommandanten, Steuer, Kasse, Troja, Ausschluss; Forum.
+- **Galaxie**: Verwaltung und Wahl des Kommandanten, Steuer, Kasse, Troja, Ausschluss,
+  Vertreter; **Gebäude & Lagebild** (Kommandozentrale, Taktikzentrum, Operationszentrale,
+  Führungssystem, Relaisstation, Datenbank, Kassenchef, eingereichte Kampfberichte); Forum.
+- **Bonusgalaxien** (Galaxie-Menü, oben blinkt ein goldener Hinweis, wenn eine offen ist):
+  Bonus, Wache, Halten-Balken (8 Ticks), Restzeit, Angreifen mit einem Klick, Posten bauen.
+- **Allianz**: gründen oder beitreten (die Galaxie stimmt ab), Wahl durch die
+  Galaxiekommandanten, Vertreter, Allianzsteuer und Allianzkasse (die Galaxiekasse bleibt
+  daneben), Kassenchef, Allianzgebäude, Rundbrief; Allianzforum und Allianzchat mit dem
+  Komplexen Kommunikationsnetzwerk.
+- **Flotten → Flottenkommandant**: Level, Erfahrung und drei Zweige (Angriff, Verteidigung,
+  Wirtschaft), je Level ein Punkt.
+- **Mein Planet** zeigt auch deine **Artefakte** (fünf Stufen in eigenen Farben) und deinen
+  Kommandanten.
+- **Kampf → Kampfberichte**: oben das Ergebnis (Sieg, Abgewehrt, Niederlage), dann dein
+  Ertrag (Roboter, Trümmer, Ehre, Erfahrung, Artefakt), die Verluste als Pixel-Kacheln und
+  als letzte Zeile die **Aufbauhilfe**: bis 80 % aus der Galaxiekasse und 20 % aus der
+  Allianzkasse. „Kampfbericht einreichen“, der Kassenchef gibt frei, dann hebst du ab.
 - **Werkzeuge**: Hilfe, alle Galaxien als Liste, Testwerkzeuge, Werte, Neues Spiel.
 
 ### Testbetrieb
 
-Ein neues Spiel hat 5 Galaxien mit je 8 Mitgliedern (mit NPCs aufgefüllt).
-Testspieler 1 ist automatisch Kommandant. **Bots greifen in Gruppen gemeinsam an**
+Das laufende Testspiel hat 5 Galaxien mit je 8 Mitgliedern (mit NPCs aufgefüllt).
+Testspieler 1 ist automatisch Kommandant. Zwei NPC-Galaxien bilden schon die Allianz
+„Sternenbund“. **Bots greifen in Gruppen gemeinsam an**
 (alle 3 Std eine neue Welle, beim Start sind schon drei unterwegs). Das gibt es nur im
 Testbetrieb, im echten Spiel greifen NPCs nie an. Abschalten: **Testwerkzeuge** →
 „Bot-Angriffe“, oder beim **Neuen Spiel**. „Bot-Angriffswelle jetzt“ startet sofort eine.
