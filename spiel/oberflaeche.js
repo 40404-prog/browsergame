@@ -2244,14 +2244,31 @@
   // [Lesart] Kennzahlen: Punkte, Ertrag je Tick, Flottenwert, Geschützwert, Roboter, Ehre.
   let entwZeit = 'alles';
   const ENTW_ZEIT = { tag: ['Letzter Tag', 1440], woche: ['Letzte Woche', 10080], alles: ['Alles', 0] };
-  const ENTW_KARTEN = [
-    { k: 'punkte', titel: 'Punkte', farbe: 'var(--eigen)', sym: 'punkte', text: 'Roboter, Einheiten und Rohstoffe zusammen' },
-    { k: 'ertrag', titel: 'Ertrag je Tick', farbe: 'var(--hell)', sym: 'planet', text: 'Metall und Kristall je Tick, nach Steuer', wert: (r) => r.ertragMetall + r.ertragKristall, extra: (r) => zahl(r.ertragMetall) + ' Metall · ' + zahl(r.ertragKristall) + ' Kristall' },
-    { k: 'flotte', titel: 'Flottenwert', farbe: 'var(--vert)', sym: 'flotte', text: 'Rohstoffwert aller Schiffe, auch unterwegs' },
-    { k: 'geschuetze', titel: 'Geschützwert', farbe: '#8FB3FF', sym: 'u-hektor', text: 'Rohstoffwert aller Geschütze' },
-    { k: 'roboter', titel: 'Roboter', farbe: 'var(--roboter)', sym: 'roboter', text: 'Metall- und Kristallroboter zusammen' },
-    { k: 'ehre', titel: 'Ehre', farbe: 'var(--warn)', sym: 't-flagge', text: 'Ehre aus Verteidigung und Kämpfen' },
+  const ENTW_GRUPPEN = [
+    ['Wachstum', [
+      { k: 'punkte', titel: 'Punkte', farbe: 'var(--eigen)', sym: 'punkte', text: 'Roboter, Einheiten und Rohstoffe zusammen' },
+      { k: 'rang', titel: 'Rang', farbe: 'var(--eigen)', sym: 't-flagge', text: 'Platz in der Spieler-Rangliste (kleiner ist besser)', besserKleiner: true, vor: 'Platz ' },
+      { k: 'ertrag', titel: 'Ertrag je Tick', farbe: 'var(--hell)', sym: 'planet', text: 'Metall und Kristall je Tick, nach Steuer', wert: (r) => r.ertragMetall + r.ertragKristall, extra: (r) => zahl(r.ertragMetall) + ' Metall · ' + zahl(r.ertragKristall) + ' Kristall' },
+      { k: 'rohstoffe', titel: 'Rohstoffe gesammelt', farbe: 'var(--hell)', sym: 'kasse', text: 'Alles, was Minen und Roboter bisher gebracht haben' },
+      { k: 'vorrat', titel: 'Rohstoffe auf Lager', farbe: 'var(--hell)', sym: 'metall', text: 'Metall und Kristall, die du gerade hast', wert: (r) => r.metall + r.kristall, extra: (r) => zahl(r.metall) + ' Metall · ' + zahl(r.kristall) + ' Kristall' },
+    ]],
+    ['Militär', [
+      { k: 'flotte', titel: 'Flottenwert', farbe: 'var(--vert)', sym: 'flotte', text: 'Rohstoffwert aller Schiffe, auch unterwegs' },
+      { k: 'geschuetze', titel: 'Geschützwert', farbe: '#8FB3FF', sym: 'u-hektor', text: 'Rohstoffwert aller Geschütze' },
+      { k: 'siege', titel: 'Kämpfe gewonnen', farbe: 'var(--eigen)', sym: 'kampf', text: 'Angriffe und Verteidigungen, die du gewonnen hast' },
+      { k: 'niederlagen', titel: 'Kämpfe verloren', farbe: 'var(--angriff)', sym: 'kampf', text: 'Angriffe und Verteidigungen, die du verloren hast', besserKleiner: true },
+      { k: 'ehre', titel: 'Ehre', farbe: 'var(--warn)', sym: 'ehre', text: 'Ehre aus Verteidigung und Kämpfen' },
+      { k: 'erfahrung', titel: 'Erfahrung Flottenkommandant', farbe: 'var(--warn)', sym: 't-kommandeur', text: 'Erfahrungspunkte deines Kommandanten' },
+    ]],
+    ['Roboter und Beute', [
+      { k: 'roboter', titel: 'Roboter', farbe: 'var(--roboter)', sym: 'roboter', text: 'Metall- und Kristallroboter zusammen' },
+      { k: 'gekapert', titel: 'Roboter gekapert', farbe: 'var(--roboter)', sym: 'roboter', text: 'Bei Angriffen erbeutet und heimgebracht' },
+      { k: 'verloren', titel: 'Roboter verloren', farbe: 'var(--angriff)', sym: 'roboter', text: 'Von Angreifern gekapert', besserKleiner: true },
+      { k: 'truemmer', titel: 'Trümmer geborgen', farbe: 'var(--hell)', sym: 't-bergung', text: 'Rohstoffe aus der Bergung nach Kämpfen' },
+      { k: 'artefakte', titel: 'Artefakte gefunden', farbe: 'var(--roboter)', sym: 't-artefakt', text: 'Gefundene Artefakte (alle Stufen)' },
+    ]],
   ];
+  const ENTW_KARTEN = ENTW_GRUPPEN.flatMap((g) => g[1]);
   const kurzZahl = (n) => (Math.abs(n) >= 1e9 ? (n / 1e9).toFixed(1).replace('.', ',') + ' Mrd' : Math.abs(n) >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' Mio' : Math.abs(n) >= 1e4 ? Math.round(n / 1e3) + ' Tsd' : zahl(Math.round(n)));
   function entwDiagramm(karte, reihe) {
     const W = 520, H = 170, L = 52, R = 10, O = 12, U = 24;
@@ -2284,22 +2301,24 @@
     const knopf = Object.entries(ENTW_ZEIT).map(([k, [t]]) => `<button data-a="entwzeit" data-w="${k}" class="${entwZeit === k ? 'an' : ''}">${t}</button>`).join('');
     const kopf = `<div class="panel"><div class="zeile"><b>Zeitraum</b>${knopf}<span class="leise klein">Jeder Tick wird gemerkt. Ältere Ticks werden ausgedünnt.</span></div></div>`;
     if (reihe.length < 2) return `${kopf}<div class="panel"><p>Noch zu wenig Verlauf. Er wächst mit jedem Tick: drück oben auf <b>+1 Std</b> oder lass die Zeit laufen.</p></div>`;
-    const karten = ENTW_KARTEN.map((k) => {
+    const karte = (k) => {
       const w = k.wert || ((r) => r[k.k]);
       const a = w(reihe[0]), b = w(reihe[reihe.length - 1]);
       const d = b - a, pz = a > 0 ? Math.round(d / a * 100) : null;
-      return `<div class="vkarte"><div class="vkopf">${ic(k.sym)}<div><small>${k.titel}</small><b>${zahl(Math.round(b))}</b>
-          <em class="${d > 0 ? 'gut' : d < 0 ? 'schlecht' : 'leise'}">${d > 0 ? '▲ +' : d < 0 ? '▼ ' : '± '}${zahl(Math.round(d))}${pz !== null && d ? ' (' + (d > 0 ? '+' : '') + pz + ' %)' : ''}</em></div></div>
+      const gut = k.besserKleiner ? d < 0 : d > 0, schlecht = k.besserKleiner ? d > 0 : d < 0;
+      return `<div class="vkarte"><div class="vkopf">${ic(k.sym)}<div><small>${k.titel}</small><b>${k.vor || ''}${zahl(Math.round(b))}</b>
+          <em class="${gut ? 'gut' : schlecht ? 'schlecht' : 'leise'}">${d > 0 ? '▲ +' : d < 0 ? '▼ ' : '± '}${zahl(Math.round(d))}${pz !== null && d && !k.vor ? ' (' + (d > 0 ? '+' : '') + pz + ' %)' : ''}</em></div></div>
         ${entwDiagramm(k, reihe)}<p class="leise klein">${k.text}</p><div class="vtipp" hidden></div></div>`;
-    }).join('');
+    };
+    const karten = ENTW_GRUPPEN.map(([titel, liste]) => `<h2 class="vgruppe">${titel}</h2><div class="vraster">${liste.map(karte).join('')}</div>`).join('');
     const fertig = (s.briefe || []).filter((b) => b.an === ich && b.art === 'fertig' && b.tick >= ab).slice(0, 12);
     const stufen = (s.briefe || []).filter((b) => b.an === ich && b.art === 'fertig' && b.tick >= ab);
     const stueck = Math.max(1, Math.ceil(reihe.length / 40));
-    const tabelle = reihe.filter((_, i) => i % stueck === 0 || i === reihe.length - 1).reverse().map((r) => `<tr><td>${spielzeit(r.tick)}</td><td class="z">${zahl(r.punkte)}</td><td class="z">${zahl(r.ertragMetall)} / ${zahl(r.ertragKristall)}</td><td class="z">${zahl(r.flotte)}</td><td class="z">${zahl(r.geschuetze)}</td><td class="z">${zahl(r.roboter)}</td><td class="z">${zahl(r.ehre)}</td></tr>`).join('');
-    return `${kopf}<div class="vraster">${karten}</div>
+    const tabelle = reihe.filter((_, i) => i % stueck === 0 || i === reihe.length - 1).reverse().map((r) => `<tr><td>${spielzeit(r.tick)}</td>${ENTW_KARTEN.map((k) => `<td class="z">${zahl(Math.round((k.wert || ((x) => x[k.k]))(r)))}</td>`).join('')}</tr>`).join('');
+    return `${kopf}${karten}
       <div class="raster"><div class="panel"><h2>${ic('bau')} Was in diesem Zeitraum fertig wurde <span class="leise">(${stufen.length})</span></h2>
         ${fertig.length ? `<ul class="vmeilen">${fertig.map((b) => `<li><span class="leise klein">${spielzeit(b.tick)}</span> ${b.gebaeude ? tic(b.gebaeude) : b.tech ? tic(b.tech) : b.einheit ? uic(b.einheit) : ''} ${esc(b.betreff)}</li>`).join('')}</ul>` : '<p class="leise">Noch nichts.</p>'}</div>
-      <div class="panel"><details><summary><b>Als Tabelle</b> <span class="leise klein">(${reihe.length > 40 ? 'jeder ' + stueck + '. Tick' : 'alle Ticks'})</span></summary><div class="overflow"><table><tr><th>Wann</th><th class="z">Punkte</th><th class="z">Ertrag M / K</th><th class="z">Flotte</th><th class="z">Geschütze</th><th class="z">Roboter</th><th class="z">Ehre</th></tr>${tabelle}</table></div></details>
+      <div class="panel"><details><summary><b>Als Tabelle</b> <span class="leise klein">(${reihe.length > 40 ? 'jeder ' + stueck + '. Tick' : 'alle Ticks'})</span></summary><div class="overflow"><table><tr><th>Wann</th>${ENTW_KARTEN.map((k) => `<th class="z">${k.titel}</th>`).join('')}</tr>${tabelle}</table></div></details>
       <p class="leise klein">Was genau gezeigt wird (Kennzahlen) ist eine Lesart. <span class="platz">Lesart</span></p></div></div>`;
   }
 
@@ -2873,7 +2892,7 @@
       konstruktion: ['bau', '#A8E0C8', 'Konstruktion', 'Gebäude bauen, eins nach dem anderen'],
       forschung: ['forschung', '#A8E0C8', 'Forschung', 'Neue Technik freischalten'],
       techbaum: ['t-labor', '#A8E0C8', 'Technologiebaum', 'Alle Gebäude, Forschungen und Einheiten mit ihren Abhängigkeiten'],
-      entwicklung: ['punkte', '#A8E0C8', 'Entwicklung', 'Wie dein Planet über die Zeit wächst: Punkte, Ertrag, Flotte, Roboter'],
+      entwicklung: ['punkte', '#A8E0C8', 'Entwicklung', 'Alles, was du über die Zeit sammelst: Punkte, Rang, Rohstoffe, Kämpfe, Beute'],
       bauen: ['u-hektor', '#A8E0C8', 'Einheiten bauen', 'Geschütze schützen deinen Planeten, Schiffe fliegen los'],
       flotte: ['flotte', '#FF9F43', 'Flottenübersicht', 'Alle deine Schiffe auf einen Blick: zu Hause, unterwegs und was auf dich zufliegt'],
       berichte: ['kampf', '#FF6B6B', 'Kampfberichte', 'Jeder Kampf mit Bilanz, Einzelheiten aufklappbar'],

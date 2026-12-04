@@ -305,12 +305,15 @@
     if (f.rueckkehr === s.tick) heimkehr(s, f);
   }
 
+  // [N] (Nuter, 04.12.2026) Alles, was man über die Zeit sammelt, für die Übersicht „Entwicklung“
+  const stat = (sp) => sp.statistik || (sp.statistik = { rohstoffe: 0, siege: 0, niederlagen: 0, gekapert: 0, verloren: 0, truemmer: 0 });
   function heimkehr(s, f) {
     const sp = s.spieler[f.besitzer];
     if (!sp) return;
     for (const [t, n] of Object.entries(f.einheiten)) sp.einheiten[t] += n;
     sp.roboter.metall += f.beute.metall;
     sp.roboter.kristall += f.beute.kristall;
+    stat(sp).gekapert += f.beute.metall + f.beute.kristall;
     if (f.beute.metall + f.beute.kristall) nachricht(s, sp, 'Flotte zurück mit ' + (f.beute.metall + f.beute.kristall) + ' gekaperten Bergbaurobotern.');
     s.flotten = s.flotten.filter((x) => x !== f);
   }
@@ -477,13 +480,13 @@
         .map((g) => helfer.find((h) => h.id === g.id).besitzer))];
       for (const r of ['metall', 'kristall']) {
         const helferTeil = helferIds.length ? truemmer[r] - Math.floor(truemmer[r] * C.TRUEMMER_ANGEGRIFFENER) : 0;
-        if (truemmer[r] - helferTeil > 0) { if (zp.tech.bergungstechnologie) { zp[r] += truemmer[r] - helferTeil; gw(ziel).truemmer[r] += truemmer[r] - helferTeil; } else gw(ziel).truemmerVerfallen = true; }
+        if (truemmer[r] - helferTeil > 0) { if (zp.tech.bergungstechnologie) { zp[r] += truemmer[r] - helferTeil; gw(ziel).truemmer[r] += truemmer[r] - helferTeil; stat(zp).truemmer += truemmer[r] - helferTeil; } else gw(ziel).truemmerVerfallen = true; }
         if (!helferTeil) continue;
         const anteile = K.verteile(helferTeil, helferIds.map(() => 1));
         helferIds.forEach((id, i) => {
           const b = s.spieler[id];
           if (!b || !anteile[i]) return;
-          if (b.tech.bergungstechnologie) { b[r] += anteile[i]; gw(id).truemmer[r] += anteile[i]; } else gw(id).truemmerVerfallen = true;
+          if (b.tech.bergungstechnologie) { b[r] += anteile[i]; gw(id).truemmer[r] += anteile[i]; stat(b).truemmer += anteile[i]; } else gw(id).truemmerVerfallen = true;
         });
       }
       fl.forEach((f, i) => {
@@ -508,6 +511,7 @@
       });
       zp.roboter.metall -= erg.gekapert.metall;
       zp.roboter.kristall -= erg.gekapert.kristall;
+      stat(zp).verloren += erg.gekapert.metall + erg.gekapert.kristall;
 
       // [N] Ehre für zerstörte gegnerische Flotte und Verteidigung.
       // [Lesart] Auf die Beteiligten einer Seite verteilt nach dem Wert ihrer Einheiten
@@ -889,6 +893,7 @@
       const e = einkommen(sp, s);
       sp.metall += e.metall.summe;
       sp.kristall += e.kristall.summe;
+      if (!sp.npc) stat(sp).rohstoffe += e.metall.summe + e.kristall.summe;
       const g = galaxieVon(s, sp);
       g.kasse = g.kasse || { metall: 0, kristall: 0 };
       // [N Punkt 1] Die Allianzsteuer geht von den Galaxiesteuern ab; beide Kassen bestehen nebeneinander [N].
@@ -968,25 +973,37 @@
     // Nur Testbetrieb [N]: Bots greifen in Gruppen an
     if (s.testAngriffe && t % C.TEST_ANGRIFF_INTERVALL === 0) testAngriffsWelle(s);
     // 7. Verlauf für die Übersicht „Entwicklung“ [N] (Nuter, 04.12.2026)
-    for (const sp of alle) if (!sp.npc) verlaufMerken(s, sp);
+    const menschen = alle.filter((sp) => !sp.npc);
+    if (menschen.length) {
+      // Rang nach Punkten unter allen Spielern (ohne Bonusgalaxie-Posten)
+      const pk = alle.filter((q) => !q.selten).map((q) => punkte(s, q.id)).sort((a, b) => b - a);
+      for (const sp of menschen) verlaufMerken(s, sp, pk);
+    }
   }
 
   // [Lesart] Kennzahlen je Tick: Punkte, Ertrag Metall und Kristall je Tick (nach Steuer),
   // Flottenwert (Rohstoffwert aller Schiffe, auch unterwegs), Geschützwert, Roboter, Ehre.
   // Ältere Einträge werden ausgedünnt, damit der Spielstand klein bleibt (technisch, keine Spielregel).
-  const VERLAUF_FELDER = ['tick', 'punkte', 'ertragMetall', 'ertragKristall', 'flotte', 'geschuetze', 'roboter', 'ehre'];
+  // Erweitert (Nuter, 04.12.2026: „alles was man über Zeit sammeln kann“): Rang, Vorrat Metall/Kristall,
+  // Rohstoffe gesammelt, Siege, Niederlagen, Roboter gekapert und verloren, Trümmer geborgen,
+  // Artefakte, Erfahrung des Flottenkommandanten.
+  const VERLAUF_FELDER = ['tick', 'punkte', 'ertragMetall', 'ertragKristall', 'flotte', 'geschuetze', 'roboter', 'ehre',
+    'rang', 'metall', 'kristall', 'rohstoffe', 'siege', 'niederlagen', 'gekapert', 'verloren', 'truemmer', 'artefakte', 'erfahrung'];
   const VERLAUF_MAX = 1200;
-  function verlaufMerken(s, sp) {
+  function verlaufMerken(s, sp, pk) {
     const e = einkommen(sp, s);
     let flotte = 0, gesch = 0;
     for (const [ty, n] of Object.entries(sp.einheiten)) if (n) { if (E[ty].geschuetz) gesch += n * kosten(ty); else flotte += n * kosten(ty); }
     for (const f of s.flotten) if (f.besitzer === sp.id) for (const [ty, n] of Object.entries(f.einheiten)) flotte += n * kosten(ty);
     const v = sp.verlauf || (sp.verlauf = []);
-    v.push([s.tick, punkte(s, sp.id), Math.floor(e.metall.summe), Math.floor(e.kristall.summe), Math.floor(flotte), Math.floor(gesch), sp.roboter.metall + sp.roboter.kristall, sp.ehre || 0]);
+    const p = punkte(s, sp.id), st = stat(sp);
+    const rang = pk ? pk.findIndex((x) => x <= p) + 1 : 0;
+    v.push([s.tick, p, Math.floor(e.metall.summe), Math.floor(e.kristall.summe), Math.floor(flotte), Math.floor(gesch), sp.roboter.metall + sp.roboter.kristall, sp.ehre || 0,
+      rang, Math.floor(sp.metall), Math.floor(sp.kristall), Math.floor(st.rohstoffe), st.siege, st.niederlagen, st.gekapert, st.verloren, Math.floor(st.truemmer), (sp.artefakte || []).length, (sp.kommandeur && sp.kommandeur.xp) || 0]);
     if (v.length > VERLAUF_MAX) { const alt = v.splice(0, VERLAUF_MAX / 2); v.unshift(...alt.filter((_, i) => i % 2 === 0)); }
   }
   // Verlauf als Liste von Objekten
-  const verlauf = (s, id) => ((s.spieler[id] || {}).verlauf || []).map((r) => Object.fromEntries(VERLAUF_FELDER.map((k, i) => [k, r[i]])));
+  const verlauf = (s, id) => ((s.spieler[id] || {}).verlauf || []).map((r) => Object.fromEntries(VERLAUF_FELDER.map((k, i) => [k, r[i] ?? 0])));
 
   function startRueckflug(s, f) {
     f.status = 'rueckflug';
@@ -1816,6 +1833,8 @@
     for (const pid of seiteV) { erfahrungGeben(s, s.spieler[pid], xpV, 'Verteidigung ' + wo); if (nichtNpc(pid)) merke(pid, xpV, artefaktWurf(s, s.spieler[pid], wo)); }
     letzter.sieger = letzter.sieger || {};
     letzter.sieger[f.id] = siegA ? 'angreifer' : 'verteidiger';
+    stat(s.spieler[f.besitzer])[siegA ? 'siege' : 'niederlagen']++;
+    for (const pid of seiteV) if (s.spieler[pid]) stat(s.spieler[pid])[siegA ? 'niederlagen' : 'siege']++;
     daten.xp = { angreifer: xpA, verteidiger: xpV, siegA };
     for (const pid of beteiligte) {
       systemBrief(s, pid, 'Abschlussbericht: ' + daten.angreifer + ' → ' + daten.ziel + ' (Tick ' + daten.von + '–' + daten.bis + ')',

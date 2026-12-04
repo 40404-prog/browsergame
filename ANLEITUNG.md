@@ -97,8 +97,10 @@ Oben siehst du deine Bergbauroboter (Gold), deinen Scanschutz, die Rohstoffe und
   Allianzscannerverwaltung (Scanner ernennen, Allianzscanverstärker bauen und zuteilen).
 - **Forum**: eigene Beiträge ändern und löschen, Kommandant und Vertreter löschen auch fremde,
   ★ übernimmt einen Beitrag ins Logbuch.
-- **Entwicklung** (unter Mein Planet): wie du über die Zeit wächst. Sechs Diagramme: Punkte,
-  Ertrag je Tick, Flottenwert, Geschützwert, Roboter, Ehre; Zeitraum letzter Tag, letzte
+- **Entwicklung** (unter Mein Planet): alles, was du über die Zeit sammelst, in drei Gruppen.
+  Wachstum: Punkte, Rang, Ertrag je Tick, Rohstoffe gesammelt, Rohstoffe auf Lager. Militär:
+  Flottenwert, Geschützwert, Kämpfe gewonnen und verloren, Ehre, Erfahrung des Kommandanten.
+  Roboter und Beute: Roboter, gekapert, verloren, Trümmer geborgen, Artefakte; Zeitraum letzter Tag, letzte
   Woche oder alles. Maus über ein Diagramm zeigt den Wert zu jedem Zeitpunkt. Darunter, was
   im Zeitraum fertig wurde, und alles als Tabelle.
 - **Kampf**: **Kampf ansehen** zeigt den Kampf als Karte: der Planet in der Mitte mit seiner

@@ -231,8 +231,11 @@ Lesarten:
 
 - Fertig-Nachrichten: für jede fertige Konstruktion, Forschung, jeden fertigen Einheiten-Auftrag
   und jedes Galaxie- und Allianzgebäude eine Nachricht im Postfach.
-- Entwicklung: gezeigt werden Punkte, Ertrag je Tick (Metall plus Kristall nach Steuer),
-  Flottenwert (Rohstoffwert aller Schiffe, auch unterwegs), Geschützwert, Roboter, Ehre.
+- Entwicklung (Nuter: „alles was man über Zeit sammeln kann“): Punkte, Rang (Spieler-Rangliste),
+  Ertrag je Tick (nach Steuer), Rohstoffe gesammelt, Rohstoffe auf Lager, Flottenwert (Rohstoffwert
+  aller Schiffe, auch unterwegs), Geschützwert, Kämpfe gewonnen/verloren (Sieg wie beim
+  Flottenkommandanten), Ehre, Erfahrung, Roboter, Roboter gekapert/verloren, Trümmer, Artefakte.
+  Gezählt wird ab dieser Version.
   Jeder Tick wird gemerkt; ältere Ticks werden ausgedünnt, damit der Spielstand klein bleibt.
 - Postfach-Reiter: ENTSCHIEDEN (Nuter, 04.12.2026), Wunsch: schön klar und übersichtlich. Briefe von Spielern, Kampfberichte, Scans, Fertig gebaut, Galaxie & Allianz
   (Wahlen, Einladungen, Rundbriefe, Aufbauhilfe, Bonusgalaxien), Gespeichert, Gesendet.

@@ -766,6 +766,9 @@ pruefe('[N] Verlauf: jeder Tick wird gemerkt, alte Ticks ausgedünnt, Reihenfolg
   assert.strictEqual(v.length, 30);
   assert.strictEqual(v[29].tick, s.tick);
   assert.strictEqual(v[29].punkte, S.punkte(s, a.id));
+  assert.ok(v[29].rang >= 1, 'Rang');
+  assert.ok(v[29].rohstoffe > v[0].rohstoffe, 'Rohstoffe gesammelt wächst');
+  for (const k of ['siege', 'niederlagen', 'gekapert', 'verloren', 'truemmer', 'artefakte', 'erfahrung', 'metall', 'kristall']) assert.ok(k in v[29], k);
   for (let i = 0; i < 1500; i++) S.tick(s);
   const w = S.verlauf(s, a.id);
   assert.ok(w.length <= 1200, 'zu lang: ' + w.length);
