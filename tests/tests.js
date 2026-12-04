@@ -6,6 +6,7 @@ const assert = require('assert');
 const C = require('../spiel/config.js');
 const K = require('../spiel/kampf.js');
 const S = require('../spiel/spiel.js');
+const TECH = require('../spiel/techbaum.js');
 
 let ok = 0, fail = 0;
 function pruefe(name, fn) {
@@ -870,10 +871,101 @@ pruefe('[GN] Steueränderung: jedes Mitglied bekommt eine Mitteilung', () => {
   const g = s.galaxien.find((x) => x.id === a.galaxie); g.kommandant = a.id;
   const vor = (s.briefe || []).length;
   S.setzeSteuer(s, a.id, 10);
-  const neu = s.briefe.slice(0, s.briefe.length - vor).filter((x) => /Galaxiesteuer: 10/.test(x.betreff));
-  assert.ok(neu.length >= 1);
+  const neu = s.briefe.slice(0, s.briefe.length - vor).filter((x) => /Galaxiesteuer (Metall|Kristall): 10/.test(x.betreff));
+  assert.ok(neu.length >= 2);
   const n = s.briefe.length; S.setzeSteuer(s, a.id, 10);
   assert.strictEqual(s.briefe.length, n, 'gleicher Satz: keine Mitteilung');
+});
+
+pruefe('[N] Angriffe auf Galaxiemitglieder erst mit der Operationszentrale sichtbar', () => {
+  const { s, a, b } = zweiGalaxien();
+  const c = Object.values(s.spieler).find((p) => p.galaxie === a.galaxie && p.id !== a.id);
+  const f = { id: 'fx', besitzer: b.id, ziel: c.id, auftrag: 'angriff', status: 'hinflug', ankunft: s.tick + 5, einheiten: {} };
+  const g = s.galaxien.find((x) => x.id === a.galaxie); g.gebaeude = {};
+  assert.strictEqual(S.flotteSichtbar(s, a.id, f), false, 'ohne Operationszentrale verborgen');
+  assert.strictEqual(S.flotteSichtbar(s, c.id, f), true, 'der Angegriffene sieht ihn immer');
+  assert.strictEqual(S.flotteSichtbar(s, b.id, f), true, 'der Angreifer sieht seine Flotte');
+  assert.strictEqual(S.flotteSichtbar(s, a.id, { ...f, auftrag: 'verteidigung' }), true);
+  g.gebaeude.operationszentrale = 1;
+  assert.strictEqual(S.flotteSichtbar(s, a.id, f), true, 'mit Operationszentrale sichtbar');
+});
+
+pruefe('[N] Kommandant legt Galaxiename und Bild aus der Auswahl fest', () => {
+  const { s, a, b } = zweiGalaxien();
+  const g = s.galaxien.find((x) => x.id === a.galaxie); g.kommandant = a.id;
+  assert.throws(() => S.galaxieGestalten(s, b.id, 'Fremd', 'stern'), /Kommandant/);
+  assert.throws(() => S.galaxieGestalten(s, a.id, 'Nord', 'eigenesbild'), /Auswahl/);
+  assert.throws(() => S.galaxieGestalten(s, a.id, 'ab', 'stern'), /Zeichen/);
+  const andere = s.galaxien.find((x) => x.id === b.galaxie);
+  assert.throws(() => S.galaxieGestalten(s, a.id, andere.name.toUpperCase(), 'stern'), /schon/);
+  const vor = s.briefe.length;
+  S.galaxieGestalten(s, a.id, '  Nordstern  ', 'stern');
+  assert.strictEqual(g.name, 'Nordstern'); assert.strictEqual(g.bild, 'stern');
+  assert.ok(s.briefe.length > vor, 'Mitteilung an Mitglieder');
+});
+
+pruefe('[N] Umzug: erster umsonst, danach Metall je Gebäude (GN) und Ehre', () => {
+  const { s, a } = zweiGalaxien();
+  const altGal = a.galaxie;
+  const g = s.galaxien.find((x) => x.id === altGal); g.kommandant = a.id; g.stimmen = { [a.id]: a.id };
+  a.konstruktion = null; s.flotten = s.flotten.filter((f) => f.besitzer !== a.id && f.ziel !== a.id);
+  const k1 = S.umzugKosten(s, a.id);
+  assert.ok(k1.frei); assert.strictEqual(k1.metall, 0); assert.strictEqual(k1.ehre, 0);
+  const m0 = a.metall, e0 = a.ehre || 0;
+  const r = S.umziehen(s, a.id, 'neu');
+  assert.notStrictEqual(a.galaxie, altGal); assert.strictEqual(r.platz, 1);
+  assert.strictEqual(a.metall, m0); assert.strictEqual(a.ehre || 0, e0);
+  assert.notStrictEqual(g.kommandant, a.id, 'Amt in der alten Galaxie endet');
+  // zweiter Umzug kostet
+  const k2 = S.umzugKosten(s, a.id);
+  const gebaeude = Object.keys(a.tech).filter((x) => a.tech[x] && TECH.BAUM[x] && TECH.BAUM[x].art === 'gebaeude' && x !== 'koloniezentrum').length;
+  assert.strictEqual(k2.metall, gebaeude * 4000); assert.strictEqual(k2.ehre, C.UMZUG_EHRE);
+  a.ehre = 0;
+  assert.throws(() => S.umziehen(s, a.id, 'offen'), /Ehre/);
+  a.ehre = C.UMZUG_EHRE; a.metall = k2.metall + 5;
+  S.umziehen(s, a.id, 'offen');
+  assert.strictEqual(a.ehre, 0); assert.strictEqual(a.metall, 5); assert.strictEqual(a.umzuege, 2);
+  // angegriffen: kein Umzug
+  s.flotten.push({ id: 'fy', besitzer: 'x', ziel: a.id, auftrag: 'angriff', status: 'hinflug', ankunft: s.tick + 3, einheiten: {} });
+  assert.ok(S.umzugBedingungen(s, a.id).some((b) => !b.ok));
+});
+
+pruefe('[N] Bauquests: 50 % der Bausumme, große Meilensteine mit Ehre, selbst abholen', () => {
+  const { s, a } = zweiGalaxien();
+  assert.ok(C.BAUQUESTS.filter((q) => q.abschnitt === 'Anfang').length > C.BAUQUESTS.filter((q) => q.abschnitt === 'Meilenstein').length, 'am Anfang viele');
+  const q = C.BAUQUESTS.find((x) => x.id === 'metallmine');
+  const k = TECH.BAUM.metallmine.kosten;
+  a.tech.metallmine = true; a.bauquests = {};
+  S.tick(s);
+  assert.strictEqual(a.bauquests.metallmine, 'abholbar');
+  const m0 = a.metall, k0 = a.kristall;
+  S.bauquestAbholen(s, a.id, 'metallmine');
+  assert.strictEqual(a.metall - m0, Math.floor(k.metall * 0.5)); assert.strictEqual(a.kristall - k0, Math.floor(k.kristall * 0.5));
+  assert.throws(() => S.bauquestAbholen(s, a.id, 'metallmine'), /nicht abholbar/);
+  // Einheiten: 10 Abfangjäger, gezählt beim Fertigwerden
+  a.gebaut = { achilles: 10 }; S.bauquestsPruefen(s, a);
+  const b = S.bauquestBelohnung(C.BAUQUESTS.find((x) => x.id === 'abfang10'));
+  assert.strictEqual(b.metall, 10 * C.EINHEITEN.achilles.kosten.metall * 0.5);
+  // Großer Meilenstein gibt Ehre
+  const g = C.BAUQUESTS.find((x) => x.gross);
+  assert.strictEqual(S.bauquestBelohnung(g).ehre, C.BAUQUEST_EHRE_GROSS);
+  // Zweite Flotte: offensiv oder defensiv zählt
+  a.tech.defensive_flotte = true; S.bauquestsPruefen(s, a);
+  assert.strictEqual(a.bauquests.zweiteflotte, 'abholbar');
+  void q;
+});
+
+pruefe('[N] Steuer für Metall und Kristall getrennt, je höchstens 40 %', () => {
+  const { s, a } = zweiGalaxien();
+  const g = s.galaxien.find((x) => x.id === a.galaxie); g.kommandant = a.id;
+  S.setzeSteuer(s, a.id, 20, 'metall'); S.setzeSteuer(s, a.id, 5, 'kristall');
+  assert.strictEqual(S.steuerSatz(g, 'metall'), 20); assert.strictEqual(S.steuerSatz(g, 'kristall'), 5);
+  const e = S.einkommen(a, s);
+  const brutto = (r) => e[r].mine + e[r].roboter + e[r].bonus;
+  assert.strictEqual(e.metall.steuer, Math.floor(brutto('metall') * 0.20));
+  assert.strictEqual(e.kristall.steuer, Math.floor(brutto('kristall') * 0.05));
+  assert.throws(() => S.setzeSteuer(s, a.id, C.STEUER_MAX_PROZENT + 1, 'kristall'));
+  g.steuer = 7; assert.strictEqual(S.steuerSatz(g, 'kristall'), 7, 'alter Spielstand mit einem Satz');
 });
 
 pruefe('[Nuter-Wunsch] Galaxie-Forum: nur Mitglieder lesen und schreiben', () => {

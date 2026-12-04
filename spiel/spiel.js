@@ -931,11 +931,14 @@
       sp.bau = sp.bau.filter((b) => {
         if (b.fertig > t) return true;
         sp.einheiten[b.typ] += b.anzahl;
+        (sp.gebaut || (sp.gebaut = {}))[b.typ] = (sp.gebaut[b.typ] || 0) + b.anzahl; // für Bauquests
         (sp.fertigZuletzt || (sp.fertigZuletzt = {})).einheiten = { typ: b.typ, anzahl: b.anzahl, tick: t };
         systemBrief(s, sp.id, 'Einheiten fertig: ' + b.anzahl + ' ' + E[b.typ].name, b.anzahl + ' ' + E[b.typ].name + ' (' + E[b.typ].art + ') stehen jetzt im Orbit bereit.', { art: 'fertig', einheit: b.typ });
         return false;
       });
     }
+    // [N] Bauquests prüfen (nach Konstruktion und Einheitenbau)
+    for (const sp of alle) if (!sp.npc) bauquestsPruefen(s, sp);
     // 3. Flottenbewegung
     for (const f of [...s.flotten]) {
       if (f.status === 'hinflug' && f.ankunft === t) f.status = 'im_ziel';
@@ -1039,8 +1042,9 @@
   // [Lesart] Der Satz gilt auf Minen- und Roboterertrag je Tick, abgerundet; NPCs zahlen auch.
   function einkommen(sp, s) {
     const out = {};
-    const satz = s ? (galaxieVon(s, sp).steuer || 0) : 0;
+    const gal = s ? galaxieVon(s, sp) : null;
     for (const sorte of ['metall', 'kristall']) {
+      const satz = gal ? steuerSatz(gal, sorte) : 0;
       let mine = null;
       for (const [k, w] of TECH.FOERDERUNG[sorte]) if (sp.tech[k]) mine = { key: k, wert: w };
       const rob = sp.roboter[sorte] * C.ERTRAG_JE_ROBOTER;
@@ -1262,15 +1266,183 @@
     const g = galaxieVon(s, s.spieler[id]);
     return g.kommandant === id;
   }
-  function setzeSteuer(s, id, satz) {
+  // ---------------- Bauquests [N] ----------------
+  // [N] Ziele und Meilensteine (Liste in C.BAUQUESTS, [Lesart]). Belohnung 50 % der Bausumme in
+  // Rohstoffen, bei großen Meilensteinen zusätzlich Ehre [PLATZHALTER]. Man holt sie selbst ab (wie GN R84).
+  function bauquestSumme(q) {
+    if (q.art === 'tech') return { metall: B[q.key].kosten.metall, kristall: B[q.key].kosten.kristall };
+    const typen = q.art === 'einheit' ? [[q.typ, q.anzahl]] : q.liste.map((x) => [x, 1]);
+    return typen.reduce((a, [x, n]) => ({ metall: a.metall + E[x].kosten.metall * n, kristall: a.kristall + E[x].kosten.kristall * n }), { metall: 0, kristall: 0 });
+  }
+  function bauquestBelohnung(q) {
+    const b = bauquestSumme(q);
+    return { metall: Math.floor(b.metall * C.BAUQUEST_ANTEIL), kristall: Math.floor(b.kristall * C.BAUQUEST_ANTEIL), ehre: q.gross ? C.BAUQUEST_EHRE_GROSS : 0 };
+  }
+  // Fortschritt: [erreicht, ziel]
+  function bauquestFortschritt(sp, q) {
+    const g = sp.gebaut || {};
+    if (q.art === 'tech') return [[q.key, ...(q.oder || [])].some((k) => sp.tech[k]) ? 1 : 0, 1];
+    if (q.art === 'einheit') return [Math.min(q.anzahl, g[q.typ] || 0), q.anzahl];
+    return [q.liste.filter((x) => (g[x] || 0) > 0).length, q.liste.length];
+  }
+  function bauquestsPruefen(s, sp) {
+    for (const q of C.BAUQUESTS) {
+      if ((sp.bauquests || {})[q.id]) continue;
+      const [a, z] = bauquestFortschritt(sp, q);
+      if (a < z) continue;
+      (sp.bauquests || (sp.bauquests = {}))[q.id] = 'abholbar';
+      const b = bauquestBelohnung(q);
+      systemBrief(s, sp.id, 'Bauquest erfüllt: ' + q.name, 'Belohnung zum Abholen (Menü Bauquests): ' + b.metall + ' Metall, ' + b.kristall + ' Kristall' + (b.ehre ? ', ' + b.ehre + ' Ehre' : '') + '.', { art: 'fertig' });
+    }
+  }
+  // Liste mit Status: abholbar, abgeholt, offen
+  function bauquests(s, id) {
+    const sp = s.spieler[id];
+    return C.BAUQUESTS.map((q) => {
+      const [a, z] = bauquestFortschritt(sp, q);
+      return { ...q, status: (sp.bauquests || {})[q.id] || 'offen', erreicht: a, ziel: z, belohnung: bauquestBelohnung(q), summe: bauquestSumme(q) };
+    });
+  }
+  function bauquestAbholen(s, id, qid) {
+    const sp = s.spieler[id];
+    const liste = qid ? [qid] : Object.keys(sp.bauquests || {}).filter((x) => sp.bauquests[x] === 'abholbar');
+    if (!liste.length) fehler('Keine Belohnung zum Abholen.');
+    const summe = { metall: 0, kristall: 0, ehre: 0 };
+    for (const x of liste) {
+      const q = C.BAUQUESTS.find((y) => y.id === x);
+      if (!q || !sp.bauquests || sp.bauquests[x] !== 'abholbar') fehler('Diese Belohnung ist nicht abholbar.');
+      const b = bauquestBelohnung(q);
+      sp.metall += b.metall; sp.kristall += b.kristall; sp.ehre = (sp.ehre || 0) + b.ehre;
+      for (const r of ['metall', 'kristall', 'ehre']) summe[r] += b[r];
+      sp.bauquests[x] = 'abgeholt';
+    }
+    return summe;
+  }
+
+  // ---------------- Umzug [N] ----------------
+  // [N] Der erste Umzug ist umsonst, ab dem zweiten kostet er Metall je nach Größe (wie GN) und Ehre.
+  // [GN] Metall = Gebäudeanzahl × 4.000, das Koloniezentrum zählt nicht.
+  // [Lesart] Wie GN: zufällig in eine offene Galaxie mit freiem Platz oder in eine neue Galaxie,
+  //          in der man zunächst allein ist. Private Galaxien mit Kennwort gibt es noch nicht.
+  function umzugKosten(s, id) {
+    const sp = s.spieler[id];
+    const gebaeude = Object.keys(sp.tech || {}).filter((k) => sp.tech[k] && B[k] && B[k].art === 'gebaeude' && k !== 'koloniezentrum').length;
+    const frei = !(sp.umzuege > 0);
+    return { frei, gebaeude, metall: frei ? 0 : gebaeude * C.UMZUG_METALL_JE_GEBAEUDE, ehre: frei ? 0 : C.UMZUG_EHRE };
+  }
+  // [Lesart] Bedingungen wie die GN-Liste (grün/rot): nicht angegriffen, keine Flotte unterwegs,
+  //          kein Gebäude im Bau, genug Metall und Ehre.
+  function umzugBedingungen(s, id) {
+    const sp = s.spieler[id], k = umzugKosten(s, id);
+    return [
+      { text: 'Niemand greift dich gerade an', ok: !s.flotten.some((f) => f.ziel === id && f.auftrag === 'angriff' && f.status !== 'rueckflug') },
+      { text: 'Keine eigene Flotte unterwegs', ok: !s.flotten.some((f) => f.besitzer === id) },
+      { text: 'Kein Gebäude im Bau', ok: !sp.konstruktion },
+      { text: k.frei ? 'Erster Umzug: kostenlos' : 'Genug Metall (' + k.metall + ')', ok: sp.metall >= k.metall },
+      { text: k.frei ? 'Erster Umzug: keine Ehre nötig' : 'Genug Ehre (' + k.ehre + ')', ok: (sp.ehre || 0) >= k.ehre },
+    ];
+  }
+  function umziehen(s, id, art) {
+    const sp = s.spieler[id];
+    if (sp.npc) fehler('NPCs ziehen nicht um.');
+    if (art !== 'offen' && art !== 'neu') fehler('Unbekannte Umzugsart.');
+    const rot = umzugBedingungen(s, id).filter((b) => !b.ok);
+    if (rot.length) fehler('Umzug noch nicht möglich: ' + rot.map((b) => b.text).join(', ') + '.');
+    const k = umzugKosten(s, id);
+    const alt = galaxieVon(s, sp), altAllianz = allianzVon(s, alt);
+    let neu = null;
+    if (art === 'offen') {
+      const ziele = s.galaxien.filter((x) => !x.selten && !x.weg && x.id !== alt.id && mitglieder(s, x.id).length < C.GALAXIE_MAX_SPIELER);
+      if (!ziele.length) fehler('Keine offene Galaxie hat gerade einen freien Platz.');
+      neu = ziele[Math.floor(zufall(s) * ziele.length)];
+    } else {
+      const nr = neueGalaxieNr(s); neu = { id: nr, name: 'Galaxie ' + nr, troja: 0 }; s.galaxien.push(neu);
+    }
+    sp.metall -= k.metall; sp.ehre = (sp.ehre || 0) - k.ehre;
+    sp.umzuege = (sp.umzuege || 0) + 1;
+    // Ämter und Stimmen in der alten Galaxie enden
+    alt.stimmen = alt.stimmen || {};
+    delete alt.stimmen[id];
+    for (const w of Object.keys(alt.stimmen)) if (alt.stimmen[w] === id) delete alt.stimmen[w];
+    if (alt.ausschluss) { delete alt.ausschluss[id]; for (const z of Object.keys(alt.ausschluss)) alt.ausschluss[z] = alt.ausschluss[z].filter((w) => w !== id); }
+    alt.vertreter = (alt.vertreter || []).filter((v) => v !== id);
+    if (alt.kassenchef === id) alt.kassenchef = null;
+    if (alt.kommandant === id) alt.kommandant = null;
+    sp.galaxie = neu.id;
+    sp.platz = Math.max(0, ...mitglieder(s, neu.id).filter((p) => p !== sp).map((p) => p.platz || 0)) + 1;
+    // Wer die Allianz verlässt, verliert dort seine Ämter; zugeteilte SV gehen in den Vorrat
+    const neuAllianz = allianzVon(s, neu);
+    if (altAllianz && altAllianz !== neuAllianz) {
+      const x = (altAllianz.scanner || []).find((y) => y.id === id);
+      if (x) { altAllianz.sv = (altAllianz.sv || 0) + x.sv; altAllianz.scanner = altAllianz.scanner.filter((y) => y !== x); }
+      altAllianz.vertreter = (altAllianz.vertreter || []).filter((v) => v !== id);
+      if (altAllianz.kassenchef === id) altAllianz.kassenchef = null;
+      if (altAllianz.kommandant === id) altAllianz.kommandant = null;
+      for (const w of Object.keys(altAllianz.stimmen || {})) if (w === id || altAllianz.stimmen[w] === id) delete altAllianz.stimmen[w];
+    }
+    kommandantErmitteln(s, alt.id);
+    kommandantErmitteln(s, neu.id);
+    const preis = k.frei ? 'kostenlos (erster Umzug)' : k.metall + ' Metall und ' + k.ehre + ' Ehre';
+    systemBrief(s, id, 'Umzug nach ' + neu.name, 'Du bist von ' + alt.name + ' nach ' + neu.name + ' umgezogen (Platz ' + sp.platz + '). Kosten: ' + preis + '.', { art: 'system' });
+    for (const q of mitglieder(s, alt.id)) systemBrief(s, q.id, sp.name + ' hat die Galaxie verlassen', sp.name + ' ist nach ' + neu.name + ' umgezogen.', { art: 'system' });
+    for (const q of mitglieder(s, neu.id)) if (q.id !== id) systemBrief(s, q.id, 'Neues Mitglied: ' + sp.name, sp.name + ' ist aus ' + alt.name + ' zu euch gezogen (Platz ' + sp.platz + ').', { art: 'system' });
+    return { galaxie: neu.id, platz: sp.platz, kosten: k };
+  }
+
+  // [N] Der Kommandant legt Galaxiename und -bild fest, das Bild aus einer vorgegebenen Auswahl.
+  // [Lesart] Alle Mitglieder bekommen eine Mitteilung.
+  function galaxieGestalten(s, id, name, bild) {
+    if (!istKommandant(s, id)) fehler('Nur der Kommandant legt Name und Bild der Galaxie fest.');
+    const g = galaxieVon(s, s.spieler[id]);
+    name = String(name == null ? g.name : name).replace(/\s+/g, ' ').trim();
+    if (name.length < C.GALAXIE_NAME_MIN || name.length > C.GALAXIE_NAME_MAX) fehler('Der Name braucht ' + C.GALAXIE_NAME_MIN + ' bis ' + C.GALAXIE_NAME_MAX + ' Zeichen.');
+    if (s.galaxien.some((x) => x.id !== g.id && !x.weg && x.name.toLowerCase() === name.toLowerCase())) fehler('Diesen Namen trägt schon eine andere Galaxie.');
+    if (bild != null && bild !== '' && !C.GALAXIE_BILDER[bild]) fehler('Dieses Bild gibt es nicht in der Auswahl.');
+    const alt = { name: g.name, bild: g.bild || null };
+    g.name = name;
+    if (bild != null) g.bild = bild || null;
+    const teile = [];
+    if (alt.name !== g.name) teile.push('Name: „' + alt.name + '“ → „' + g.name + '“');
+    if (alt.bild !== (g.bild || null)) teile.push('Bild: ' + (g.bild ? C.GALAXIE_BILDER[g.bild] : 'keins'));
+    if (teile.length) for (const q of mitglieder(s, g.id)) systemBrief(s, q.id, 'Galaxie ' + g.id + ' neu gestaltet', s.spieler[id].name + ' hat eure Galaxie geändert.\n' + teile.join('\n'), { art: 'system' });
+    return g;
+  }
+  // [N] Eingehende Angriffe auf Mitglieder der eigenen Galaxie sieht man erst mit der
+  // Militärischen Operationszentrale (Nuter, 04.12.2026). Angriffe auf einen selbst und eigene
+  // Flotten sieht man immer. [Lesart] Fremde Galaxien bleiben wie bisher sichtbar.
+  function flotteSichtbar(s, id, f) {
+    if (f.auftrag !== 'angriff' || f.besitzer === id || f.ziel === id) return true;
+    const z = s.spieler[f.ziel], p = s.spieler[id];
+    if (!z || !p || z.galaxie !== p.galaxie) return true;
+    return gebaeudeStufe(galaxieVon(s, p), 'operationszentrale') > 0;
+  }
+  // [N] Steuer für Metall und Kristall getrennt einstellbar (Nuter, 04.12.2026), je 0 bis 40 %.
+  // Alte Spielstände mit einem Satz für beide werden weiter gelesen.
+  function steuerSatz(g, sorte) {
+    if (!g || !g.steuer) return 0;
+    return typeof g.steuer === 'number' ? g.steuer : (g.steuer[sorte] || 0);
+  }
+  function steuerText(g) {
+    const m = steuerSatz(g, 'metall'), k = steuerSatz(g, 'kristall');
+    return m === k ? m + ' %' : 'Metall ' + m + ' %, Kristall ' + k + ' %';
+  }
+  // sorte: 'metall', 'kristall' oder weglassen für beide
+  function setzeSteuer(s, id, satz, sorte) {
     if (!istKommandant(s, id)) fehler('Nur der Kommandant legt die Steuer fest.');
     satz = Math.floor(Number(satz));
     if (!(satz >= 0 && satz <= C.STEUER_MAX_PROZENT)) fehler('Steuersatz 0 bis ' + C.STEUER_MAX_PROZENT + ' %.');
+    if (sorte && sorte !== 'metall' && sorte !== 'kristall') fehler('Unbekannter Rohstoff.');
     const g = galaxieVon(s, s.spieler[id]);
-    const alt = g.steuer || 0;
-    g.steuer = satz;
+    const alt = { metall: steuerSatz(g, 'metall'), kristall: steuerSatz(g, 'kristall') };
+    const neu = { ...alt };
+    for (const r of sorte ? [sorte] : ['metall', 'kristall']) neu[r] = satz;
+    g.steuer = neu;
     // [GN] Bei einer Änderung des Steuersatzes bekommt jedes Mitglied eine Mitteilung.
-    if (alt !== satz) for (const q of mitglieder(s, g.id)) systemBrief(s, q.id, 'Galaxiesteuer: ' + satz + ' %', s.spieler[id].name + ' hat die Galaxiesteuer von ' + alt + ' % auf ' + satz + ' % geändert. Sie wird bei jedem Tick an die Galaxiekasse überwiesen.', { art: 'system' });
+    for (const r of ['metall', 'kristall']) {
+      if (alt[r] === neu[r]) continue;
+      const name = r === 'metall' ? 'Metall' : 'Kristall';
+      for (const q of mitglieder(s, g.id)) systemBrief(s, q.id, 'Galaxiesteuer ' + name + ': ' + neu[r] + ' %', s.spieler[id].name + ' hat die Galaxiesteuer auf ' + name + ' von ' + alt[r] + ' % auf ' + neu[r] + ' % geändert. Sie wird bei jedem Tick an die Galaxiekasse überwiesen.', { art: 'system' });
+    }
   }
   // [N] Galaxiegebäude werden aus der Kasse gebaut, Troja nur von Galaxie oder Allianz [N: Meta gestrichen].
   function galaxieBaut(s, id, typ, anzahl) {
@@ -2146,7 +2318,7 @@
     SCANS, kannScan, blockerVon, genauigkeit, baueAufklaerung, scanne, letzterScan, scanLink, scanNachId, offenSichtbar, GEBAEUDE_SICHT, scanEinfuegen, bekannteScans,
     sendeBrief, berichtNachId, posteingang, postausgang, briefLesen, briefLoeschen, briefeLoeschen, briefSpeichern, briefKategorie,
     blockieren, blockiert, privatKanal, chatDarf, chatLesen, chatSchreiben, privatChats,
-    waehle, kommandantErmitteln, istKommandant, setzeTestKommandant, setzeSteuer, galaxieBaut, stimmeAusschluss, setzeInaktiv,
+    waehle, kommandantErmitteln, istKommandant, setzeTestKommandant, setzeSteuer, steuerSatz, steuerText, flotteSichtbar, galaxieGestalten, umzugKosten, umzugBedingungen, umziehen, bauquestSumme, bauquestBelohnung, bauquestsPruefen, bauquests, bauquestAbholen, galaxieBaut, stimmeAusschluss, setzeInaktiv,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = SPIEL;
   else root.SPIEL = SPIEL;

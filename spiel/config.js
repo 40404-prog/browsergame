@@ -26,6 +26,45 @@
     START_ROBOTER_KRISTALL: 30, // [PLATZHALTER]
     GALAXIE_MAX_SPIELER: 8, // [N] bis zu 8 Spieler je Galaxie (vorher 12)
     STEUER_MAX_PROZENT: 40, // [N] Steuersatz 0 bis 40 %, legt der Kommandant fest
+    // [N] Der Kommandant legt Galaxiename und Galaxiebild fest, das Bild nur aus dieser Auswahl.
+    // [Lesart] Name 3 bis 30 Zeichen, keine zwei Galaxien mit gleichem Namen. Die Bilder sind eigene einfache Symbole.
+    GALAXIE_BILDER: { spirale: 'Spirale', ring: 'Ringplanet', stern: 'Stern', komet: 'Komet', nebel: 'Nebel', doppelstern: 'Doppelstern',
+      mond: 'Mond', krone: 'Krone', schwert: 'Schwert', schild: 'Schild', auge: 'Auge', flamme: 'Flamme' },
+    // [N] Umzug in eine andere Galaxie: der erste ist umsonst, ab dem zweiten kostet er Metall je nach Größe
+    // (wie GN: Gebäudeanzahl × 4.000, ohne Koloniezentrum) und zusätzlich Ehre.
+    UMZUG_METALL_JE_GEBAEUDE: 4000, // [GN] FAQ Umzugsschiff
+    UMZUG_EHRE: 100, // [PLATZHALTER] Ehre je Umzug ab dem zweiten
+    // [N] Bauquests (Nuter, 04.12.2026): Ziele und Meilensteine, am Anfang viele, später seltener.
+    // Belohnung: Rohstoffe in Höhe von 50 % der Bausumme, bei großen Meilensteinen zusätzlich Ehre.
+    BAUQUEST_ANTEIL: 0.5, // [N]
+    BAUQUEST_EHRE_GROSS: 50, // [PLATZHALTER] Ehre bei großen Meilensteinen
+    // [Lesart] Die Liste selbst. art 'tech' = Gebäude fertig (oder eines der Gebäude in 'oder'), 'einheit' = so viele gebaut (zählt alles,
+    // was je fertig wurde), 'alle' = von jedem Typ der Liste mindestens einer gebaut.
+    // Bausumme: Kosten des Gebäudes, bzw. Anzahl × Stückpreis, bzw. je ein Stück jedes Typs.
+    BAUQUESTS: [
+      { id: 'metallmine', abschnitt: 'Anfang', name: 'Erste Metallmine', art: 'tech', key: 'metallmine' },
+      { id: 'kristallmine', abschnitt: 'Anfang', name: 'Erste Kristallmine', art: 'tech', key: 'kristallmine' },
+      { id: 'werft', abschnitt: 'Anfang', name: 'Erste Werft', art: 'tech', key: 'planetare_werften' },
+      { id: 'akademie', abschnitt: 'Anfang', name: 'Marineakademie', art: 'tech', key: 'marineakademie' },
+      { id: 'abfang10', abschnitt: 'Anfang', name: '10 Abfangjäger', art: 'einheit', typ: 'achilles', anzahl: 10 },
+      { id: 'zweite_m', abschnitt: 'Anfang', name: 'Zweite Metallmine', art: 'tech', key: 'zweite_metallmine' },
+      { id: 'zweite_k', abschnitt: 'Anfang', name: 'Zweite Kristallmine', art: 'tech', key: 'zweite_kristallmine' },
+      { id: 'zweiteflotte', abschnitt: 'Anfang', name: 'Zweite Flotte (offensiv oder defensiv)', art: 'tech', key: 'offensive_flotte', oder: ['defensive_flotte'] },
+      { id: 'hektor20', abschnitt: 'Anfang', name: '20 Leichte Orbitalgeschütze', art: 'einheit', typ: 'hektor', anzahl: 20 },
+      { id: 'tiefe_m', abschnitt: 'Ausbau', name: 'Tiefe Metallmine', art: 'tech', key: 'tiefe_metallmine' },
+      { id: 'tiefe_k', abschnitt: 'Ausbau', name: 'Tiefe Kristallmine', art: 'tech', key: 'tiefe_kristallmine' },
+      { id: 'station', abschnitt: 'Ausbau', name: 'Raumstation', art: 'tech', key: 'raumstation' },
+      { id: 'raumwerften', abschnitt: 'Ausbau', name: 'Raumwerften', art: 'tech', key: 'raumwerften' },
+      { id: 'fregatten10', abschnitt: 'Ausbau', name: '10 Fregatten', art: 'einheit', typ: 'jason', anzahl: 10 },
+      { id: 'kaper50', abschnitt: 'Ausbau', name: '50 Kaperschiffe', art: 'einheit', typ: 'autolykos', anzahl: 50 },
+      { id: 'auto_m', abschnitt: 'Meilenstein', name: 'Automatische Metallmine', art: 'tech', key: 'automatische_metallmine', gross: true },
+      { id: 'auto_k', abschnitt: 'Meilenstein', name: 'Automatische Kristallmine', art: 'tech', key: 'automatische_kristallmine', gross: true },
+      { id: 'geschuetze', abschnitt: 'Meilenstein', name: 'Alle Geschütztypen gebaut', art: 'alle', liste: ['achilles', 'hektor', 'perseus', 'theseus', 'herakles'], gross: true },
+      { id: 'nano', abschnitt: 'Meilenstein', name: 'Nanofabriken', art: 'tech', key: 'nanofabriken', gross: true },
+      { id: 'maktol', abschnitt: 'Meilenstein', name: "Mak'Tol Werften", art: 'tech', key: 'maktol_werften', gross: true },
+      { id: 'schiffe', abschnitt: 'Meilenstein', name: 'Alle Schiffstypen gebaut', art: 'alle', liste: ['ikarus', 'ajax', 'jason', 'odysseus', 'leonidas', 'prometheus', 'atlas', 'agamemnon', 'patroklos', 'autolykos'], gross: true },
+    ],
+    GALAXIE_NAME_MIN: 3, GALAXIE_NAME_MAX: 30, // [Lesart]
 
     // ---------------------------------------------------------------
     // Wirtschaft

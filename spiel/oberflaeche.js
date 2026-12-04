@@ -190,14 +190,14 @@
   const REITER = [
     ['G', 'Galaxie', '#9FDDF5', [['meinegalaxie', 'Übersicht'], ['ranglisten', 'Ranglisten'], ['bonusgalaxien', 'Bonusgalaxien'], ['taktik', 'Taktikschirm'], ['verwaltung', 'Verwaltung & Wahl'], ['gebaeude', 'Gebäude & Kasse'], ['forum', 'Forum']]],
     ['A', 'Allianz', '#C9B8F5', [['allianz', 'Allianz & Verwaltung'], ['allianzforum', 'Allianzforum']]],
-    ['P', 'Mein Planet', '#A8E0C8', [['planet', 'Gebäude & Roboter'], ['konstruktion', 'Konstruktion'], ['forschung', 'Forschung'], ['techbaum', 'Technologiebaum'], ['bauen', 'Einheiten bauen'], ['entwicklung', 'Entwicklung']]],
+    ['P', 'Mein Planet', '#A8E0C8', [['planet', 'Gebäude & Roboter'], ['konstruktion', 'Konstruktion'], ['forschung', 'Forschung'], ['techbaum', 'Technologiebaum'], ['bauen', 'Einheiten bauen'], ['bauquests', 'Bauquests'], ['entwicklung', 'Entwicklung']]],
     ['F', 'Flotten', '#4CC9F0', [['flotte', 'Flottenübersicht'], ['kommandeur', 'Flottenkommandant']]],
     ['S', 'Aufklärung', '#9FDDF5', [['aufklaerung', 'Scannen & Scanschutz']]],
     ['N', 'Nachrichten', '#E8E3B0', [['briefe', 'Nachrichtenfach'], ['chat', 'Chat']]],
     ['K', 'Kampf', '#FF9F43', [['kampf', 'Kampf ansehen'], ['berichte', 'Kampfberichte'], ['rechner', 'Kampfrechner']]],
     ['W', 'Werkzeuge', '#9AA8C4', [['hilfe', 'Hilfe'], ['galaxien', 'Alle Galaxien (Liste)'], ['test', 'Testwerkzeuge'], ['werte', 'Werte'], ['neu', 'Neues Spiel']]],
   ];
-  const MSYM = { allianz: 'allianz', allianzforum: 'forum', gebaeude: 't-station', kommandeur: 't-kommandeur', meinegalaxie: 'galaxie', bonusgalaxien: 't-flagge', taktik: 'kampf', ranglisten: 'punkte', verwaltung: 'wahl', forum: 'forum', planet: 'planet', konstruktion: 'bau', forschung: 'forschung', techbaum: 't-labor', bauen: 'u-hektor', entwicklung: 'punkte', flotte: 'flotte',
+  const MSYM = { allianz: 'allianz', allianzforum: 'forum', gebaeude: 't-station', kommandeur: 't-kommandeur', meinegalaxie: 'galaxie', bonusgalaxien: 't-flagge', taktik: 'kampf', ranglisten: 'punkte', verwaltung: 'wahl', forum: 'forum', planet: 'planet', konstruktion: 'bau', forschung: 'forschung', techbaum: 't-labor', bauen: 'u-hektor', bauquests: 'kasse', entwicklung: 'punkte', flotte: 'flotte',
     aufklaerung: 'scan', briefe: 'brief', kampf: 'kampf', berichte: 'kampf', rechner: 'punkte', hilfe: 'werkzeug', galaxien: 'galaxie', test: 'werkzeug', werte: 'punkte', neu: 'werkzeug' };
   const MENUE = 'browsergame-prototyp-menue2';
   let menueZustand = (() => { try { return JSON.parse(localStorage.getItem(MENUE)) || null; } catch (e) { return null; } })() || { offen: true, auf: { G: true, P: true, S: true, N: true, K: true } };
@@ -224,7 +224,7 @@
     if (meine.some((b) => nach('kampf', b.tick))) n.kampf = { text: 'neu', art: 'info' };
     const angriffe = s.flotten.filter((f) => f.ziel === ich && f.auftrag === 'angriff' && f.status !== 'rueckflug');
     if (angriffe.length) { n.flotte = { text: 'Angriff!', art: 'alarm' }; n.meinegalaxie = { text: 'Angriff!', art: 'alarm' }; }
-    else if (s.flotten.some((f) => S.galaxieVon(s, s.spieler[f.ziel] || p).id === p.galaxie && f.auftrag === 'angriff' && f.status !== 'rueckflug' && nach('meinegalaxie', f.start))) n.meinegalaxie = { text: 'neu', art: 'info' };
+    else if (s.flotten.some((f) => S.flotteSichtbar(s, ich, f) && S.galaxieVon(s, s.spieler[f.ziel] || p).id === p.galaxie && f.auftrag === 'angriff' && f.status !== 'rueckflug' && nach('meinegalaxie', f.start))) n.meinegalaxie = { text: 'neu', art: 'info' };
     // Fertig gewordene Bauaufträge
     const fz = p.fertigZuletzt || {};
     if (fz.konstruktion && nach('konstruktion', fz.konstruktion.tick)) n.konstruktion = { text: 'fertig', art: 'gut' };
@@ -255,8 +255,9 @@
     const themen = (s.foren && s.foren['galaxie:' + s.spieler[ich].galaxie] || []).length;
     const ungelesen = S.posteingang(s, ich).filter((b) => !b.gelesen).length;
     const nBonus = S.seltenePosten(s).length;
+    const nQuest = s.spieler[ich] ? Object.values(s.spieler[ich].bauquests || {}).filter((x) => x === 'abholbar').length : 0;
     const kInfo = S.kommandeurInfo(s.spieler[ich]);
-    const extra = { kommandeur: kInfo.frei > 0 ? kInfo.frei + ' Punkt' + (kInfo.frei > 1 ? 'e' : '') : '', bonusgalaxien: nBonus ? nBonus + ' offen' : '', briefe: ungelesen ? ungelesen + ' neu' : '', berichte: zahlBerichte || '', forum: themen ? themen + (themen === 1 ? ' Thema' : ' Themen') : '' };
+    const extra = { kommandeur: kInfo.frei > 0 ? kInfo.frei + ' Punkt' + (kInfo.frei > 1 ? 'e' : '') : '', bonusgalaxien: nBonus ? nBonus + ' offen' : '', briefe: ungelesen ? ungelesen + ' neu' : '', berichte: zahlBerichte || '', forum: themen ? themen + (themen === 1 ? ' Thema' : ' Themen') : '', bauquests: nQuest ? nQuest + ' abholbar' : '' };
     const neu = neuigkeiten();
     if (ungelesen) neu.briefe = { text: ungelesen + ' neu', art: 'info' };
     if (kInfo.frei > 0) neu.kommandeur = { text: extra.kommandeur, art: 'gold' };
@@ -378,7 +379,7 @@
               <tr><td>Minen <span class="leise">(${esc(ek.metall.mineName)} / ${esc(ek.kristall.mineName)})</span></td><td class="z">${zahl(ek.metall.mine)}</td><td class="z">${zahl(ek.kristall.mine)}</td></tr>
               <tr><td>Bergbauroboter <span class="leise">(${rm} / ${rk} × ${C.ERTRAG_JE_ROBOTER})</span></td><td class="z">${zahl(ek.metall.roboter)}</td><td class="z">${zahl(ek.kristall.roboter)}</td></tr>
               ${ek.metall.bonus || ek.kristall.bonus ? `<tr><td>Boni <span class="leise">(Bonusgalaxien, Artefakte, Kommandant: +${Math.round(S.bonusWert(s, p, 'produktion') * 100)} %)</span></td><td class="z">${zahl(ek.metall.bonus)}</td><td class="z">${zahl(ek.kristall.bonus)}</td></tr>` : ''}
-              <tr><td>Galaxiesteuer <span class="leise">(${g.steuer || 0} %)</span></td><td class="z">− ${zahl(ek.metall.steuer)}</td><td class="z">− ${zahl(ek.kristall.steuer)}</td></tr>
+              <tr><td>Galaxiesteuer <span class="leise">(${S.steuerText(g)})</span></td><td class="z">− ${zahl(ek.metall.steuer)}</td><td class="z">− ${zahl(ek.kristall.steuer)}</td></tr>
               <tr><th>Summe</th><th class="z">${zahl(ek.metall.summe)}</th><th class="z">${zahl(ek.kristall.summe)}</th></tr>
               <tr><td class="leise">Pro Tag (96 Ticks)</td><td class="z leise">${zahl(ek.metall.summe * 96)}</td><td class="z leise">${zahl(ek.kristall.summe * 96)}</td></tr></table>
             <p class="leise klein">Ab ${zahl(C.EHRE_AB_ROBOTER)} Robotern kostet jeder weitere zusätzlich ${C.EHRE_JE_ROBOTER} Ehre <span class="platz">Platzhalter</span>. Globaler Durchschnitt: ${S.globalerDurchschnitt(s).toFixed(1)} Roboter je Spieler. Macht (Wert der Flotte): ${zahl(S.macht(s, ich))}.</p></details>
@@ -623,6 +624,21 @@
   }
 
   // Eine Galaxie als Tabelle, mit ein- und ausgehenden Flotten je Mitglied
+  // [N] Umzug: erster umsonst, danach Metall je Größe (wie GN) und Ehre
+  function umzugHtml() {
+    const p = s.spieler[ich];
+    if (p.npc) return '';
+    const k = S.umzugKosten(s, ich), bed = S.umzugBedingungen(s, ich), alleOk = bed.every((b) => b.ok);
+    return `<div class="panel abschnitt"><h2>Galaxie verlassen</h2>
+      <p>${k.frei ? '<b class="gut">Dein erster Umzug ist umsonst.</b>' : `Umzug Nr. ${(p.umzuege || 0) + 1}: <b>${zahl(k.metall)} Metall</b> <span class="leise klein">(${k.gebaeude} Gebäude × ${zahl(C.UMZUG_METALL_JE_GEBAEUDE)})</span> und <b>${zahl(k.ehre)} Ehre</b> <span class="platz">Platzhalter</span>`}</p>
+      <ul class="umzug-bed">${bed.map((b) => `<li class="${b.ok ? 'gut' : 'schlecht'}">${b.ok ? '✓' : '✕'} ${esc(b.text)}</li>`).join('')}</ul>
+      ${alleOk ? `<div class="zeile"><button data-a="umzug" data-w="offen">In eine offene Galaxie (zufällig)</button><button data-a="umzug" data-w="neu">Neue Galaxie gründen</button></div>` : '<p class="leise klein">Sind alle Punkte grün, erscheinen die Knöpfe.</p>'}
+      <p class="leise klein">Wie GN: Kosten in Metall = Gebäudeanzahl × ${zahl(C.UMZUG_METALL_JE_GEBAEUDE)}, das Koloniezentrum zählt nicht. Ab dem zweiten Umzug kommt Ehre dazu. Private Galaxien mit Kennwort gibt es noch nicht. <span class="platz">Lesart</span></p></div>`;
+  }
+  // [N] Galaxiebild aus der vorgegebenen Auswahl
+  const galBild = (g, cls = '') => g && g.bild && C.GALAXIE_BILDER[g.bild] ? `<svg class="gb ${cls}" aria-label="${esc(C.GALAXIE_BILDER[g.bild])}"><use href="#gb-${g.bild}"/></svg>` : '';
+  // [N] Angriffe auf Mitglieder der eigenen Galaxie erst mit der Operationszentrale
+  const sichtbareFlotten = () => s.flotten.filter((f) => S.flotteSichtbar(s, ich, f));
   function galaxieTabelle(gid) {
     const p = s.spieler[ich];
     const liste = S.mitglieder(s, gid).sort((a, b) => S.punkte(s, b.id) - S.punkte(s, a.id));
@@ -631,8 +647,8 @@
       return `<div class="flotte ${f.auftrag === 'angriff' ? 'angriff' : 'vert'}" title="${esc(einheitenText(f.einheiten))}">${f.auftrag === 'angriff' ? '⚔' : '🛡'} ${esc(s.spieler[wer(f)].name)} · ${eta} ${rueckrufKnopf(f)}</div>`;
     }).join('');
     const zeilen = liste.map((q, i) => {
-      const rein = s.flotten.filter((f) => f.ziel === q.id && f.status !== 'rueckflug');
-      const raus = s.flotten.filter((f) => f.besitzer === q.id && f.status !== 'rueckflug');
+      const rein = sichtbareFlotten().filter((f) => f.ziel === q.id && f.status !== 'rueckflug');
+      const raus = sichtbareFlotten().filter((f) => f.besitzer === q.id && f.status !== 'rueckflug');
       const knoepfe = q.id === ich ? '<span class="leise">du</span>'
         : q.galaxie === p.galaxie ? `<button data-a="verteidigen" data-w="${q.id}">Verteidigen</button>`
         : `<button data-a="zielwahl" data-w="${q.id}">Angreifen</button>`;
@@ -734,10 +750,19 @@
       <div class="raster">
         <div class="panel abschnitt"><h2>Steuer und Kasse</h2>
           <p><span class="etikett">Galaxiekasse</span><b>${zahl(kasse.metall)}</b> Metall · <b>${zahl(kasse.kristall)}</b> Kristall</p>
-          <p><span class="etikett">Steuersatz</span><b class="gross-wert">${g.steuer || 0} %</b></p>
-          ${ichKom ? `<div class="zeile"><input type="number" id="gSteuer" min="0" max="${C.STEUER_MAX_PROZENT}" value="${g.steuer || 0}"> % <button data-a="steuer">Festlegen</button></div>`
-            : '<p class="leise">Nur der Kommandant legt den Satz fest.</p>'}
-          <p class="leise klein">0 bis ${C.STEUER_MAX_PROZENT} %. Jedes Mitglied zahlt ihn je Tick auf seinen Ertrag aus Minen und Robotern. Keine freien Auszahlungen an Mitglieder.</p></div>
+          <p><span class="etikett">Steuersatz Metall</span><b class="gross-wert">${S.steuerSatz(g, 'metall')} %</b></p>
+          <p><span class="etikett">Steuersatz Kristall</span><b class="gross-wert">${S.steuerSatz(g, 'kristall')} %</b></p>
+          ${ichKom ? `<div class="steuer-form"><label>Metall <input type="number" id="gSteuerM" min="0" max="${C.STEUER_MAX_PROZENT}" value="${S.steuerSatz(g, 'metall')}"> %</label>
+            <label>Kristall <input type="number" id="gSteuerK" min="0" max="${C.STEUER_MAX_PROZENT}" value="${S.steuerSatz(g, 'kristall')}"> %</label><button data-a="steuer">Festlegen</button></div>`
+            : '<p class="leise">Nur der Kommandant legt die Sätze fest.</p>'}
+          <p class="leise klein">Je 0 bis ${C.STEUER_MAX_PROZENT} %, für Metall und Kristall getrennt. Jedes Mitglied zahlt sie je Tick auf seinen Ertrag aus Minen und Robotern. Bei jeder Änderung bekommen alle Mitglieder eine Mitteilung. Keine freien Auszahlungen an Mitglieder.</p></div>
+        <div class="panel abschnitt"><h2>Name und Bild der Galaxie</h2>
+          <p class="gb-kopf">${galBild(g, 'gb-gross')}<b class="gross-wert">${esc(g.name)}</b></p>
+          ${ichKom ? `<div class="zeile"><span class="etikett">Name</span><input type="text" id="gName" maxlength="${C.GALAXIE_NAME_MAX}" value="${esc(g.name)}"></div>
+            <div class="gb-wahl" role="radiogroup" aria-label="Galaxiebild">${Object.entries(C.GALAXIE_BILDER).map(([k, n]) => `<label class="gb-opt" title="${esc(n)}"><input type="radio" name="gBild" value="${k}" ${g.bild === k ? 'checked' : ''}><svg class="gb"><use href="#gb-${k}"/></svg><span>${esc(n)}</span></label>`).join('')}</div>
+            <div class="zeile"><button data-a="galgestalten">Speichern</button></div>` : '<p class="leise">Name und Bild legt der Kommandant fest.</p>'}
+          <p class="leise klein">Das Bild kommt aus einer festen Auswahl. Alle Mitglieder bekommen eine Mitteilung, wenn sich etwas ändert.</p></div>
+        ${umzugHtml()}
         <div class="panel abschnitt"><h2>Galaxiegebäude</h2>
           <p><span class="etikett">Troja (Raumbasis)</span><b class="gross-wert">${zahl(g.troja)}</b><span class="leise klein">schützt alle Mitglieder</span></p>
           ${imBau ? `<p>Im Bau: ${imBau}</p>` : ''}
@@ -1041,7 +1066,7 @@
     const liste = S.mitglieder(s, gid).sort((a, b) => a.platz - b.platz);
     const g = s.galaxien.find((x) => x.id === gid);
     const wellen = {};
-    for (const f of s.flotten) {
+    for (const f of sichtbareFlotten()) {
       if (f.status === 'rueckflug') continue;
       const z = s.spieler[f.ziel];
       if (!z || z.galaxie !== gid) continue;
@@ -1076,7 +1101,7 @@
       const [hell, dunkel] = FARBEN[(Number(String(q.id).replace(/\D/g, '')) || i) % FARBEN.length];
       const angriffe = proZiel[q.id + 'angriff'] || [];
       const kampf = angriffe.some((w) => w.orbit), bedroht = angriffe.length > 0;
-      const raus = s.flotten.filter((f) => f.besitzer === q.id && f.status !== 'rueckflug' && s.spieler[f.ziel] && s.spieler[f.ziel].galaxie !== gid);
+      const raus = sichtbareFlotten().filter((f) => f.besitzer === q.id && f.status !== 'rueckflug' && s.spieler[f.ziel] && s.spieler[f.ziel].galaxie !== gid);
       const status = [
         g.kommandant === q.id ? `<span title="Kommandant" style="color:#E8E3B0">${ic('wahl')}</span>` : '',
         S.istNeuling(s, q) ? `<span title="Neuling (geschützt)" style="color:#6FD6A8">${ic('vert')}</span>` : '',
@@ -1134,7 +1159,7 @@
   // Gemeinsame Angriffe: Angriffsflotten nach Ziel und Ankunftstick gruppiert
   function angriffsWellen(nurGalaxie) {
     const wellen = {};
-    for (const f of s.flotten) {
+    for (const f of sichtbareFlotten()) {
       if (f.auftrag !== 'angriff' || f.status === 'rueckflug') continue;
       const z = s.spieler[f.ziel];
       if (!z || (nurGalaxie && z.galaxie !== nurGalaxie)) continue;
@@ -1151,7 +1176,7 @@
     const zeilen = w.slice(0, 8).map((x) => {
       const z = s.spieler[x.ziel];
       const namen = [...new Set(x.flotten.map((f) => s.spieler[f.besitzer].name))];
-      const vFl = s.flotten.filter((f) => f.ziel === x.ziel && f.auftrag === 'verteidigung' && f.status !== 'rueckflug');
+      const vFl = sichtbareFlotten().filter((f) => f.ziel === x.ziel && f.auftrag === 'verteidigung' && f.status !== 'rueckflug');
       const vSpieler = new Set(vFl.map((f) => f.besitzer)).size;
       const vRecht = new Set(vFl.filter((f) => f.status === 'im_ziel' || f.ankunft <= x.ankunft).map((f) => f.besitzer)).size;
       const verteidiger = vSpieler ? `${vSpieler} verteidigen gemeinsam${vRecht < vSpieler ? ` (${vRecht} rechtzeitig)` : ''}` : '';
@@ -1206,7 +1231,7 @@
     if (!angr) {
       const meineAnkunft = s.tick + flug;
       const kommen = angriffsWellen().filter((x) => x.ziel === z.id);
-      const andereV = new Set(s.flotten.filter((f) => f.ziel === z.id && f.auftrag === 'verteidigung' && f.status !== 'rueckflug').map((f) => f.besitzer)).size;
+      const andereV = new Set(sichtbareFlotten().filter((f) => f.ziel === z.id && f.auftrag === 'verteidigung' && f.status !== 'rueckflug').map((f) => f.besitzer)).size;
       if (kommen.length || andereV) mit = `<div class="sf-hinweis">${kommen.map((x) => {
         const d = meineAnkunft - x.ankunft;
         return `${ic('angriff', 'c-angr')} Angriff ${x.imOrbit ? 'kämpft schon im Orbit' : 'kommt in ' + (x.ankunft - s.tick) + ' T'}. ${d <= 0 ? '<b class="gut">Du bist rechtzeitig da' + (d < 0 ? ' (' + -d + ' T vorher)' : '') + '.</b>' : `<b class="schlecht">Du kämst ${d} T zu spät</b> für die ersten Kampfticks.`}`;
@@ -1443,8 +1468,8 @@
     let karteWahl = '';
     if (q) {
       const robSicht = roboterSicht(q);
-      const rein = s.flotten.filter((f) => f.ziel === q.id && f.status !== 'rueckflug');
-      const raus = s.flotten.filter((f) => f.besitzer === q.id);
+      const rein = sichtbareFlotten().filter((f) => f.ziel === q.id && f.status !== 'rueckflug');
+      const raus = sichtbareFlotten().filter((f) => f.besitzer === q.id);
       // Gebündelt: je Auftrag und Ankunft eine Zeile, eigene Flotten mit Rückruf-Knopf
       const buendel = (liste, raus) => {
         const g = {};
@@ -1472,11 +1497,11 @@
         <div class="zeile">${knoepfe}</div>
         <div class="leise" style="font-size:11px">${gleich ? 'Eigene Galaxie: nur verteidigen, nicht angreifen.' : 'Fremde Galaxie: angreifen oder verteidigen.'}</div></div>${spielerInfo(q)}`;
     }
-    const nAngr = s.flotten.filter((f) => f.auftrag === 'angriff' && f.status !== 'rueckflug' && s.spieler[f.ziel].galaxie === g.id).length;
+    const nAngr = sichtbareFlotten().filter((f) => f.auftrag === 'angriff' && f.status !== 'rueckflug' && s.spieler[f.ziel].galaxie === g.id).length;
     return `<div class="galaxie2d">
       <div class="galnav">
         <button data-a="galblaettern" data-w="-1" class="pfeil" aria-label="Vorige Galaxie">‹</button>
-        <span class="galname">${esc(g.name)}</span>
+        <span class="galname">${galBild(g)}${esc(g.name)}</span>
         <button data-a="galblaettern" data-w="1" class="pfeil" aria-label="Nächste Galaxie">›</button>
         <label class="leise klein">Nr. <input type="number" id="galNr" min="1" max="${s.galaxien.length}" value="${g.id}" style="width:60px"></label><button data-a="galspringen">Los</button>
         ${g.id !== p.galaxie ? '<button data-a="galeigene">Meine Galaxie</button>' : '<span class="chip klein" style="border-color:#2A5A70;color:#9FDDF5">deine Galaxie</span>'}
@@ -1484,7 +1509,7 @@
         ${treffer.map((x) => `<button data-a="galspieler" data-w="${x.id}" class="mini">${esc(x.name)} (${x.galaxie}:${x.platz})</button>`).join('')}
         <span style="flex-grow:1"></span>
         ${g.selten ? `<span class="klein bonusstatus">${ic(BONUS_SYM[g.bonus])} <b>Bonusgalaxie</b> · ${esc(C.BONI[g.bonus].text)} · ${seltenStatus(g)} <button data-a="reiter" data-w="bonusgalaxien" class="mini">Alle Bonusgalaxien</button></span>`
-          : `${Object.keys(C.GALAXIE_GEBAEUDE).filter((k) => S.gebaeudeStufe(g, k)).map((k) => `<span class="gebchip" title="${esc(C.GALAXIE_GEBAEUDE[k].name)}: ${esc(C.GALAXIE_GEBAEUDE[k].text)}">${tic(k)}${C.GALAXIE_GEBAEUDE[k].stufen > 1 ? S.gebaeudeStufe(g, k) : ''}</span>`).join('')}<span class="leise klein">Kommandant: <b style="color:#E8E3B0">${g.kommandant && s.spieler[g.kommandant] ? esc(s.spieler[g.kommandant].name) : 'unbesetzt'}</b> · Troja ${g.troja} · Steuer ${g.steuer || 0} %${nAngr ? ` · <span style="color:#FF9F43">${nAngr} Angriff(e)</span>` : ''}</span>`}
+          : `${Object.keys(C.GALAXIE_GEBAEUDE).filter((k) => S.gebaeudeStufe(g, k)).map((k) => `<span class="gebchip" title="${esc(C.GALAXIE_GEBAEUDE[k].name)}: ${esc(C.GALAXIE_GEBAEUDE[k].text)}">${tic(k)}${C.GALAXIE_GEBAEUDE[k].stufen > 1 ? S.gebaeudeStufe(g, k) : ''}</span>`).join('')}<span class="leise klein">Kommandant: <b style="color:#E8E3B0">${g.kommandant && s.spieler[g.kommandant] ? esc(s.spieler[g.kommandant].name) : 'unbesetzt'}</b> · Troja ${g.troja} · Steuer ${esc(S.steuerText(g))}${nAngr ? ` · <span style="color:#FF9F43">${nAngr} Angriff(e)</span>` : ''}</span>`}
       </div>
       <div class="karte2d">${galaxieKarte(g.id)}
         <div class="legende"><span><b style="color:#FF9F43">▸</b> Angreifer</span><span><b style="color:#4CC9F0">◂</b> Verteidiger</span><span>Zahl = Ticks bis Ankunft, 3× = drei Spieler gemeinsam</span><span>Roter Rand = wird angegriffen</span><span>Flotte G3 = fliegt in Galaxie 3</span></div></div>
@@ -1628,7 +1653,7 @@
   function galaxieTabelleRang(liste, ab = 0) {
     const meine = s.spieler[ich].galaxie;
     return `<table class="rang"><tr><th class="z">Rang</th><th>Galaxie</th><th>Name</th><th>Allianz</th><th>Kommodore</th><th class="z">Mitglieder</th><th class="z">Gesamtpunkte</th><th class="z">Ø Punkte</th></tr>
-      ${liste.map((x, i) => `<tr class="${x.id === meine ? 'rang-eigen' : ''}"><td class="z">${ab + i + 1}</td><td><a href="#" data-a="galzeige" data-w="${x.id}"><b>${x.id}</b></a></td><td>${esc(x.name)}</td><td class="tag">${esc(x.allianz)}</td><td>${admiralLink(x.kommodore)}</td><td class="z">${x.mitglieder}</td><td class="z">${zahl(x.gesamt)}</td><td class="z"><b>${zahl(x.schnitt)}</b></td></tr>`).join('')}</table>`;
+      ${liste.map((x, i) => `<tr class="${x.id === meine ? 'rang-eigen' : ''}"><td class="z">${ab + i + 1}</td><td><a href="#" data-a="galzeige" data-w="${x.id}"><b>${x.id}</b></a></td><td>${galBild(s.galaxien.find((y) => y.id === x.id))}${esc(x.name)}</td><td class="tag">${esc(x.allianz)}</td><td>${admiralLink(x.kommodore)}</td><td class="z">${x.mitglieder}</td><td class="z">${zahl(x.gesamt)}</td><td class="z"><b>${zahl(x.schnitt)}</b></td></tr>`).join('')}</table>`;
   }
   function spielerTabelleRang(liste, ab = 0) {
     return `<table class="rang"><tr><th class="z">Rang</th><th>Sektor</th><th>Name</th><th>Allianz</th><th class="z">Punkte</th></tr>
@@ -1704,7 +1729,7 @@
     { const al = S.allianzVon(s, g); for (const q of mit) { const e = S.einkommen(q, s); for (const r of ['metall', 'kristall']) zunahme[r] += e[r].steuer - (al ? Math.floor(e[r].steuer * (al.steuer || 0) / 100) : 0); } }
     return `<div class="raster">
         <div class="panel abschnitt"><h2>Galaxiegebäude</h2><p><span class="etikett">Galaxiereserven</span>${kasseText(g.kasse)}
-          <span class="gut klein"> · Zunahme je Tick: +${zahl(zunahme.metall)} Metall, +${zahl(zunahme.kristall)} Kristall</span> <span class="leise klein">(Steuer ${g.steuer || 0} %)</span></p>
+          <span class="gut klein"> · Zunahme je Tick: +${zahl(zunahme.metall)} Metall, +${zahl(zunahme.kristall)} Kristall</span> <span class="leise klein">(Steuer ${esc(S.steuerText(g))})</span></p>
           ${gebaeudeListe(g, C.GALAXIE_GEBAEUDE, ichKom, 'galgebaeude')}${ichKom ? '' : '<p class="leise klein">Bauen kann der Kommandant.</p>'}</div>
         <div class="panel abschnitt"><h2>Kassenchef und Aufbauhilfe</h2>
           <p><span class="etikett">Kassenchef der Galaxie</span>${S.galaxieKassenchef(g) ? personName(S.galaxieKassenchef(g)) : '–'}${g.kassenchef ? '' : ' <span class="leise klein">(Kommandant, solange keiner ernannt ist)</span>'}</p>
@@ -2181,7 +2206,7 @@
       <div class="panel"><h2>${esc(g.name)} <span class="leise">(${S.mitglieder(s, g.id).length}/${C.GALAXIE_MAX_SPIELER} Mitglieder · Troja: ${g.troja})</span>${g.id === s.spieler[ich].galaxie ? ' <span class="gut">· deine Galaxie</span>' : ''}</h2>
         ${galaxieTabelle(g.id)}</div>
       <div class="panel"><h2>Alle Galaxien</h2><div class="zeile">${s.galaxien.map((x) => {
-        const angr = s.flotten.filter((f) => f.auftrag === 'angriff' && f.status !== 'rueckflug' && s.spieler[f.ziel].galaxie === x.id).length;
+        const angr = sichtbareFlotten().filter((f) => f.auftrag === 'angriff' && f.status !== 'rueckflug' && s.spieler[f.ziel].galaxie === x.id).length;
         return `<button data-a="galzeige" data-w="${x.id}" class="${x.id === g.id ? 'an' : ''}">${x.id}${angr ? ' ⚔' + angr : ''}</button>`;
       }).join('')}</div></div>`;
   }
@@ -2292,6 +2317,34 @@
       <circle cx="${letzt[0]}" cy="${letzt[1]}" r="4" class="vpt"/>
       <g class="vhover" hidden><line class="vkreuz" y1="${O}" y2="${H - U}"/><circle r="4" class="vpt"/></g>
       <rect x="${L}" y="0" width="${W - L - R}" height="${H - U}" fill="transparent" class="vfang"/></svg>`;
+  }
+  // ---------------- Bauquests [N] ----------------
+  function bauquestSeite() {
+    const liste = S.bauquests(s, ich);
+    const abholbar = liste.filter((q) => q.status === 'abholbar');
+    const summe = abholbar.reduce((a, q) => ({ metall: a.metall + q.belohnung.metall, kristall: a.kristall + q.belohnung.kristall, ehre: a.ehre + q.belohnung.ehre }), { metall: 0, kristall: 0, ehre: 0 });
+    const erledigt = liste.filter((q) => q.status === 'abgeholt').length;
+    const STATUS = { abholbar: ['Erfüllt, abholen', 'bq-abholbar'], offen: ['Offen', 'bq-offen'], abgeholt: ['Erledigt', 'bq-erledigt'] };
+    const symbol = (q) => q.art === 'tech' ? tic(q.key) : q.art === 'einheit' ? uic(q.typ) : uic(q.liste[0]);
+    const karte = (q) => {
+      const [txt, cls] = STATUS[q.status];
+      const pz = Math.round(q.erreicht / q.ziel * 100);
+      const fort = q.art === 'tech' ? '' : `<div class="bq-fort"><div class="bq-balken"><i style="width:${pz}%"></i></div><span class="klein">${zahl(q.erreicht)} / ${zahl(q.ziel)}</span></div>`;
+      return `<div class="bq-karte ${cls}">
+        <div class="bq-kopf">${symbol(q)}<b>${esc(q.name)}</b>${q.gross ? '<span class="bq-gross" title="Großer Meilenstein">★</span>' : ''}</div>
+        ${fort}
+        <div class="bq-lohn">${ic('metall')} ${zahl(q.belohnung.metall)} · ${ic('kristall')} ${zahl(q.belohnung.kristall)}${q.belohnung.ehre ? ` · ${ic('ehre')} ${zahl(q.belohnung.ehre)}` : ''}</div>
+        <div class="bq-fuss"><span class="bq-status">${txt}</span>${q.status === 'abholbar' ? `<button data-a="bqabholen" data-w="${q.id}">Abholen</button>` : ''}</div></div>`;
+    };
+    const abschnitte = [...new Set(liste.map((q) => q.abschnitt))];
+    return `<div class="panel abschnitt">
+      <div class="bilanz">
+        <div><span class="etikett">Erledigt</span><b class="gross-wert">${erledigt} von ${liste.length}</b><div class="bq-balken"><i style="width:${Math.round(erledigt / liste.length * 100)}%"></i></div></div>
+        <div><span class="etikett">Zum Abholen</span><b class="gross-wert">${abholbar.length}</b>${abholbar.length ? `<span class="klein">${kasseText(summe)}${summe.ehre ? ` · <b>${zahl(summe.ehre)}</b> Ehre` : ''}</span>` : ''}</div>
+        <div>${abholbar.length > 1 ? '<button data-a="bqabholen" data-w="">Alle abholen</button>' : ''}</div>
+      </div>
+      <p class="leise klein">Jede Quest belohnt mit Rohstoffen in Höhe von ${Math.round(C.BAUQUEST_ANTEIL * 100)} % ihrer Bausumme. Große Meilensteine (★) geben zusätzlich ${C.BAUQUEST_EHRE_GROSS} Ehre <span class="platz">Platzhalter</span>. Am Anfang gibt es viele Quests, später seltener. Einheiten zählen, sobald sie fertig gebaut sind. Die Liste ist ein Vorschlag. <span class="platz">Lesart</span></p></div>
+    ${abschnitte.map((a) => `<div class="panel"><h2>${esc(a)}</h2><div class="bq-raster">${liste.filter((q) => q.abschnitt === a).map(karte).join('')}</div></div>`).join('')}`;
   }
   function entwicklungSeite() {
     const p = s.spieler[ich];
@@ -2876,7 +2929,7 @@
     gesehenSetzen(reiter);
     document.getElementById('kopf').innerHTML = kopf();
     document.getElementById('reiter').innerHTML = menue();
-    const seiten = { allianz: allianzSeite, allianzforum: () => { forumBereich = 'allianz'; return forumSeite(); }, gebaeude: gebaeudeSeite, taktik: taktikSeite, ranglisten: ranglistenSeite, kommandeur: kommandeurSeite, bonusgalaxien: bonusSeite, hilfe: hilfeSeite, planet, konstruktion: () => techSeite('gebaeude'), forschung: () => techSeite('forschung'), techbaum: techbaumSeite, entwicklung: entwicklungSeite, meinegalaxie: meineGalaxie, aufklaerung: aufklaerungSeite, briefe: briefeSeite, verwaltung: verwaltungSeite, forum: () => { forumBereich = 'galaxie'; return forumSeite(); }, bauen, flotte, galaxien, berichte, kampf: kampfSeite, rechner: rechnerSeite, test: testSeite, werte: werteSeite, neu: neuSeite };
+    const seiten = { allianz: allianzSeite, allianzforum: () => { forumBereich = 'allianz'; return forumSeite(); }, gebaeude: gebaeudeSeite, taktik: taktikSeite, ranglisten: ranglistenSeite, kommandeur: kommandeurSeite, bonusgalaxien: bonusSeite, hilfe: hilfeSeite, planet, konstruktion: () => techSeite('gebaeude'), forschung: () => techSeite('forschung'), techbaum: techbaumSeite, bauquests: bauquestSeite, entwicklung: entwicklungSeite, meinegalaxie: meineGalaxie, aufklaerung: aufklaerungSeite, briefe: briefeSeite, verwaltung: verwaltungSeite, forum: () => { forumBereich = 'galaxie'; return forumSeite(); }, bauen, flotte, galaxien, berichte, kampf: kampfSeite, rechner: rechnerSeite, test: testSeite, werte: werteSeite, neu: neuSeite };
     // Jeder Bereich bekommt seinen eigenen Kopf mit Symbol und Farbe
     const KOEPFE = {
       allianz: ['allianz', '#C9B8F5', 'Allianz', 'Bis zu 6 Galaxien, eigene Chefs, Kasse und Gebäude'],
@@ -2886,12 +2939,13 @@
       ranglisten: ['punkte', '#9FDDF5', 'Ranglisten', 'Allianzen, Galaxien und Spieler im Vergleich'],
       kommandeur: ['t-kommandeur', '#4CC9F0', 'Flottenkommandant', 'Sammelt Erfahrung in Kämpfen. Je Level ein Fähigkeitspunkt, für alles reicht es nicht'],
       bonusgalaxien: ['t-flagge', '#F5C542', 'Bonusgalaxien', 'Tauchen zufällig auf. Wer sie hält, bekommt mit seiner ganzen Galaxie einen Bonus'],
-      verwaltung: ['wahl', '#E8E3B0', 'Galaxie verwalten', 'Kommandant wählen, Steuer, Kasse und Galaxiegebäude'],
+      verwaltung: ['wahl', '#E8E3B0', 'Galaxie verwalten', 'Kommandant wählen, Steuer, Name und Bild, Umzug, Kasse und Galaxiegebäude'],
       forum: ['forum', '#4CC9F0', 'Galaxieforum', 'Absprachen in deiner Galaxie: schreiben, antworten, lesen'],
       briefe: ['brief', '#E8E3B0', 'Nachrichtenfach', 'Briefe, Kampfberichte Tick für Tick und Abschlussberichte'],
       konstruktion: ['bau', '#A8E0C8', 'Konstruktion', 'Gebäude bauen, eins nach dem anderen'],
       forschung: ['forschung', '#A8E0C8', 'Forschung', 'Neue Technik freischalten'],
       techbaum: ['t-labor', '#A8E0C8', 'Technologiebaum', 'Alle Gebäude, Forschungen und Einheiten mit ihren Abhängigkeiten'],
+      bauquests: ['kasse', '#A8E0C8', 'Bauquests', 'Ziele und Meilensteine: jede erfüllte Quest bringt die Hälfte ihrer Bausumme zurück'],
       entwicklung: ['punkte', '#A8E0C8', 'Entwicklung', 'Alles, was du über die Zeit sammelst: Punkte, Rang, Rohstoffe, Kämpfe, Beute'],
       bauen: ['u-hektor', '#A8E0C8', 'Einheiten bauen', 'Geschütze schützen deinen Planeten, Schiffe fliegen los'],
       flotte: ['flotte', '#FF9F43', 'Flottenübersicht', 'Alle deine Schiffe auf einen Blick: zu Hause, unterwegs und was auf dich zufliegt'],
@@ -3027,7 +3081,10 @@
     }),
     daumen: (w) => { const [id, nr, d] = w.split('|'); versuche(() => S.forumBewerten(s, ich, forumKey(), id, Number(nr), Number(d))); },
     waehlen: (id) => versuche(() => S.waehle(s, ich, id || null), id ? 'Stimme abgegeben für ' + s.spieler[id].name + '.' : 'Stimme zurückgezogen.'),
-    steuer: () => versuche(() => S.setzeSteuer(s, ich, zahlWert('gSteuer')), 'Steuersatz gesetzt.'),
+    bqabholen: (w) => { try { const r = S.bauquestAbholen(s, ich, w || null); speichern(); zeichne(); melde('Abgeholt: ' + zahl(r.metall) + ' Metall und ' + zahl(r.kristall) + ' Kristall' + (r.ehre ? ' und ' + zahl(r.ehre) + ' Ehre' : '') + '.', true); } catch (e) { if (e.spielFehler) melde(e.message); else throw e; } },
+    umzug: (w) => versuche(() => { const r = S.umziehen(s, ich, w); galAnsicht = r.galaxie; }, 'Umgezogen.'),
+    galgestalten: () => versuche(() => S.galaxieGestalten(s, ich, wert('gName'), (document.querySelector('input[name=gBild]:checked') || {}).value || null), 'Galaxie gespeichert.'),
+    steuer: () => versuche(() => { S.setzeSteuer(s, ich, zahlWert('gSteuerM'), 'metall'); S.setzeSteuer(s, ich, zahlWert('gSteuerK'), 'kristall'); }, 'Steuersätze gesetzt.'),
     galblocker: () => versuche(() => S.galaxieBaut(s, ich, 'blocker', zahlWert('gBlocker')), 'Scanblocker für alle gebaut.'),
     galtroja: () => versuche(() => S.galaxieBaut(s, ich, 'troja', zahlWert('gTroja')), 'Troja in Auftrag.'),
     ausschluss: (w) => { const [id, ja] = w.split('|'); versuche(() => { const r = S.stimmeAusschluss(s, ich, id, ja === '1'); if (r.ausgeschlossen) melde('Ausgeschlossen.', true); }); },

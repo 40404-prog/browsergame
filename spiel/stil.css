@@ -895,3 +895,35 @@ table.rang a { color: var(--hell); }
 .sv-raster { margin: 10px 0; }
 .fo-aktion { float: right; display: inline-flex; gap: 4px; } .beitrag.geloescht { opacity: .6; font-style: italic; }
 .vgruppe { margin: 18px 0 8px; font-size: 16px; color: var(--hell); }
+
+/* Galaxiebild [N] */
+svg.gb { width: 18px; height: 18px; color: #E8E3B0; vertical-align: -3px; margin-right: 6px; }
+svg.gb.gb-gross { width: 40px; height: 40px; vertical-align: middle; margin-right: 10px; }
+.gb-kopf { display: flex; align-items: center; }
+.gb-wahl { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; margin: 8px 0; }
+.gb-opt { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; border: 1px solid #22344A; border-radius: 6px; cursor: pointer; font-size: 11px; }
+.gb-opt input { position: absolute; opacity: 0; pointer-events: none; }
+.gb-opt svg.gb { width: 28px; height: 28px; margin: 0; }
+.gb-opt:has(input:checked) { border-color: #E8E3B0; background: rgba(232, 227, 176, .08); }
+.gb-opt:has(input:focus-visible) { outline: 2px solid #4CC9F0; }
+.umzug-bed { list-style: none; padding: 0; margin: 6px 0; }
+.umzug-bed li { padding: 2px 0; }
+
+/* Bauquests [N] */
+.bq-raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.bq-karte { border: 1px solid #22344A; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 6px; background: rgba(255,255,255,.02); }
+.bq-kopf { display: flex; align-items: center; gap: 8px; }
+.bq-kopf .ic { width: 22px; height: 22px; }
+.bq-gross { margin-left: auto; color: #FFE08A; }
+.bq-lohn { font-size: 13px; }
+.bq-fuss { display: flex; justify-content: space-between; align-items: center; min-height: 28px; }
+.bq-status { font-size: 12px; color: #9AA8C4; }
+.bq-abholbar { border-color: #5FD38D; box-shadow: 0 0 0 1px rgba(95,211,141,.35) inset; }
+.bq-abholbar .bq-status { color: #5FD38D; font-weight: 600; }
+.bq-erledigt { opacity: .55; }
+.bq-fort { display: flex; align-items: center; gap: 8px; }
+.bq-balken { flex: 1; height: 6px; background: #1A2638; border-radius: 3px; overflow: hidden; min-width: 80px; }
+.bq-balken i { display: block; height: 100%; background: #5FD38D; border-radius: 3px; }
+.steuer-form { display: grid; grid-template-columns: auto; gap: 6px; justify-items: start; margin: 6px 0; }
+.steuer-form label { display: flex; align-items: center; gap: 8px; }
+.steuer-form input { width: 80px; }
