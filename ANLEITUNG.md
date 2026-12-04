@@ -24,65 +24,68 @@ dort weiter, wo du aufgehört hast.
 
 ## 3. So probierst du es aus
 
-Oben siehst du die Zeit, deine Rohstoffe und was gerade läuft:
+Du landest direkt in deiner **Galaxie**, und das Spiel läuft schon: Bots greifen in
+Gruppen an und verteidigen sich gemeinsam (nur im Testbetrieb, siehe unten).
+
+Oben siehst du deine Bergbauroboter (Gold), deinen Scanschutz, die Rohstoffe und die
+**Tickuhr**: Der Ring läuft bis zum nächsten Tick ab.
 
 - **Pause / ▶ 1 s / 3 s / 10 s**: Die Zeit läuft automatisch. Im echten Spiel
   dauert ein Tick 15 Minuten, hier nur Sekunden.
 - **+1 Tick, +1 Std, +1 Tag**: Zeit von Hand vorspulen.
-- **👤 Spielerwahl**: Hier wechselst du zwischen den Testspielern (und kannst
-  auch in einen NPC hineinschauen). So spielst du alle Seiten selbst.
-- Wirst du angegriffen, erscheint oben ein roter **Alarm** mit Countdown.
+- **👤 Spielerwahl**: zwischen den Testspielern wechseln (auch in einen NPC schauen).
 
-Links ist das **Menü**. Jede Gruppe lässt sich auf- und zuklappen:
+**Farben überall gleich:** Angreifer orange, Verteidiger blau, Eigenes grün, Roboter gold.
 
-- **🏠 Start**: Oben steht dein Ziel (möglichst viele Bergbauroboter) mit den
-  Schritten dorthin und deinen Robotern (kaufen direkt dort). Darunter deine Galaxie auf einen Blick. Bei jedem Mitglied siehst du
-  anfliegende Angriffe (⚔), Verteidiger (🛡) und eigene Flotten mit Ankunftszeit.
-  „Verteidigen“ schickt dich mit einem Klick zur Flotte, das Ziel ist schon eingetragen.
-- **🔭 Aufklärung**: Scanverstärker und Scanblocker bauen, Spieler scannen
-  (Sektor, Einheiten, Geschütz, Militär, Nachrichten) und die Scan-Datenbank
-  (je Ziel und Scanart die letzten 10, automatisch gespeichert). Schneller: in
-  jeder Galaxieansicht scannen die Buchstaben S E G M N hinter jedem Spieler
-  sofort. Einen Scan teilst du mit „Im Galaxie-Chat teilen“ oder „Link kopieren“
-  (Text wie `[scan:sc12]`, funktioniert in Chat, Briefen und Forum).
-- **Mein Planet**: Übersicht (Rohstoffe, Produktion, Roboter kaufen),
-  Konstruktion und Forschung (mit **Warteschlange**: „Vormerken“ legt fest, was
-  danach automatisch startet), Einheiten, Flotte (mit **Kampfvorschau**; bei
-  Verteidigung wählst du die Dauer bis 24 Stunden). Flotten lassen sich jederzeit
-  zurückrufen, unter Flotte oder direkt in der Galaxieansicht.
-- **Galaxie**: Mitglieder und Flotten, **Kommandant und Verwaltung** (Wahl des
-  Kommandanten, Steuer, Kasse, Troja bauen, Ausschluss) und das **Forum**
-  (Themen schreiben, antworten, lesen, Daumen hoch/runter).
-- **Kontakt**: **Postfach** mit Briefen und Kampfberichten (Tick für Tick ⚔
-  und am Ende ein Abschlussbericht 🏁), Gesendet, Antworten, Spieler blockieren und der **Chat**. Der Chat ist ein Fenster unten rechts,
-  umschaltbar zwischen Alle, Galaxie und Privatchats zu zweit. In der
-  Galaxieansicht öffnen ✉ und 💬 direkt einen Brief oder Privatchat.
-- **Allianz** und **Meta**: kommen später.
-- **Universum**: Alle Galaxien (mit ◀ ▶ blättern, Nummer eingeben oder Spieler
-  suchen) und Kampfberichte (oben die Bilanz, darunter die einzelnen Ticks zum Aufklappen).
-- **Werkzeuge**: Hilfe, Kampfrechner, Testwerkzeuge (alles freischalten,
-  Rohstoffe und Einheiten schenken), Werte (welche Zahl woher kommt), Neues Spiel.
+### Galaxie (Startseite)
 
-### Volle Galaxien zum Testen
+- Die Planeten stehen **untereinander**. **Angreifer fliegen von links** heran,
+  **Verteidiger von rechts**. Je näher eine Flotte am Planeten ist, desto früher kommt sie an.
+  Das Etikett zeigt die Ticks bis zur Ankunft, „3×“ heißt: drei Spieler gemeinsam.
+  Planeten unter Angriff pulsieren rot. Das Pixel-Raumschiff ist der wertvollste Schiffstyp der Welle.
+- Klick auf einen Planeten zeigt rechts seine Karte: Roboter, Flotten, Knöpfe.
+- **Angreifen / Verteidigen**: rechts öffnet sich das Flugfenster. Schiffe wählen (Alle,
+  Hälfte, Keine), Ankunft sehen, bei Angriffen die **Kampfvorschau**, bei Verteidigung
+  die Dauer (bis 24 Std). Das Fenster sagt dir auch, ob du rechtzeitig zu einer laufenden
+  Welle kommst. Dann **Angriff starten** bzw. **Verteidigung losschicken**.
+- **Angriffe und Verteidigung in dieser Galaxie**: alle Wellen gebündelt (gleiches Ziel,
+  gleiche Ankunft). Mit **Mitfliegen** oder **Mitverteidigen** machst du mit einem Klick mit.
 
-Ein neues Spiel hat 5 Galaxien, jede mit NPCs auf 12 Mitglieder aufgefüllt.
-Die NPCs sind unterschiedlich groß. Testspieler 1 ist automatisch Kommandant
-seiner Galaxie. Alles das kannst du unter **Neues Spiel** einstellen. Unter
-**Testwerkzeuge** füllst du Galaxien nachträglich auf oder legst eine weitere
-volle Galaxie an. Ein alter Spielstand bleibt, bis du ein neues Spiel startest.
+### Die anderen Bereiche (Menü links, jede Gruppe klappt auf und zu)
 
-### Ein erster Test-Angriff
+- **Mein Planet**: großer Planet mit kreisenden Robotern (Quadrate = Metallroboter,
+  Rauten = Kristallroboter), Roboter kaufen, Bau und Forschung mit Fortschrittsbalken,
+  Geschütze und Schiffe als Pixel-Kacheln. Fährst du mit der Maus über eine Einheit,
+  siehst du ihr Bild, worauf sie schießt und wer auf sie schießt.
+  Wird etwas fertig, leuchtet es kurz auf.
+- **Konstruktion, Forschung, Einheiten bauen**: mit Warteschlange („Vormerken“) und
+  Pixel-Symbolen für jedes Gebäude und jede Forschung.
+- **Flotten**: deine Flüge als Bahn mit Tick-Marken und Vorfeuer-Zone, Rückruf jederzeit,
+  dazu das große Formular.
+- **Aufklärung**: Radar, große Genauigkeitsanzeige mit Regler „geschätzte Blocker des Ziels“,
+  Verstärker und Blocker bauen, scannen, Scan-Datenbank (die letzten 10 je Ziel und Scanart,
+  teilbar per `[scan:sc12]` in Chat, Briefen und Forum).
+- **Nachrichten**: Nachrichtenfach mit Briefen, Kampfberichten Tick für Tick und
+  Abschlussberichten; Chat unten rechts (Alle, Galaxie, privat); Blockieren.
+- **Kampf**: **Kampf ansehen** spielt einen echten Kampf Tick für Tick ab (Angreifer links,
+  Verteidiger rechts, Feuerlinien, Treffer, gekaperte Roboter). Dazu Kampfberichte und Rechner.
+- **Galaxie**: Verwaltung und Wahl des Kommandanten, Steuer, Kasse, Troja, Ausschluss; Forum.
+- **Werkzeuge**: Hilfe, alle Galaxien als Liste, Testwerkzeuge, Werte, Neues Spiel.
 
-1. **Testwerkzeuge** → „Alle Gebäude und Forschungen sofort fertig“.
-   Dann Einheit „Autolykos“, Anzahl 500 → Hinzufügen.
-2. **Alle Galaxien** → bei einem Spieler in einer anderen Galaxie auf „Angreifen“.
-3. Bei Autolykos „alle“ drücken → **Kampfvorschau** zeigt, was passieren würde
-   → **Losschicken**. Der Flug dauert 30 Ticks.
-4. Oben **+1 Tag** drücken.
-5. **Kampfberichte** öffnen.
+### Testbetrieb
 
-Zum Gegentest: Wechsle oben zum angegriffenen Spieler und baue vorher
-Patroklos (Schutzschiffe) oder Hektor-Geschütze.
+Ein neues Spiel hat 5 Galaxien mit je 12 Mitgliedern (mit NPCs aufgefüllt).
+Testspieler 1 ist automatisch Kommandant. **Bots greifen in Gruppen gemeinsam an**
+(alle 3 Std eine neue Welle, beim Start sind schon drei unterwegs). Das gibt es nur im
+Testbetrieb, im echten Spiel greifen NPCs nie an. Abschalten: **Testwerkzeuge** →
+„Bot-Angriffe“, oder beim **Neuen Spiel**. „Bot-Angriffswelle jetzt“ startet sofort eine.
+
+### Ein erster eigener Angriff
+
+1. **Testwerkzeuge** → „Alle Gebäude und Forschungen sofort fertig“, dann Autolykos 500 hinzufügen.
+2. **Galaxie** → mit ‹ › in eine andere Galaxie blättern, einen Planeten anklicken → **Angreifen**.
+3. **Kampfvorschau** ansehen → **Angriff starten**. Der Flug dauert 30 Ticks.
+4. Oben **+1 Tag** drücken, dann **Kampf ansehen**.
 
 ## 4. Zahlen ändern
 

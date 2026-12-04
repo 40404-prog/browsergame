@@ -135,6 +135,22 @@ Noch meine Deutung [Lesart]:
 - Scan-Datenbank [N]: automatisch, je Ziel und Scanart die letzten 10, teilbar per Link.
 - Kampfberichte im Postfach [N]: jeder Kampftick einzeln plus Abschlussbericht. [PLATZHALTER]
   Höchstens 1.000 Systemnachrichten im Speicher des Prototyps.
+- Orbitzeit [N]: Angreifer bleiben höchstens 6 Ticks im Orbit, dann automatischer Rückzug.
+- Trümmer [N]: immer beim Angegriffenen, automatisch mit Bergungstechnologie. Angegriffener 60 %,
+  helfende Verteidiger 40 % gleichmäßig je Spieler. Größe des Trümmerfelds [PLATZHALTER, GN]:
+  40 % des Werts der zerstörten Angreiferschiffe. [Lesart] Ohne Bergungstechnologie verfällt der
+  eigene Anteil; ohne Helfer bekommt der Angegriffene alles; mehrere Flotten eines Helfers zählen einmal.
+- Beute gemeinsamer Angreifer [N]: nach Kaperschiffen über den Schutzschiffen. [Lesart] Die
+  Schutzschiffe halten die Kaperschiffe aller Angreifer anteilig ab.
+- Bot-Angriffe [N, nur Testbetrieb]: NPC-Gruppen (2 bis 4 aus einer Galaxie) greifen gemeinsam
+  ein Ziel in einer anderen Galaxie an, alle 12 Ticks [PLATZHALTER], mit 30 bis 70 % ihrer Flotte
+  [PLATZHALTER]. [Lesart] Kein Neuling als Ziel, Ziel mind. 1/6 der gemeinsamen Punkte [GN].
+  Beim Start sind drei Wellen unterwegs (Ankunft in 4, 12, 22 Ticks).
+- NPC-Hilfe: [Lesart] Ein NPC schickt höchstens eine Flotte gleichzeitig (sonst flog jeder NPC
+  zu jedem angegriffenen Nachbarn).
+- Galaxieansicht [N]: Planeten untereinander, Angreifer von links. [Lesart] Verteidiger von rechts.
+- Wellen: [Lesart] Gleiches Ziel und gleicher Ankunftstick = eine Welle. Die Kampfvorschau im
+  Flugfenster rechnet nur die eigene Flotte gegen das Ziel, ohne die anderen Angreifer.
 - Inaktiv: Im Prototyp gibt es keine Anmeldung. „inaktiv setzen“ in der Verwaltung ist
   nur zum Testen.
 
@@ -144,5 +160,5 @@ Allianzen, Meta (Menüpunkte und Foren sind vorbereitet), Allianz- und Metasteue
 dem Kommandanten, Kassenchef, Einladungen, Verträge und Krieg,
 Allianz- und Metascanner, Interstellare Datenbank (Scans teilen in der Galaxie), Recyclen, Handel, Kommandozentrale (1 % Schutz je Stufe),
 Aufbauhilfe, Urlaubsmodus, echte Inaktivität, Ionensturm, Ranglisten, Rundenende,
-1/6-Grenze für mehrere Angreifer und Kriegsgrenze, Flotte 1/2/Orbit-Aufteilung, „Erneuern“ der NPCs,
+1/6-Grenze für mehrere Angreifer (bisher nur bei den Test-Angriffen der Bots geprüft) und Kriegsgrenze, Flotte 1/2/Orbit-Aufteilung, „Erneuern“ der NPCs,
 Handyansicht.
