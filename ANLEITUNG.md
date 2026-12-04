@@ -92,6 +92,10 @@ Oben siehst du deine Bergbauroboter (Gold), deinen Scanschutz, die Rohstoffe und
   alle Infos zum gewählten Spieler, je Scanart ein Block. Einen geteilten Scan kannst du
   einfügen. Auch in der eigenen Galaxie ist alles verschwommen, bis die Galaxiegebäude
   stehen (Taktikzentrum: Flotten, Führungssystem: Schiffe und Geschütze).
+- **Galaxie → Gebäude & Lagebild**: bei jedem fertigen Gebäude steht grün „Wirkt jetzt“
+  mit der konkreten Wirkung und einem Knopf dorthin. Fertige Gebäude stehen als kleine
+  Symbole oben in der Galaxieübersicht. Zum Testen: Werkzeuge → Testwerkzeuge →
+  „Galaxiekasse +1 Mio“.
 - **Menü**: Bereiche mit Neuigkeiten leuchten und tragen eine Marke (z. B. „fertig“,
   „neu“, „Angriff!“). Der Buchstabe der Gruppe leuchtet mit. Beim Öffnen verschwindet sie.
 - **Galaxie**: Verwaltung und Wahl des Kommandanten, Steuer, Kasse, Troja, Ausschluss,

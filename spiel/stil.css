@@ -792,3 +792,8 @@ nav .mpunkt.hat-neu:not(.n-leise) > span:first-child { color: #fff; font-weight:
 .badge.bneu.n-alarm { box-shadow: 0 0 0 2px #0B1020, 0 0 0 4px #FF6B6B, 0 0 14px #FF6B6B; animation: pulse 1.6s ease-out infinite; }
 .badge.bneu.n-gold { box-shadow: 0 0 0 2px #0B1020, 0 0 0 4px #F5C542, 0 0 12px #F5C542; }
 .badge.bneu.n-gut { box-shadow: 0 0 0 2px #0B1020, 0 0 0 4px #6FD6A8, 0 0 12px #6FD6A8; }
+.gebaeude .wirkt { margin-top: 6px; padding: 6px 9px; border-radius: 8px; background: #12301f; border: 1px solid #2f8a5e; font-size: 12px; color: #CFEFDF; }
+.gebaeude .wirkt svg.ic { width: 13px; height: 13px; color: #6FD6A8; vertical-align: -2px; }
+.gebaeude.frisch { animation: pulse 1.6s ease-out 3; border-color: #6FD6A8; }
+.gebchip { display: inline-flex; align-items: center; gap: 2px; padding: 2px 6px; border-radius: 7px; background: #12301f; border: 1px solid #2f8a5e; font-size: 11px; color: #6FD6A8; margin-right: 4px; }
+.gebchip svg.ic { width: 14px; height: 14px; }

@@ -238,6 +238,9 @@
     // Allianz: Abstimmung in meiner Galaxie offen, bei der ich noch nicht gestimmt habe
     const g = S.galaxieVon(s, p);
     if (g.allianzAntrag && !(g.allianzAntrag.stimmen || []).includes(ich)) n.allianz = { text: 'Abstimmung', art: 'info' };
+    if (g.gebaeudeFertig && nach('gebaeude', g.gebaeudeFertig.tick)) n.gebaeude = { text: 'fertig', art: 'gut' };
+    const alz = S.allianzVonSpieler(s, p);
+    if (alz && alz.gebaeudeFertig && nach('allianz', alz.gebaeudeFertig.tick)) n.allianz = { text: 'fertig', art: 'gut' };
     // Aufbauhilfe: Anträge, über die ich entscheiden darf
     try { const a = S.antraegeFuer(s, ich); if (a && a.length) n.gebaeude = { text: a.length + ' Antrag', art: 'info' }; } catch (e) { /* egal */ }
     return n;
@@ -277,7 +280,9 @@
     const ek = S.einkommen(p, s);
     const g = S.galaxieVon(s, p);
     const rm = p.roboter.metall, rk = p.roboter.kristall, rob = rm + rk;
-    const geschuetzt = Math.min(rob, C.GESCHUETZTE_ROBOTER);
+    const kzProzent = S.roboterSchutzProzent(s, p);
+    const kzSchutz = Math.floor(rob * kzProzent / 100);
+    const geschuetzt = Math.min(rob, C.GESCHUETZTE_ROBOTER + kzSchutz);
     // Roboter als Symbole auf zwei Ringen: innen Metall (Quadrate), außen Kristall (Rauten).
     // Zahl der Symbole wächst mit der Roboterzahl, höchstens 48 bzw. 64 (nur Bild, die Zahl steht darunter).
     const anz = (n, max) => (n <= 0 ? 0 : Math.max(1, Math.min(max, Math.round(Math.sqrt(n) * 2.2))));
@@ -343,7 +348,7 @@
           <div class="robzahlen">
             <div><small><span class="c-metall">${ic('metall')}</span> Metallroboter</small><b class="c-rob">${zahl(rm)}</b></div>
             <div><small><span class="c-kristall">${ic('kristall')}</span> Kristallroboter</small><b class="c-rob">${zahl(rk)}</b></div>
-            <div class="schutz"><small>${ic('vert')} die ersten ${zahl(C.GESCHUETZTE_ROBOTER)} geschützt</small><b>${zahl(geschuetzt)}</b><small>${zahl(Math.max(0, rob - C.GESCHUETZTE_ROBOTER))} kaperbar</small></div>
+            <div class="schutz"><small>${ic('vert')} die ersten ${zahl(C.GESCHUETZTE_ROBOTER)} geschützt${kzProzent ? ` + ${kzProzent} % Kommandozentrale (${zahl(kzSchutz)})` : ''}</small><b>${zahl(geschuetzt)}</b><small>${zahl(Math.max(0, rob - geschuetzt))} kaperbar</small></div>
           </div>
           <p class="klein" style="margin:8px 0 4px">Deine Roboter bringen <b class="roboter-text">+${zahl(ek.metall.roboter + ek.kristall.roboter)}</b> Rohstoffe je Tick.</p>
           ${kauf}
@@ -1423,7 +1428,7 @@
         ${treffer.map((x) => `<button data-a="galspieler" data-w="${x.id}" class="mini">${esc(x.name)} (${x.galaxie}:${x.platz})</button>`).join('')}
         <span style="flex-grow:1"></span>
         ${g.selten ? `<span class="klein bonusstatus">${ic(BONUS_SYM[g.bonus])} <b>Bonusgalaxie</b> · ${esc(C.BONI[g.bonus].text)} · ${seltenStatus(g)} <button data-a="reiter" data-w="bonusgalaxien" class="mini">Alle Bonusgalaxien</button></span>`
-          : `<span class="leise klein">Kommandant: <b style="color:#E8E3B0">${g.kommandant && s.spieler[g.kommandant] ? esc(s.spieler[g.kommandant].name) : 'unbesetzt'}</b> · Troja ${g.troja} · Steuer ${g.steuer || 0} %${nAngr ? ` · <span style="color:#FF9F43">${nAngr} Angriff(e)</span>` : ''}</span>`}
+          : `${Object.keys(C.GALAXIE_GEBAEUDE).filter((k) => S.gebaeudeStufe(g, k)).map((k) => `<span class="gebchip" title="${esc(C.GALAXIE_GEBAEUDE[k].name)}: ${esc(C.GALAXIE_GEBAEUDE[k].text)}">${tic(k)}${C.GALAXIE_GEBAEUDE[k].stufen > 1 ? S.gebaeudeStufe(g, k) : ''}</span>`).join('')}<span class="leise klein">Kommandant: <b style="color:#E8E3B0">${g.kommandant && s.spieler[g.kommandant] ? esc(s.spieler[g.kommandant].name) : 'unbesetzt'}</b> · Troja ${g.troja} · Steuer ${g.steuer || 0} %${nAngr ? ` · <span style="color:#FF9F43">${nAngr} Angriff(e)</span>` : ''}</span>`}
       </div>
       <div class="karte2d">${galaxieKarte(g.id)}
         <div class="legende"><span><b style="color:#FF9F43">▸</b> Angreifer</span><span><b style="color:#4CC9F0">◂</b> Verteidiger</span><span>Zahl = Ticks bis Ankunft, 3× = drei Spieler gemeinsam</span><span>Roter Rand = wird angegriffen</span><span>Flotte G3 = fliegt in Galaxie 3</span></div></div>
@@ -1434,6 +1439,26 @@
 
   // ---------------- Allianz [N] ----------------
   const kasseText = (k) => `<b>${zahl((k || {}).metall || 0)}</b> Metall · <b>${zahl((k || {}).kristall || 0)}</b> Kristall`;
+
+  // Was ein fertiges Gebäude gerade konkret bewirkt (mit Weg dorthin)
+  function gebaeudeWirkung(key, st) {
+    const p = s.spieler[ich];
+    const zu = (w, t) => ` <button class="mini" data-a="reiter" data-w="${w}">${t}</button>`;
+    const rob = p.roboter.metall + p.roboter.kristall;
+    switch (key) {
+      case 'kommandozentrale': return `${st} % der Roboter jedes Mitglieds sind vor Kapern geschützt, zusätzlich zu den ersten ${zahl(C.GESCHUETZTE_ROBOTER)}. Bei dir: ${zahl(Math.floor(rob * st / 100))} Roboter mehr geschützt.` + zu('planet', 'Auf meinem Planeten ansehen');
+      case 'taktikzentrum': return 'In der Galaxieübersicht siehst du bei jedem Mitglied, wo seine Flotten sind (Block Militärscan). Lagebild unten.' + zu('meinegalaxie', 'Zur Galaxieübersicht');
+      case 'operationszentrale': return 'Unten: alle Flotten, die auf eure Mitglieder zufliegen, mit Restflugzeit.';
+      case 'fuehrungssystem': return 'Schiffe, Flottenstärke und Geschütze aller Mitglieder sind in der Galaxieübersicht offen, nicht mehr verschwommen.' + zu('meinegalaxie', 'Zur Galaxieübersicht');
+      case 'relaisstation': return 'Unten kannst du eine Nachricht an die ganze Galaxie schicken.';
+      case 'datenbank': return 'Die Scans aller Mitglieder zählen für alle: in der Galaxieübersicht und unter Aufklärung.' + zu('aufklaerung', 'Zur Aufklärung');
+      case 'kommunikation': return 'Die Allianzchefs können einen Rundbrief an alle Mitglieder schicken (Allianzseite).';
+      case 'kommunikation_komplex': return 'Allianzforum und Allianzchat sind offen.' + zu('allianzforum', 'Zum Allianzforum');
+      case 'propaganda': return 'Der Allianzname ist für alle anklickbar.';
+      default: return '';
+    }
+  }
+
   function gebaeudeListe(ebene, liste, darf, aktion) {
     const bau = ebene.gebaeudeBau;
     return Object.entries(liste).map(([key, b]) => {
@@ -1445,8 +1470,10 @@
       const knopf = st >= b.stufen ? '<span class="gut klein">fertig</span>'
         : imBau ? `<span class="klein">baut Stufe ${bau.stufe}, noch ${tickText(bau.fertig - s.tick)}</span>`
         : darf ? `<button data-a="${aktion}" data-w="${key}" class="mini" ${bau || fehlt ? 'disabled' : ''} title="${fehlt ? 'Erst ' + esc(liste[b.braucht].name) : bau ? 'Es wird schon gebaut' : kosten}">${st ? 'Ausbauen' : 'Bauen'} (${kosten})</button>` : '';
-      return `<div class="gebaeude ${st ? 'hat' : ''} ${fehlt ? 'gesperrt' : ''}">${tic(key)}<div><b>${esc(b.name)}</b>${b.stufen > 1 ? ` <span class="leise klein">Stufe ${st} von ${b.stufen}</span>` : st ? ' <span class="gut klein">gebaut</span>' : ''}
-        <br><span class="klein">${esc(b.text)}</span>${fehlt ? `<br><span class="leise klein">braucht ${esc(liste[b.braucht].name)}</span>` : ''}</div><span style="flex:1"></span>${knopf}</div>`;
+      const wirkt = st ? gebaeudeWirkung(key, st) : '';
+      const frisch = ebene.gebaeudeFertig && ebene.gebaeudeFertig.key === key && s.tick - ebene.gebaeudeFertig.tick <= 4;
+      return `<div class="gebaeude ${st ? 'hat' : ''} ${fehlt ? 'gesperrt' : ''}${frisch ? ' frisch' : ''}">${tic(key)}<div><b>${esc(b.name)}</b>${b.stufen > 1 ? ` <span class="leise klein">Stufe ${st} von ${b.stufen}</span>` : st ? ' <span class="gut klein">gebaut</span>' : ''}${frisch ? ' <span class="nmarke n-gut">gerade fertig</span>' : ''}
+        <br><span class="klein">${esc(b.text)}</span>${fehlt ? `<br><span class="leise klein">braucht ${esc(liste[b.braucht].name)}</span>` : ''}${wirkt ? `<div class="wirkt">${ic('vert')} <b>Wirkt jetzt:</b> ${wirkt}</div>` : ''}</div><span style="flex:1"></span>${knopf}</div>`;
     }).join('') + `<p class="leise klein">Kosten und Bauzeiten <span class="platz">PLATZHALTER</span>. Eines nach dem anderen <span class="platz">Lesart</span>.</p>`;
   }
   function antraegeHtml(ebene) {
@@ -1557,7 +1584,7 @@
           <p class="klein">Mitglieder reichen Kampfberichte ein (unter Kampfberichte). Die Galaxiekasse übernimmt bis zu 80 %, die Allianzkasse bis zu 20 % der Verluste vor der Reparatur. Der Kassenchef gibt frei, dann hebt der Spieler selbst ab.</p>
           <h3>Eingereichte Kampfberichte (80 %)</h3>${antraegeHtml('galaxie')}</div>
       </div>
-      ${lage.join('') || '<div class="panel"><p class="leise">Mit Taktikzentrum, Operationszentrale und Führungssystem erscheinen hier Lagebilder eurer Galaxie. <span class="platz">Lesart</span> Die Galaxiekarte bleibt im Prototyp trotzdem für alle sichtbar.</p></div>'}`;
+      ${lage.join('') || '<div class="panel"><p class="leise">Mit Taktikzentrum, Operationszentrale und Führungssystem erscheinen hier Lagebilder eurer Galaxie, und in der Galaxieübersicht werden die Infos eurer Mitglieder sichtbar.</p></div>'}`;
   }
 
   // ---------------- Artefakte und Flottenkommandant [N] ----------------
@@ -2485,6 +2512,7 @@
         <span class="leise">(zweite Flotte dann offensiv)</span></div>
       <h3>Rohstoffe für ${esc(p.name)}</h3>
       <div class="zeile"><button data-a="ehregeben">+1.000 Ehre</button></div>
+      <div class="zeile"><button data-a="kassetest" title="Nur zum Testen der Galaxiegebäude">Galaxiekasse +1 Mio Metall und Kristall</button></div>
       <div class="zeile"><button data-a="geben" data-w="100000">+100.000 Metall und Kristall</button>
         <button data-a="geben" data-w="1000000">+1 Mio.</button><button data-a="geben" data-w="10000000">+10 Mio.</button></div>
       <h3>Einheiten sofort fertig (ohne Kosten)</h3>
@@ -2642,6 +2670,7 @@
     galzeige: (w) => { galAnsicht = Number(w); reiter = 'meinegalaxie'; zeichne(false); },
     galwahl: (id) => { galWahl = id; zeichne(); },
     blurscan: (w) => blurScan(w),
+    kassetest: () => versuche(() => { const g = S.galaxieVon(s, s.spieler[ich]); g.kasse = g.kasse || { metall: 0, kristall: 0 }; g.kasse.metall += 1e6; g.kasse.kristall += 1e6; }, 'Galaxiekasse +1 Mio (nur Test).'),
     scanhilfezu: () => { scanHilfe = null; zeichne(); },
     techzeigen: (k) => { techWahl = k; reiter = 'techbaum'; zeichne(false); },
     scaneinfuegen: () => versuche(() => { const b = S.scanEinfuegen(s, ich, wert('scanEin')); galAnsicht = s.spieler[b.ziel].galaxie; galWahl = b.ziel; reiter = 'meinegalaxie'; }, 'Scan eingefügt.'),

@@ -1180,6 +1180,7 @@
     ebene.gebaeude = ebene.gebaeude || {};
     ebene.gebaeude[b.key] = b.stufe;
     ebene.gebaeudeBau = null;
+    ebene.gebaeudeFertig = { key: b.key, stufe: b.stufe, tick: s.tick };
     for (const sp of an) systemBrief(s, sp.id, 'Fertig: ' + liste[b.key].name + (liste[b.key].stufen > 1 ? ' Stufe ' + b.stufe : ''), liste[b.key].text, { art: 'system' });
   }
   // [N] Kommandozentrale: 1 % der Roboter je Stufe vor Kapern geschützt (gilt für die Galaxie).
