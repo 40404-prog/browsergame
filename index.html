@@ -4,9 +4,57 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Browsergame Prototyp</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
   <link rel="stylesheet" href="spiel/stil.css">
 </head>
 <body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <!-- Kleine Symbole (eigene, einfache Formen). Farbe kommt aus currentColor. -->
+    <symbol id="i-metall" viewBox="0 0 16 16"><path d="M2 11 5 5h9l-3 6z" fill="currentColor" opacity=".55"/><path d="M2 11h9l3-6v3l-3 6H2z" fill="currentColor"/></symbol>
+    <symbol id="i-kristall" viewBox="0 0 16 16"><path d="M8 1 13 6 8 15 3 6z" fill="currentColor" opacity=".6"/><path d="M8 1 10 6 8 15 6 6zM3 6h10" fill="none" stroke="currentColor" stroke-width="1.2"/></symbol>
+    <symbol id="i-roboter" viewBox="0 0 16 16"><rect x="3" y="5" width="10" height="8" rx="2" fill="currentColor"/><circle cx="6.2" cy="9" r="1.2" fill="#0B1020"/><circle cx="9.8" cy="9" r="1.2" fill="#0B1020"/><path d="M8 5V2.5" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="2" r="1.2" fill="currentColor"/><path d="M1.5 8v3M14.5 8v3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-ehre" viewBox="0 0 16 16"><path d="M8 1.5l1.9 4 4.4.5-3.3 3 .9 4.4L8 11.2 4.1 13.4 5 9 1.7 6l4.4-.5z" fill="currentColor"/></symbol>
+    <symbol id="i-punkte" viewBox="0 0 16 16"><path d="M2 14V9h3v5zM6.5 14V5h3v9zM11 14V2h3v12z" fill="currentColor"/></symbol>
+    <symbol id="i-uhr" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 4.5V8l2.5 1.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-angriff" viewBox="0 0 16 16"><path d="M2 3l12 5-12 5 3-5z" fill="currentColor"/></symbol>
+    <symbol id="i-vert" viewBox="0 0 16 16"><path d="M8 1.5 14 4v4c0 3.4-2.6 5.8-6 6.8C4.6 13.8 2 11.4 2 8V4z" fill="currentColor"/></symbol>
+    <symbol id="i-scan" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="8" cy="8" r="3.3" fill="none" stroke="currentColor" stroke-width="1" opacity=".6"/><path d="M8 8 13 4.5A6.3 6.3 0 0 1 14.3 8z" fill="currentColor"/></symbol>
+    <symbol id="i-blocker" viewBox="0 0 16 16"><path d="M8 1.5 14 4v4c0 3.4-2.6 5.8-6 6.8C4.6 13.8 2 11.4 2 8V4z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 11.5 11.5 4.5" stroke="currentColor" stroke-width="1.5"/></symbol>
+    <symbol id="i-brief" viewBox="0 0 16 16"><rect x="1.5" y="3.5" width="13" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M2 4.5 8 9l6-4.5" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 16 16"><path d="M2 3.5h12v7.5H7l-3.5 3v-3H2z" fill="currentColor"/></symbol>
+    <symbol id="i-forum" viewBox="0 0 16 16"><path d="M1.5 2.5h8.5v5.5H5L2.5 10V8h-1z" fill="currentColor" opacity=".6"/><path d="M6 6.5h8.5V12H13v2l-2.5-2H6z" fill="currentColor"/></symbol>
+    <symbol id="i-galaxie" viewBox="0 0 16 16"><circle cx="8" cy="8" r="1.8" fill="currentColor"/><ellipse cx="8" cy="8" rx="6.5" ry="3.2" fill="none" stroke="currentColor" stroke-width="1.3" transform="rotate(-25 8 8)"/><circle cx="13.3" cy="5.3" r="1.2" fill="currentColor"/></symbol>
+    <symbol id="i-planet" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4.6" fill="currentColor"/><ellipse cx="8" cy="8" rx="7.3" ry="2.2" fill="none" stroke="currentColor" stroke-width="1.2" transform="rotate(-20 8 8)"/></symbol>
+    <symbol id="i-flotte" viewBox="0 0 16 16"><path d="M1.5 4.5 7 7 1.5 9.5 3 7zM8 7.5l6.5 2.5L8 12.5 9.5 10z" fill="currentColor"/></symbol>
+    <symbol id="i-kampf" viewBox="0 0 16 16"><path d="M8 1l1.5 4.2L14 4l-2.8 3.6L15 10l-4.6.3L9.5 15 8 11l-2.2 3.6-.4-4.4L1 10l3.6-2.4L2 4l4.4 1z" fill="currentColor"/></symbol>
+    <symbol id="i-wahl" viewBox="0 0 16 16"><path d="M2 12h12v2H2zM2.5 5l3 3L8 3l2.5 5 3-3-1 6h-9z" fill="currentColor"/></symbol>
+    <symbol id="i-kasse" viewBox="0 0 16 16"><ellipse cx="8" cy="4.5" rx="5.5" ry="2" fill="currentColor"/><path d="M2.5 4.5v7c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2v-7" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M2.5 8c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2" fill="none" stroke="currentColor" stroke-width="1.2"/></symbol>
+    <symbol id="i-forschung" viewBox="0 0 16 16"><path d="M6 1.5h4M6.8 1.5v4.5L2.5 13a1 1 0 0 0 .9 1.5h9.2a1 1 0 0 0 .9-1.5L9.2 6V1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M4.3 10h7.4l1.5 3.5H2.8z" fill="currentColor"/></symbol>
+    <symbol id="i-bau" viewBox="0 0 16 16"><path d="M2 14V7l4-3 4 3v7zM10 14V9h4v5z" fill="currentColor"/><rect x="5" y="9" width="2" height="2.5" fill="#0B1020"/></symbol>
+    <symbol id="i-werkzeug" viewBox="0 0 16 16"><path d="M10.5 1.5a4 4 0 0 0-3.8 5.2L1.5 12v2.5H4l5.3-5.2a4 4 0 0 0 5.2-3.8l-2.3 2.2-2.4-.6-.6-2.4z" fill="currentColor"/></symbol>
+    <symbol id="i-allianz" viewBox="0 0 16 16"><circle cx="5" cy="5.5" r="2.3" fill="currentColor"/><circle cx="11" cy="5.5" r="2.3" fill="currentColor"/><path d="M1 13c0-2.5 1.8-4 4-4s4 1.5 4 4zM7 13c0-2.5 1.8-4 4-4s4 1.5 4 4z" fill="currentColor"/></symbol>
+    <symbol id="i-meta" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M1.7 8h12.6M8 1.7c-2.5 3-2.5 9.6 0 12.6M8 1.7c2.5 3 2.5 9.6 0 12.6" fill="none" stroke="currentColor" stroke-width="1.1"/></symbol>
+    <symbol id="i-zurueck" viewBox="0 0 16 16"><path d="M6 3 1.5 7.5 6 12V9c3.5 0 6 .8 8.5 4-.6-4.5-3.3-7.5-8.5-7.5z" fill="currentColor"/></symbol>
+    <symbol id="i-person" viewBox="0 0 16 16"><circle cx="8" cy="5" r="3" fill="currentColor"/><path d="M2.5 14.5c0-3.2 2.5-5 5.5-5s5.5 1.8 5.5 5z" fill="currentColor"/></symbol>
+    <symbol id="i-alarm" viewBox="0 0 16 16"><path d="M8 1.5 15 14H1z" fill="currentColor"/><path d="M8 6v4" stroke="#0B1020" stroke-width="1.7" stroke-linecap="round"/><circle cx="8" cy="12" r="1" fill="#0B1020"/></symbol>
+    <!-- Einheiten: Schiffe von vorne nach rechts, Geschütze als Türme -->
+    <symbol id="u-ikarus" viewBox="0 0 16 16"><path d="M15 8 3 3.5l2.5 4.5L3 12.5z" fill="currentColor"/></symbol>
+    <symbol id="u-ajax" viewBox="0 0 16 16"><path d="M14 8 2 2.5l3 5.5-3 5.5z" fill="currentColor"/><circle cx="7.5" cy="8" r="1.6" fill="#0B1020"/></symbol>
+    <symbol id="u-jason" viewBox="0 0 16 16"><path d="M15 8l-4-3H2v6h9z" fill="currentColor"/></symbol>
+    <symbol id="u-odysseus" viewBox="0 0 16 16"><path d="M15 8l-5-4H1l2 4-2 4h9z" fill="currentColor"/><path d="M5 8h6" stroke="#0B1020" stroke-width="1.3"/></symbol>
+    <symbol id="u-leonidas" viewBox="0 0 16 16"><path d="M15 8l-3-3.5H1v7h11z" fill="currentColor"/><path d="M4 2.5h5v2M4 13.5h5v-2" fill="none" stroke="currentColor" stroke-width="1.3"/></symbol>
+    <symbol id="u-prometheus" viewBox="0 0 16 16"><path d="M15.5 8 12 3.5H.5v9H12z" fill="currentColor"/><path d="M3 6h7M3 10h7" stroke="#0B1020" stroke-width="1.2"/></symbol>
+    <symbol id="u-atlas" viewBox="0 0 16 16"><rect x="1" y="3.5" width="14" height="9" rx="2" fill="currentColor"/><path d="M4 6.5h2v3H4zM7 6.5h2v3H7zM10 6.5h2v3h-2z" fill="#0B1020"/></symbol>
+    <symbol id="u-agamemnon" viewBox="0 0 16 16"><path d="M15 8 11 3H2l-1 5 1 5h9z" fill="currentColor"/><path d="M7 5.3l.8 1.8 2 .2-1.5 1.3.4 2L7 9.6l-1.7 1 .4-2-1.5-1.3 2-.2z" fill="#0B1020"/></symbol>
+    <symbol id="u-patroklos" viewBox="0 0 16 16"><path d="M8 1.5 14 4v4c0 3.4-2.6 5.8-6 6.8C4.6 13.8 2 11.4 2 8V4z" fill="currentColor"/><path d="M5 8l2 2 4-4" fill="none" stroke="#0B1020" stroke-width="1.5"/></symbol>
+    <symbol id="u-autolykos" viewBox="0 0 16 16"><path d="M13 8 7 4H2v8h5z" fill="currentColor"/><path d="M12 4.5c2.5 0 3 1.5 3 3.5M12 11.5c2.5 0 3-1.5 3-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+    <symbol id="u-achilles" viewBox="0 0 16 16"><path d="M2 14h12v-2H2z" fill="currentColor"/><path d="M4 12l4-8 4 8z" fill="currentColor"/></symbol>
+    <symbol id="u-hektor" viewBox="0 0 16 16"><path d="M2 14h12v-3H2z" fill="currentColor"/><circle cx="8" cy="9" r="3.2" fill="currentColor"/><path d="M9 7.5 14 3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="u-perseus" viewBox="0 0 16 16"><rect x="3" y="9" width="10" height="5" rx="1" fill="currentColor"/><path d="M8 9V3" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="u-theseus" viewBox="0 0 16 16"><rect x="2" y="9" width="12" height="5" rx="1" fill="currentColor"/><path d="M6 9V3M10 9V3" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="u-herakles" viewBox="0 0 16 16"><rect x="1" y="8" width="14" height="6" rx="1" fill="currentColor"/><path d="M8 8V1.5" stroke="currentColor" stroke-width="3"/></symbol>
+    <symbol id="u-troja" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="8" r="2.5" fill="currentColor"/><path d="M8 2v3.5M8 10.5V14M2 8h3.5M10.5 8H14" stroke="currentColor" stroke-width="1.5"/></symbol>
+  </svg>
   <header id="kopf"></header>
   <div class="layout">
     <nav id="reiter" aria-label="Menü"></nav>

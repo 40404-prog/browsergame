@@ -66,7 +66,7 @@
     // Flugzeiten in Ticks (GN-Minuten / 15)
     // ---------------------------------------------------------------
     FLUG_ANGRIFF: 30, // [GN] 450 min
-    OP_ANGRIFF: 5, // [GN] 75 min Operationszeit im Ziel
+    OP_ANGRIFF: 6, // [N] Angreifer bleiben höchstens 6 Ticks im Orbit, dann automatischer Rückzug (GN: 5 Ticks = 75 min)
     FLUG_VERT_GALAXIE: 18, // [GN] 270 min (eigene Galaxie/Allianz)
     OP_VERT_GALAXIE: 20, // [GN] 300 min
     FLUG_VERT_SONST: 27, // [GN] 405 min
@@ -99,7 +99,8 @@
     REPARATUR_GESCHUETZE: 0.8, // [N] 80 % der zerstörten Geschütze
     REPARATUR_SCHIFFE: 0.3, // [N] 30 % der zerstörten Schiffe
 
-    BERGUNG_OPFER: 0.4, // [GN] 40 % des Werts der zerstörten Schiffe
+    BERGUNG_OPFER: 0.4, // [PLATZHALTER, GN] Trümmerfeld = 40 % des Werts der zerstörten Angreiferschiffe
+    TRUEMMER_ANGEGRIFFENER: 0.6, // [N] Angegriffener 60 %, helfende Verteidiger teilen sich 40 %
 
     // ---------------------------------------------------------------
     // NPCs [N: leichte NPC-Bots von GN übernehmen]

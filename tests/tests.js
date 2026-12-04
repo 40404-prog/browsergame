@@ -336,6 +336,51 @@ pruefe('[GN] Bergung: Opfer mit Bergungstechnologie erhält 40 % des Werts zerst
   assert.strictEqual(b.metall - m0 - e, Math.floor(100 * C.EINHEITEN.autolykos.kosten.metall * 0.4));
 });
 
+pruefe('[N] Trümmer landen beim Angegriffenen, automatisch nur mit Bergungstechnologie', () => {
+  const s = neu();
+  const a = s.spieler.p1;
+  const b = Object.values(s.spieler).find((p) => !p.npc && p.galaxie !== a.galaxie);
+  b.roboter.metall = 1000; b.einheiten.hektor = 1000; b.tech.bergungstechnologie = false;
+  a.einheiten.autolykos = 100;
+  S.sendeFlotte(s, a.id, b.id, 'angriff', { autolykos: 100 });
+  for (let i = 0; i < C.FLUG_ANGRIFF - 1; i++) S.tick(s);
+  const m0 = b.metall, am0 = a.metall;
+  S.tick(s);
+  assert.ok(s.berichte[0].angreifer[0].verluste.autolykos > 0, 'keine Verluste');
+  assert.strictEqual(b.metall - m0, S.einkommen(b, s).metall.summe);
+  assert.strictEqual(a.metall - am0, S.einkommen(a, s).metall.summe);
+});
+
+pruefe('[N] Trümmer: Angegriffener 60 %, helfende Verteidiger teilen sich 40 % gleichmäßig', () => {
+  const s = neu();
+  const a = s.spieler.p1;
+  const b = Object.values(s.spieler).find((p) => !p.npc && p.galaxie !== a.galaxie);
+  const [h, h2] = Object.values(s.spieler).filter((p) => p.galaxie === b.galaxie && p !== b);
+  assert.ok(h && h2, 'zu wenige Helfer in der Galaxie');
+  for (const q of [a, b, h, h2]) for (const t of Object.keys(q.einheiten)) q.einheiten[t] = 0;
+  b.roboter.metall = 1000; b.einheiten.hektor = 1000;
+  for (const q of [b, h, h2]) q.tech.bergungstechnologie = true;
+  h.einheiten.jason = 50; h2.einheiten.jason = 500; // ungleich groß, trotzdem gleiche Anteile
+  S.sendeFlotte(s, h.id, b.id, 'verteidigung', { jason: 50 }, true);
+  S.sendeFlotte(s, h2.id, b.id, 'verteidigung', { jason: 500 }, true);
+  a.einheiten.autolykos = 100;
+  S.sendeFlotte(s, a.id, b.id, 'angriff', { autolykos: 100 }, true);
+  for (let i = 0; i < C.FLUG_ANGRIFF - 1; i++) S.tick(s);
+  const bm = b.metall, hm = h.metall, h2m = h2.metall;
+  S.tick(s);
+  const ber = s.berichte.find((x) => x.phase === 'voll' && x.ziel === b.id);
+  assert.ok(ber, 'kein Kampftick');
+  assert.ok(ber.verteidiger.some((g) => g.name.includes(h.name)) || ber.verteidiger.length > 1, 'Helfer nicht im Kampf');
+  const n = ber.angreifer[0].verluste.autolykos;
+  assert.ok(n > 0, 'keine Verluste');
+  const feld = Math.floor(n * C.EINHEITEN.autolykos.kosten.metall * C.BERGUNG_OPFER);
+  const opfer = Math.floor(feld * 0.6);
+  assert.strictEqual(b.metall - bm - S.einkommen(b, s).metall.summe, opfer);
+  const g1 = h.metall - hm - S.einkommen(h, s).metall.summe, g2 = h2.metall - h2m - S.einkommen(h2, s).metall.summe;
+  assert.strictEqual(g1 + g2, feld - opfer);
+  assert.ok(Math.abs(g1 - g2) <= 1, 'nicht gleichmäßig: ' + g1 + ' / ' + g2);
+});
+
 pruefe('[N] Bis 2.000 Roboter nur Metall, danach zusätzlich Ehre', () => {
   const s = neu();
   const p = s.spieler.p1;
@@ -474,7 +519,8 @@ pruefe('[GN] Rückruf: Rückflug dauert so lange wie schon geflogen', () => {
   assert.strictEqual(a.einheiten.autolykos, 10);
 });
 
-pruefe('Ganzer Angriff: 5 Kampfticks, Beute kommt mit der Flotte nach Hause', () => {
+pruefe('[N] Ganzer Angriff: höchstens 6 Kampfticks im Orbit, dann automatischer Rückzug; Beute kommt mit nach Hause', () => {
+  assert.strictEqual(C.OP_ANGRIFF, 6);
   const { s, a, b } = zweiGalaxien();
   a.einheiten.autolykos = 500;
   const robVorher = b.roboter.metall + b.roboter.kristall;

@@ -1,19 +1,22 @@
 :root {
-  --bg: #0e1320; --panel: #171e30; --rand: #2a3550; --text: #e4e8f2; --leise: #8e9ab5;
-  --akzent: #5fa8ff; --gut: #4cc38a; --schlecht: #ff6b6b; --warn: #f0b44c;
+  /* Farben aus dem 2D-Entwurf */
+  --bg: #0B1020; --panel: #121A2E; --kopf: #0E1528; --rand: #22304F; --rand2: #2C3B60; --text: #E6ECF8; --leise: #9AA8C4;
+  --akzent: #4CC9F0; --hell: #9FDDF5; --gut: #6FD6A8; --schlecht: #FF6B6B; --warn: #F0B44C;
+  --angriff: #FF9F43; --vert: #4CC9F0; --roboter: #C9B8F5;
+  --titel: 'Space Grotesk', Inter, system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, sans-serif; }
-header { padding: 8px 16px; background: var(--panel); border-bottom: 1px solid var(--rand); position: sticky; top: 0; z-index: 5; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 Inter, system-ui, sans-serif; }
+header { padding: 8px 20px; background: var(--kopf); border-bottom: 1px solid var(--rand); position: sticky; top: 0; z-index: 5; }
 .kopfzeile { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; padding: 3px 0; }
 .kopfzeile a { color: var(--text); text-decoration: none; }
 .kopfzeile a.warn { color: var(--warn); }
 .kopfzeile a:hover { text-decoration: underline; }
 header .titel { font-weight: 700; font-size: 17px; }
 .zaehler { font-size: 11px; background: var(--rand); border-radius: 8px; padding: 0 6px; }
-button { background: #24314f; color: var(--text); border: 1px solid var(--rand); border-radius: 6px; padding: 5px 10px; cursor: pointer; font: inherit; }
+button { background: #152038; color: var(--text); border: 1px solid var(--rand2); border-radius: 8px; padding: 5px 10px; cursor: pointer; font: inherit; }
 button:hover { border-color: var(--akzent); }
-button.an { background: var(--akzent); color: #08101f; }
+button.an { background: var(--akzent); color: #06202B; font-weight: 600; border-color: var(--akzent); }
 input, select { background: #0b1019; color: var(--text); border: 1px solid var(--rand); border-radius: 5px; padding: 4px 6px; font: inherit; }
 input[type=number] { width: 90px; }
 table { border-collapse: collapse; width: 100%; }
@@ -137,3 +140,130 @@ ol.weg li.erledigt { color: var(--gut); }
 button.mini.fehl { border-color: var(--schlecht); }
 code { background: #0b1019; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
 @media (max-width: 800px) { .ziel-raster { grid-template-columns: 1fr; } }
+
+/* ================= 2D-Oberfläche ================= */
+h2, .gross-wert, .riesig, .titelschrift { font-family: var(--titel); }
+.panel { background: var(--panel); border-color: var(--rand); }
+.abschnitt { border-top: 1px solid var(--rand); }
+.kopfzeile .spielname { font-family: var(--titel); font-weight: 700; font-size: 20px; letter-spacing: .04em; }
+.pille { display: inline-flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; border-radius: 10px; text-decoration: none; color: var(--text); }
+.pille .pk { display: flex; flex-direction: column; line-height: 1.1; }
+.pille .pk small { font-size: 11px; }
+.pille .pk b { font-family: var(--titel); font-size: 18px; }
+.pille.rob { background: #1E1838; border: 1px solid #6B5AA8; }
+.pille.rob small { color: var(--roboter); }
+.pille.schutz { border: 1px solid #2A5A70; }
+.pille.schutz small { color: var(--hell); }
+.pille.schutz b { font-size: 14px; font-family: Inter, sans-serif; }
+.kreisel { width: 18px; height: 18px; border-radius: 50%; border: 2px dotted var(--roboter); animation: spin 6s linear infinite; }
+.uhr { display: flex; flex-direction: column; align-items: flex-end; padding-left: 14px; border-left: 1px solid var(--rand); line-height: 1.15; }
+.uhr small { font-size: 11px; color: var(--leise); }
+.uhr b { font-family: var(--titel); font-size: 18px; font-variant-numeric: tabular-nums; }
+.wert-leise { color: var(--leise); font-size: 13px; } .wert-leise b { color: var(--text); font-weight: 600; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes spinr { to { transform: rotate(-360deg); } }
+@keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(255,159,67,.55); } 50% { box-shadow: 0 0 0 14px rgba(255,159,67,0); } }
+@keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+@keyframes glow { 0%,100% { opacity: .55; } 50% { opacity: .95; } }
+@keyframes strich { to { stroke-dashoffset: -32; } }
+
+/* Menü im Stil des Entwurfs */
+nav#reiter { background: var(--kopf); border-right: 1px solid var(--rand); padding: 12px 8px; width: 220px; box-sizing: border-box; transition: width .2s; }
+.layout { grid-template-columns: auto minmax(0, 1fr); }
+nav#reiter.zu { width: 64px; }
+nav .menuknopf { display: flex; align-items: center; gap: 10px; height: 40px; width: 100%; padding: 0 10px; border: 1px solid var(--rand2); background: #152038; color: var(--text); white-space: nowrap; }
+nav .mgruppe { margin-top: 6px; }
+nav .mkopf { display: flex; align-items: center; gap: 10px; height: 40px; width: 100%; padding: 0 8px; border: none; background: transparent; color: var(--text); font-weight: 600; font-size: 14px; white-space: nowrap; }
+nav .mkopf.hier { background: #1C2A4A; }
+nav .mkopf .badge { flex-shrink: 0; width: 26px; height: 26px; border-radius: 7px; display: flex; align-items: center; justify-content: center; font-family: var(--titel); font-size: 13px; color: #0B1020; }
+nav .mkopf .caret { margin-left: auto; color: var(--leise); font-size: 12px; }
+nav .mpunkt { display: flex; justify-content: space-between; align-items: center; height: 32px; width: 100%; padding: 0 10px 0 44px; border: none; background: transparent; color: #C9D3E8; font-size: 13px; text-align: left; white-space: nowrap; border-radius: 6px; }
+nav .mpunkt:hover { color: #fff; }
+nav .mpunkt.aktiv { background: #22345C; color: #fff; font-weight: 600; border: none; }
+nav .mpunkt .neu { font-size: 11px; color: var(--angriff); font-weight: 600; }
+nav .spaeter { padding-left: 44px; }
+nav#reiter.zu .mtext, nav#reiter.zu .caret, nav#reiter.zu .mpunkt, nav#reiter.zu .spaeter { display: none; }
+
+/* Galaxiekarte */
+.galaxie2d { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 0; border: 1px solid var(--rand); border-radius: 12px; overflow: hidden; margin-bottom: 18px; }
+.galnav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--rand); background: var(--kopf); grid-column: 1 / -1; }
+.galnav .galname { font-family: var(--titel); font-size: 16px; min-width: 110px; text-align: center; }
+.galnav button.pfeil { width: 36px; height: 36px; font-size: 18px; padding: 0; }
+.karte2d { position: relative; background: radial-gradient(ellipse at 50% 50%, #16213D 0%, #0B1020 70%); min-height: 520px; }
+.karte2d svg { display: block; width: 100%; height: auto; }
+.karte2d .planet { cursor: pointer; }
+.karte2d .planet:hover circle.koerper { stroke: #fff; }
+.robring { animation: spin 20s linear infinite; transform-box: fill-box; transform-origin: center; }
+.flug { stroke-dasharray: 10 6; animation: strich 1.2s linear infinite; }
+.legende { position: absolute; left: 12px; bottom: 12px; display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--leise); background: rgba(11,16,32,.85); padding: 6px 10px; border-radius: 8px; border: 1px solid var(--rand); }
+.seite2d { background: var(--kopf); border-left: 1px solid var(--rand); padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.karte-box { padding: 14px; border-radius: 10px; background: var(--panel); border: 1px solid var(--rand); display: flex; flex-direction: column; gap: 8px; }
+.alarm2d { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 10px; background: #2A1A0C; border: 1px solid var(--angriff); animation: pulse 2.4s ease-out infinite; }
+.alarm2d .punkt { width: 10px; height: 10px; border-radius: 50%; background: var(--angriff); animation: blink 1s linear infinite; flex-shrink: 0; }
+.alarm2d b { color: #FFC58A; } .alarm2d small { color: #F2D3B3; font-size: 12px; display: block; }
+.alarm2d .eta { margin-left: auto; font-family: var(--titel); font-size: 20px; color: #FFC58A; white-space: nowrap; }
+.todo { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--rand); background: transparent; color: var(--text); text-align: left; width: 100%; }
+.todo.dringend { background: #2A1A0C; border-color: #6B4A26; }
+.todo .nr { flex-shrink: 0; width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; background: var(--hell); color: #0B1020; }
+.todo.dringend .nr { background: var(--angriff); }
+.todo .tx { display: flex; flex-direction: column; } .todo .tx b { font-size: 13px; } .todo .tx small { font-size: 11px; color: var(--leise); }
+button.vert { background: var(--vert); color: #06202B; font-weight: 600; border-color: var(--vert); }
+button.angr { background: var(--angriff); color: #2A1405; font-weight: 600; border-color: var(--angriff); }
+
+/* Planet mit kreisenden Robotern */
+.planet2d { display: grid; grid-template-columns: 440px minmax(0, 1fr); gap: 18px; align-items: start; }
+.planetbild { position: relative; border: 1px solid var(--rand); border-radius: 12px; background: radial-gradient(circle at 50% 45%, #16213D 0%, #0B1020 70%); padding: 14px; }
+.planetbild svg { width: 100%; height: auto; display: block; }
+.ring-m { animation: spin 60s linear infinite; transform-box: view-box; transform-origin: 200px 200px; }
+.ring-k { animation: spinr 90s linear infinite; transform-box: view-box; transform-origin: 200px 200px; }
+.robzahlen { display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 8px; margin-top: 10px; }
+.robzahlen > div { padding: 8px 10px; border-radius: 10px; background: var(--panel); border: 1px solid var(--rand); }
+.robzahlen small { display: block; font-size: 12px; color: var(--leise); }
+.robzahlen b { font-family: var(--titel); font-size: 20px; }
+.robzahlen .schutz { background: #0F2430; border-color: #2A5A70; } .robzahlen .schutz small { color: var(--hell); }
+@media (prefers-reduced-motion: reduce) { .robring, .flug, .ring-m, .ring-k, .kreisel, .alarm2d, .alarm2d .punkt { animation: none !important; } }
+body.ohne-anim .robring, body.ohne-anim .flug, body.ohne-anim .ring-m, body.ohne-anim .ring-k, body.ohne-anim .kreisel, body.ohne-anim .alarm2d, body.ohne-anim .alarm2d .punkt, body.ohne-anim animateMotion { animation: none !important; }
+@media (max-width: 1100px) { .galaxie2d { grid-template-columns: 1fr; } .seite2d { border-left: 0; border-top: 1px solid var(--rand); } .planet2d { grid-template-columns: 1fr; } }
+
+/* ---------- All-Look: Sternenhimmel, Symbole, Bereichsköpfe ---------- */
+body { background-color: var(--bg);
+  background-image: radial-gradient(1px 1px at 12% 18%, rgba(255,255,255,.55), transparent 60%), radial-gradient(1px 1px at 72% 8%, rgba(255,255,255,.45), transparent 60%),
+    radial-gradient(1.5px 1.5px at 38% 62%, rgba(159,221,245,.5), transparent 60%), radial-gradient(1px 1px at 86% 44%, rgba(255,255,255,.4), transparent 60%),
+    radial-gradient(1px 1px at 22% 86%, rgba(201,184,245,.5), transparent 60%), radial-gradient(1px 1px at 58% 92%, rgba(255,255,255,.35), transparent 60%),
+    radial-gradient(1.5px 1.5px at 94% 76%, rgba(255,255,255,.4), transparent 60%), radial-gradient(ellipse 60% 40% at 80% 0%, rgba(76,201,240,.06), transparent 70%),
+    radial-gradient(ellipse 50% 40% at 0% 100%, rgba(201,184,245,.05), transparent 70%);
+  background-size: 420px 420px, 380px 380px, 520px 520px, 300px 300px, 460px 460px, 350px 350px, 610px 610px, 100% 100%, 100% 100%;
+  background-attachment: fixed; }
+svg.ic { width: 1.1em; height: 1.1em; vertical-align: -0.18em; flex-shrink: 0; fill: currentColor; }
+svg.ic.gross { width: 1.6em; height: 1.6em; }
+.c-metall { color: #9FB4D6; } .c-kristall { color: #C9B8F5; } .c-rob { color: var(--roboter); } .c-ehre { color: #E8E3B0; }
+.c-angr { color: var(--angriff); } .c-vert { color: var(--vert); } .c-scan { color: #A8E0C8; }
+.bereich { display: flex; flex-direction: column; gap: 14px; max-width: 1200px; }
+.bkopf { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-radius: 14px; border: 1px solid var(--rand);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--farbe, #4CC9F0) 16%, #0E1528) 0%, #0E1528 55%); border-left: 4px solid var(--farbe, #4CC9F0); }
+.bkopf h1 { margin: 0; font-family: var(--titel); font-size: 24px; letter-spacing: .01em; }
+.bkopf p { margin: 2px 0 0; color: var(--leise); font-size: 13px; }
+.bsymbol { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: var(--farbe, #4CC9F0);
+  background: color-mix(in srgb, var(--farbe, #4CC9F0) 14%, #0B1020); border: 1px solid color-mix(in srgb, var(--farbe, #4CC9F0) 45%, transparent); font-size: 22px; }
+.brechts { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+/* Kampf ansehen */
+.phasen { display: flex; flex-wrap: wrap; gap: 6px; }
+.phasen .phase { border-radius: 999px; padding: 5px 12px; background: #121A2E; border-color: var(--rand2); color: var(--leise); }
+.phasen .phase.vorbei { color: #C9D3E8; border-color: #3A4A70; }
+.phasen .phase.an { background: #FF6B6B; border-color: #FF6B6B; color: #1A0808; font-weight: 700; }
+.phasen .phase.an .leise { color: #3A1010; }
+.kampf-namen { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-weight: 600; font-size: 13px; }
+.angr-text { color: var(--angriff); } .vert-text { color: var(--vert); }
+svg.kampf2d { width: 100%; height: auto; display: block; border: 1px solid var(--rand); border-radius: 14px;
+  background: radial-gradient(ellipse at 50% 50%, #16213D 0%, #0B1020 75%); }
+svg.kampf2d .beam { stroke-dasharray: 6 8; }
+svg.kampf2d .blitz { opacity: 0; animation: treffer 1.3s ease-out 1; }
+@keyframes treffer { 0% { opacity: 0; } 20% { opacity: .3; } 100% { opacity: 0; } }
+.kampf-info { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+.kampf-info p { margin: 0; }
+.etikett { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--leise); font-weight: 600; }
+.roboter-text { color: var(--roboter); }
+.knopfreihe { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (prefers-reduced-motion: reduce) { svg.kampf2d .blitz, svg.kampf2d .beam { animation: none !important; } }
+body.ohne-anim svg.kampf2d .blitz, body.ohne-anim svg.kampf2d .beam { animation: none !important; }

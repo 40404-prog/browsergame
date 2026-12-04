@@ -393,13 +393,29 @@
       const angreifer = fl.map((f) => ({ id: f.id, einheiten: { ...f.einheiten } }));
       const erg = K.kampftick(C, { phase, angreifer, verteidiger, roboter: { ...zp.roboter } });
 
-      // [GN] Bergung: das Opfer erhält 40 % des Werts der zerstörten Angreiferschiffe,
-      //      wenn es die Bergungstechnologie hat. (Anteil weiterer Verteidiger fehlt noch.)
-      if (zp.tech.bergungstechnologie) {
-        for (const v of erg.verlusteAngreifer) for (const [ty, n] of Object.entries(v)) {
-          zp.metall += Math.floor(n * E[ty].kosten.metall * C.BERGUNG_OPFER);
-          zp.kristall += Math.floor(n * E[ty].kosten.kristall * C.BERGUNG_OPFER);
-        }
+      // [N] Trümmerfelder: Größe [PLATZHALTER, GN] 40 % des Werts der zerstörten Angreiferschiffe.
+      //     Der Angegriffene bekommt 60 %, alle helfenden Verteidiger teilen sich die restlichen 40 %.
+      //     Gutgeschrieben wird automatisch, wenn die Bergungstechnologie erforscht ist.
+      // [N] Die 40 % der Helfer werden gleichmäßig auf die teilnehmenden Helfer verteilt.
+      // [Lesart] Ein Helfer mit mehreren Flotten zählt einmal. Ohne Helfer bekommt der
+      //          Angegriffene alles. Wer die Bergungstechnologie nicht hat, bekommt seinen
+      //          Anteil nicht (er verfällt).
+      const truemmer = { metall: 0, kristall: 0 };
+      for (const v of erg.verlusteAngreifer) for (const [ty, n] of Object.entries(v)) {
+        truemmer.metall += Math.floor(n * E[ty].kosten.metall * C.BERGUNG_OPFER);
+        truemmer.kristall += Math.floor(n * E[ty].kosten.kristall * C.BERGUNG_OPFER);
+      }
+      const helferIds = [...new Set(verteidiger.filter((g) => g.id !== ziel && !String(g.id).startsWith('gal'))
+        .map((g) => helfer.find((h) => h.id === g.id).besitzer))];
+      for (const r of ['metall', 'kristall']) {
+        const helferTeil = helferIds.length ? truemmer[r] - Math.floor(truemmer[r] * C.TRUEMMER_ANGEGRIFFENER) : 0;
+        if (zp.tech.bergungstechnologie) zp[r] += truemmer[r] - helferTeil;
+        if (!helferTeil) continue;
+        const anteile = K.verteile(helferTeil, helferIds.map(() => 1));
+        helferIds.forEach((id, i) => {
+          const b = s.spieler[id];
+          if (b && b.tech.bergungstechnologie && anteile[i]) b[r] += anteile[i];
+        });
       }
       fl.forEach((f, i) => {
         verlustAbziehen(f.einheiten, erg.verlusteAngreifer[i]);
