@@ -200,6 +200,28 @@ Lesarten:
   Gebäude; die Galaxiekarte bleibt im Prototyp trotzdem für alle sichtbar.
 - Allianzforum und Allianzchat kommen mit dem Komplexen Kommunikationsnetzwerk.
 
+## I. Technologiebaum, Flotten, Scans, Kampfkarte, Menü (neu)
+
+Platzhalter:
+- Kosten und Bauzeiten im Technologiebaum steigen mit der Stufe (wie bisher).
+
+Lesarten:
+- Sichtbarkeit ohne Scan: nur du selbst. In der eigenen Galaxie schalten die
+  Galaxiegebäude frei, nach dem GN-Taktikschirm: Taktikzentrum = wo die Flotten sind
+  (ohne Zusammensetzung), Führungssystem = Schiffe und Geschütze mit Auflistung.
+  Du hast „Allianzgebäude“ gesagt; im Prototyp sind es diese Galaxiegebäude.
+- Roboter, Rohstoffe, Scanblocker und Nachrichten zeigt kein Gebäude, nur ein Scan.
+- Scanblocker zeigt kein Scan direkt. Sie folgen aus der Genauigkeit deines letzten Scans:
+  Blocker = Verstärker × (1 − Genauigkeit). Gescheitert heißt: mindestens so viele wie
+  deine Verstärker.
+- Punkte bleiben für alle sichtbar (die Angriffsgrenze hängt davon ab).
+- Die Kampfvorschau rechnet weiter mit dem echten Stand des Ziels. Das verrät Werte, die
+  sonst verschwommen sind. Offen: soll sie nur mit Scan-Werten rechnen?
+- Kampfkarte: Wer genau wen getroffen hat, steht nicht im Kampfbericht. Jede Gruppe zielt
+  im Bild auf die Gegnergruppe mit dem größten Verlust in diesem Tick.
+- Menü-Hinweise: „frei“ bei Konstruktion und Forschung, wenn nichts läuft und nichts
+  vorgemerkt ist.
+
 ## E. Bewusst noch nicht im Prototyp
 
 Austritt und Ausschluss aus der Allianz, Verträge und Krieg, Allianzscanner und

@@ -66,17 +66,34 @@ Oben siehst du deine Bergbauroboter (Gold), deinen Scanschutz, die Rohstoffe und
   Geschütze und Schiffe als Pixel-Kacheln. Fährst du mit der Maus über eine Einheit,
   siehst du ihr Bild, worauf sie schießt und wer auf sie schießt.
   Wird etwas fertig, leuchtet es kurz auf.
-- **Konstruktion, Forschung, Einheiten bauen**: mit Warteschlange („Vormerken“) und
-  Pixel-Symbolen für jedes Gebäude und jede Forschung.
-- **Flotten**: deine Flüge als Bahn mit Tick-Marken und Vorfeuer-Zone, Rückruf jederzeit,
-  dazu das große Formular.
-- **Aufklärung**: Radar, große Genauigkeitsanzeige mit Regler „geschätzte Blocker des Ziels“,
-  Verstärker und Blocker bauen, scannen, Scan-Datenbank (die letzten 10 je Ziel und Scanart,
-  teilbar per `[scan:sc12]` in Chat, Briefen und Forum).
+- **Konstruktion, Forschung, Einheiten bauen**: oben eine Pixel-Szene (Baustelle, Labor,
+  Werft). Kleine Leute laufen, hämmern, tippen und schweißen, das Gebäude oder Schiff wächst
+  mit dem Fortschritt, beim Fertigwerden gibt es ein Feuerwerk. Darunter die Warteschlange
+  („Vormerken“).
+- **Mein Planet → Technologiebaum**: alle Gebäude, Forschungen und Einheiten als Bild mit
+  Pfeilen (gelb Gebäude, grau Forschung, blau Einheit, gestrichelt = „oder“). Klick auf ein
+  Kästchen: der ganze Weg dorthin leuchtet, rechts steht, was es freischaltet. „Ganzen Weg
+  vormerken“ legt alles Nötige in die Warteschlange.
+- **Flotten → Flottenübersicht**: Kacheln (zu Hause, unterwegs, freie Flotten, Anflüge),
+  jede Flotte als Karte mit Pixel-Schiffen und Zeitbalken (Hinflug, Ziel, Rückflug),
+  Heimatflotte, Geschütze und alle Anflüge auf dich. Darunter das Formular zum Losschicken.
+- **Aufklärung** in vier Schritten: 1. Ziel wählen und Scanart anklicken, 2. Ergebnis als
+  Dossier mit Genauigkeitsring und einem Reiter je Scanart, 3. Ausrüstung (Verstärker,
+  Blocker, Genauigkeit, Radar), 4. gespeicherte Scans (teilbar per `[scan:sc12]`).
 - **Nachrichten**: Nachrichtenfach mit Briefen, Kampfberichten Tick für Tick und
   Abschlussberichten; Chat unten rechts (Alle, Galaxie, privat); Blockieren.
-- **Kampf**: **Kampf ansehen** spielt einen echten Kampf Tick für Tick ab (Angreifer links,
-  Verteidiger rechts, Feuerlinien, Treffer, gekaperte Roboter). Dazu Kampfberichte und Rechner.
+- **Kampf**: **Kampf ansehen** zeigt den Kampf als Karte: der Planet in der Mitte mit seiner
+  Heimatverteidigung, jeder Angreifer links und jeder Helfer rechts als eigene Flotte mit
+  Herkunft, Einheiten und Verlusten, Schusslinien, gekaperte Roboter fliegen zum Angreifer.
+  Tick für Tick abspielbar. Die Feuerverteilung nach Einheitentyp ist aufklappbar.
+- **Galaxie → Übersicht**: unter jedem Namen Schiffe, Flottenstärke, Geschütze und
+  Scanblocker, daneben die Roboter. Was du nicht kennst, ist verschwommen. Ein Klick darauf
+  startet den passenden Scan; fehlt dir etwas dafür, sagt ein Hinweis, was. Rechts stehen
+  alle Infos zum gewählten Spieler, je Scanart ein Block. Einen geteilten Scan kannst du
+  einfügen. Auch in der eigenen Galaxie ist alles verschwommen, bis die Galaxiegebäude
+  stehen (Taktikzentrum: Flotten, Führungssystem: Schiffe und Geschütze).
+- **Menü**: Bereiche mit Neuigkeiten leuchten und tragen eine Marke (z. B. „fertig“,
+  „neu“, „Angriff!“). Der Buchstabe der Gruppe leuchtet mit. Beim Öffnen verschwindet sie.
 - **Galaxie**: Verwaltung und Wahl des Kommandanten, Steuer, Kasse, Troja, Ausschluss,
   Vertreter; **Gebäude & Lagebild** (Kommandozentrale, Taktikzentrum, Operationszentrale,
   Führungssystem, Relaisstation, Datenbank, Kassenchef, eingereichte Kampfberichte); Forum.
