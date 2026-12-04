@@ -84,6 +84,7 @@
     // Grenzen [N bestätigt: GN-Grenzen vorerst übernommen]
     // ---------------------------------------------------------------
     ANGRIFFSGRENZE: 1 / 4, // [GN] Ziel muss mind. 1/4 der eigenen Punkte haben
+    ANGRIFFSGRENZE_GEMEINSAM: 1 / 6, // [GN] mehrere Angreifer zusammen: Ziel mind. 1/6 ihrer Punkte (im Prototyp nur bei Test-Angriffen der Bots geprüft)
     VERTEIDIGUNGSGRENZE: 1 / 12, // [GN] entfällt in der eigenen Galaxie
 
     // ---------------------------------------------------------------
@@ -120,6 +121,11 @@
     // Nur zum Testen [PLATZHALTER]: NPCs starten mit einem zufälligen Vorsprung von
     // 0 bis 5 Tagen Einkommen, damit die Galaxien unterschiedlich große Ziele haben.
     NPC_VORSPRUNG_TAGE: [0, 5],
+    // Nur Testbetrieb [N]: NPC-Gruppen greifen gemeinsam an (echtes Spiel: NPCs greifen nie an).
+    TEST_ANGRIFF_INTERVALL: 12, // [PLATZHALTER] alle 12 Ticks (3 Std) eine neue Angriffswelle
+    TEST_ANGRIFF_GRUPPE: [2, 4], // [PLATZHALTER] so viele NPCs fliegen gemeinsam
+    TEST_ANGRIFF_ANTEIL: [0.3, 0.7], // [PLATZHALTER] Teil ihrer Flotte
+    TEST_ANGRIFF_START_WELLEN: [4, 12, 22], // [PLATZHALTER] beim Start schon unterwegs, Ankunft in so vielen Ticks
     NPC_VORLAGEN: [
       // [PLATZHALTER] GN hat "mehrere Dutzend Vorlagen", Inhalt unbekannt.
       // Anteil der Ausgaben je Einheit, Rest geht in Bergbauroboter.

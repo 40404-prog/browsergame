@@ -170,6 +170,15 @@ pruefe('[GN] Beute mehrerer Angreifer nach Anzahl ihrer Kaperschiffe geteilt', (
   assert.strictEqual(e.beute[0].metall, g * 3 / 4);
 });
 
+pruefe('[N] Gemeinsame Angreifer: Roboter nach Kaperschiffen über den Schutzschiffen geteilt', () => {
+  // 300 + 100 Kaperschiffe gegen 200 Schutzschiffe: 200 frei, davon 150 bei a und 50 bei b
+  const e = K.kampftick(C, { phase: 'voll', angreifer: [{ id: 'a', einheiten: { autolykos: 300 } }, { id: 'b', einheiten: { autolykos: 100 } }], verteidiger: [{ id: 'v', einheiten: { patroklos: 200 } }], roboter: { metall: 100000, kristall: 0 } });
+  assert.strictEqual(e.kaperInfo.frei, 200);
+  assert.strictEqual(e.gekapert.metall, 200);
+  assert.strictEqual(e.beute[0].metall, 150);
+  assert.strictEqual(e.beute[1].metall, 50);
+});
+
 pruefe('[GN] Kampf vor dem Kapern: abgeschossene Kaperschiffe kapern nicht', () => {
   const e = voll({ autolykos: 100 }, { hektor: 1000 }, { metall: 1000, kristall: 1000 });
   assert.strictEqual(e.verlusteAngreifer[0].autolykos, 100);
@@ -379,6 +388,35 @@ pruefe('[N] Trümmer: Angegriffener 60 %, helfende Verteidiger teilen sich 40 % 
   const g1 = h.metall - hm - S.einkommen(h, s).metall.summe, g2 = h2.metall - h2m - S.einkommen(h2, s).metall.summe;
   assert.strictEqual(g1 + g2, feld - opfer);
   assert.ok(Math.abs(g1 - g2) <= 1, 'nicht gleichmäßig: ' + g1 + ' / ' + g2);
+});
+
+pruefe('[N] Testbetrieb: Bots greifen gemeinsam an, beim Start schon unterwegs; ohne Schalter nie', () => {
+  const C2 = C;
+  const ohne = S.neuesSpiel({ seed: 7, galaxien: 4, testspieler: 1, npcs: 0, auffuellen: 12, npcAlleEinheiten: true });
+  for (let i = 0; i < C2.TEST_ANGRIFF_INTERVALL * 3; i++) S.tick(ohne);
+  assert.ok(!ohne.flotten.some((f) => f.auftrag === 'angriff' && ohne.spieler[f.besitzer].npc), 'NPC greift ohne Schalter an');
+  const s = S.neuesSpiel({ seed: 7, galaxien: 4, testspieler: 1, npcs: 0, auffuellen: 12, npcAlleEinheiten: true, testAngriffe: true });
+  const angr = s.flotten.filter((f) => f.auftrag === 'angriff');
+  assert.ok(angr.length >= 2, 'keine Start-Wellen');
+  // je Ziel: mehrere Angreifer aus einer anderen Galaxie, gleiche Ankunft
+  const nachZiel = {};
+  for (const f of angr) (nachZiel[f.ziel] = nachZiel[f.ziel] || []).push(f);
+  const ankuenfte = new Set();
+  for (const [z, fs] of Object.entries(nachZiel)) {
+    assert.ok(fs.length >= 2, 'nicht gemeinsam');
+    assert.strictEqual(new Set(fs.map((f) => f.ankunft)).size, 1, 'unterschiedliche Ankunft');
+    for (const f of fs) assert.notStrictEqual(s.spieler[f.besitzer].galaxie, s.spieler[z].galaxie);
+    const gemeinsam = fs.reduce((a, f) => a + S.punkte(s, f.besitzer), 0);
+    assert.ok(S.punkte(s, z) >= gemeinsam * C2.ANGRIFFSGRENZE_GEMEINSAM, '1/6-Grenze');
+    ankuenfte.add(fs[0].ankunft - s.tick);
+  }
+  assert.ok([...ankuenfte].every((n) => C2.TEST_ANGRIFF_START_WELLEN.includes(n)), 'Start-Ankunft falsch: ' + [...ankuenfte]);
+  // Träger-Regel eingehalten
+  for (const f of angr) assert.ok((f.einheiten.ikarus || 0) + (f.einheiten.ajax || 0) <= (f.einheiten.atlas || 0) * C2.TRAEGER_KAPAZITAET);
+  // nach ein paar Ticks gibt es Kampfberichte, und es kommen neue Wellen
+  for (let i = 0; i < C2.TEST_ANGRIFF_INTERVALL * 2; i++) S.tick(s);
+  assert.ok(s.berichte.length > 0, 'keine Kämpfe');
+  assert.ok(s.flotten.some((f) => f.auftrag === 'angriff' && f.start > 0), 'keine neue Welle');
 });
 
 pruefe('[N] Bis 2.000 Roboter nur Metall, danach zusätzlich Ehre', () => {

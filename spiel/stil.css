@@ -267,3 +267,29 @@ svg.kampf2d .blitz { opacity: 0; animation: treffer 1.3s ease-out 1; }
 .knopfreihe { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (prefers-reduced-motion: reduce) { svg.kampf2d .blitz, svg.kampf2d .beam { animation: none !important; } }
 body.ohne-anim svg.kampf2d .blitz, body.ohne-anim svg.kampf2d .beam { animation: none !important; }
+
+/* Schnellflug in der Galaxieansicht */
+.schnellflug { border-width: 2px; }
+.schnellflug.angr { border-color: var(--angriff); background: linear-gradient(180deg, rgba(255,159,67,.10), var(--panel) 40%); }
+.schnellflug.vert { border-color: var(--vert); background: linear-gradient(180deg, rgba(76,201,240,.10), var(--panel) 40%); }
+.sf-kopf { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.sf-kopf.angr { color: #FFC58A; } .sf-kopf.vert { color: var(--hell); }
+.sf-kopf .schliessen { margin-left: auto; }
+.sf-ankunft { font-size: 13px; } .sf-ankunft b { font-family: var(--titel); font-size: 18px; }
+.sf-hinweis { font-size: 12px; padding: 8px 10px; border-radius: 8px; background: #1A2440; border: 1px dashed #3A4A70; }
+.sf-liste { display: flex; flex-direction: column; gap: 4px; max-height: 300px; overflow-y: auto; }
+.sf-zeile { display: grid; grid-template-columns: 22px 1fr 84px auto; align-items: center; gap: 8px; color: var(--text); font-size: 13px; padding: 3px 0; border-bottom: 1px solid #1A2540; }
+.sf-zeile small { display: block; font-size: 11px; color: var(--leise); }
+.sf-zeile svg.ic { width: 20px; height: 20px; }
+.sf-zeile input { width: 84px; }
+.sf-vorschau { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.sf-vorschau > div { background: #0E1528; border: 1px solid var(--rand); border-radius: 8px; padding: 6px 8px; }
+.sf-vorschau small { display: block; font-size: 11px; color: var(--leise); }
+.sf-vorschau b { font-family: var(--titel); font-size: 18px; }
+button.mini { padding: 3px 8px; font-size: 12px; }
+button.link { background: none; border: none; padding: 0; color: var(--hell); text-decoration: underline; font-weight: 600; }
+.wellen .welle { padding: 8px 10px; border-radius: 8px; border: 1px solid #4A3420; background: #1A1410; display: flex; flex-direction: column; gap: 4px; }
+.wellen .welle.bedroht { border-color: var(--angriff); background: #2A1A0C; }
+.welle-kopf { display: flex; align-items: center; gap: 6px; font-size: 13px; flex-wrap: wrap; }
+.welle-kopf .eta2 { margin-left: auto; font-family: var(--titel); color: #FFC58A; }
+.sf-slots { font-size: 12px; color: var(--leise); } .sf-slots b { color: var(--text); }

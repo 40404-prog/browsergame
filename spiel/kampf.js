@@ -177,8 +177,11 @@
         const menge = Math.min(frei, wunschSumme);
         const [m, k] = menge === wunschSumme ? [wunsch.metall, wunsch.kristall] : verteile(menge, [wunsch.metall, wunsch.kristall]);
         gekapert = { metall: m, kristall: k };
-        // [GN] Beute nach Anzahl der Kaperschiffe aufgeteilt; jedes Kaperschiff kapert
-        //      nur einen Roboter und zählt danach als Verlust.
+        // [N] Gemeinsame Angreifer teilen die Roboter danach, wer wie viele Kaperschiffe
+        //     über den Schutzschiffen hat. [Lesart] Die Schutzschiffe halten die Kaperschiffe
+        //     aller Angreifer anteilig ab; damit ist der Anteil gleich dem Anteil an den
+        //     überlebenden Kaperschiffen, und keiner bekommt mehr als seine freien Kaperschiffe.
+        // [GN] Jedes Kaperschiff kapert nur einen Roboter und zählt danach als Verlust.
         const bm = verteile(m, kaperUeberlebt), bk = verteile(k, kaperUeberlebt);
         angreifer.forEach((g, i) => {
           beute[i] = { metall: bm[i], kristall: bk[i] };

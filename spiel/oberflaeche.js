@@ -5,7 +5,7 @@
 
   let s = laden();
   const ersterBesuch = !s || s.version !== 2;
-  if (ersterBesuch) s = S.neuesSpiel({ seed: Date.now(), galaxien: 5, npcs: 0, auffuellen: C.GALAXIE_MAX_SPIELER, npcAlleEinheiten: true, testKommandant: true });
+  if (ersterBesuch) s = S.neuesSpiel({ seed: Date.now(), galaxien: 5, npcs: 0, auffuellen: C.GALAXIE_MAX_SPIELER, npcAlleEinheiten: true, testKommandant: true, testAngriffe: true });
   let ich = Object.values(s.spieler).find((p) => !p.npc).id;
   let reiter = ersterBesuch ? 'hilfe' : 'meinegalaxie';
   let tempo = 0;
@@ -704,45 +704,72 @@
   function galaxieKarte(gid) {
     const { liste, pos } = planetPositionen(gid);
     const imOrbit = new Set(s.flotten.filter((f) => f.auftrag === 'angriff' && f.status === 'im_ziel').map((f) => f.ziel));
-    // Flugbahnen: Flotten mit Ziel in dieser Galaxie, und eigene Flotten der Mitglieder nach draußen
-    const linien = [];
-    const zaehler = {};
+    // Flugbahnen, gebündelt: gleiche Ziel + Auftrag + Ankunft = eine Welle mit einem Etikett.
+    // Von außen kommende Wellen: eine dicke Linie. Hilfe aus der eigenen Galaxie: dünne Linien,
+    // ein gemeinsames Etikett am Ziel. Eigene Flüge in andere Galaxien: nach außen.
+    const linien = [], etiketten = [];
+    const wellen = {};
     for (const f of s.flotten) {
       if (f.status === 'rueckflug') continue;
       const z = s.spieler[f.ziel], b = s.spieler[f.besitzer];
       if (!z || !b) continue;
       const zielHier = z.galaxie === gid, vonHier = b.galaxie === gid;
       if (!zielHier && !vonHier) continue;
-      const farbe = f.auftrag === 'angriff' ? '#FF9F43' : '#4CC9F0';
-      const tag = f.status === 'im_ziel' ? 'im Orbit' : (f.ankunft - s.tick) + ' T';
-      let x1, y1, x2, y2;
-      if (zielHier) {
-        const pz = pos[f.ziel];
-        const k = zaehler[f.ziel] = (zaehler[f.ziel] || 0) + 1;
-        if (vonHier) { x1 = pos[f.besitzer].x; y1 = pos[f.besitzer].y; } else {
-          const dx = pz.x - KX, dy = pz.y - KY, l = Math.hypot(dx, dy) || 1;
-          const nx = -dy / l, ny = dx / l, off = (k - 1) * 26 - 13 * ((k - 1) % 2);
-          x1 = Math.max(6, Math.min(754, pz.x + dx / l * 150 + nx * off)); y1 = Math.max(6, Math.min(734, pz.y + dy / l * 150 + ny * off));
-        }
-        x2 = pz.x; y2 = pz.y;
-      } else {
-        // eigene Flotte eines Mitglieds in eine andere Galaxie: nach außen
-        const pb = pos[f.besitzer];
-        const dx = pb.x - KX, dy = pb.y - KY, l = Math.hypot(dx, dy) || 1;
-        x1 = pb.x; y1 = pb.y; x2 = Math.max(6, Math.min(754, pb.x + dx / l * 140)); y2 = Math.max(6, Math.min(734, pb.y + dy / l * 140));
-      }
-      // Linie bis kurz vor den Planeten
-      const dx = x2 - x1, dy = y2 - y1, l = Math.hypot(dx, dy) || 1;
-      const kurz = zielHier ? 30 : 0;
-      const ex = x2 - dx / l * kurz, ey = y2 - dy / l * kurz;
-      const pfad = 'fl' + f.id;
-      const nachDraussen = !zielHier ? ' → G' + z.galaxie : '';
-      linien.push(`<g aria-hidden="true"><path id="${pfad}" d="M${x1.toFixed(1)},${y1.toFixed(1)} L${ex.toFixed(1)},${ey.toFixed(1)}" stroke="${farbe}" stroke-width="2" fill="none" class="flug" opacity="${zielHier ? .9 : .5}"/>
-        <polygon points="-7,-6 7,0 -7,6" fill="${farbe}"><animateMotion dur="${Math.max(2, Math.min(8, (f.ankunft - s.tick) / 4 + 2))}s" repeatCount="indefinite" rotate="auto"><mpath href="#${pfad}"/></animateMotion></polygon>
-        <g transform="translate(${((x1 + ex) / 2).toFixed(1)},${((y1 + ey) / 2).toFixed(1)})"><rect x="-30" y="-10" width="60" height="20" rx="10" fill="#0B1020" stroke="${farbe}"/>
-        <text text-anchor="middle" y="4" font-size="11" font-weight="600" fill="${farbe}">${tag}${nachDraussen}</text></g>
-        <title>${esc((f.auftrag === 'angriff' ? 'Angriff ' : 'Verteidigung ') + b.name + ' → ' + z.name + ' · ' + tag + ' · ' + einheitenText(f.einheiten))}</title></g>`);
+      const art = zielHier ? (vonHier ? 'innen' : 'aussen') : 'raus';
+      const k = art === 'raus' ? 'raus|' + f.id : f.ziel + '|' + f.auftrag + '|' + (f.status === 'im_ziel' ? 'orbit' : f.ankunft) + '|' + art;
+      (wellen[k] = wellen[k] || { art, ziel: f.ziel, auftrag: f.auftrag, orbit: f.status === 'im_ziel', ankunft: f.ankunft, flotten: [] }).flotten.push(f);
     }
+    const proZiel = {};
+    const hervor = (w) => w.ziel === galWahl || w.flotten.some((f) => f.besitzer === galWahl || f.besitzer === ich);
+    for (const [key, w] of Object.entries(wellen)) {
+      const farbe = w.auftrag === 'angriff' ? '#FF9F43' : '#4CC9F0';
+      const tag = w.orbit ? 'Orbit' : (w.ankunft - s.tick) + ' T';
+      const spieler = [...new Set(w.flotten.map((f) => f.besitzer))];
+      const titel = esc((w.auftrag === 'angriff' ? 'Angriff' : 'Verteidigung') + ' · ' + tag + ' · ' + spieler.map((id) => s.spieler[id].name).join(', '));
+      const symbol = w.auftrag === 'angriff' ? '#i-angriff' : '#i-vert';
+      const hell = hervor(w);
+      const pfeil = (pfad, dauerS) => `<polygon points="-7,-6 7,0 -7,6" fill="${farbe}"><animateMotion dur="${dauerS}s" repeatCount="indefinite" rotate="auto"><mpath href="#${pfad}"/></animateMotion></polygon>`;
+      const dauerS = Math.max(2, Math.min(8, (w.ankunft - s.tick) / 4 + 2));
+      if (w.art === 'raus') {
+        const f = w.flotten[0], pb = pos[f.besitzer], z = s.spieler[f.ziel];
+        const dx = pb.x - KX, dy = pb.y - KY, l = Math.hypot(dx, dy) || 1;
+        const x2 = Math.max(6, Math.min(754, pb.x + dx / l * 120)), y2 = Math.max(6, Math.min(734, pb.y + dy / l * 120));
+        const pfad = 'fl' + f.id;
+        linien.push(`<g><title>${titel} → ${esc(z.name)} (Galaxie ${z.galaxie})</title><path id="${pfad}" d="M${pb.x.toFixed(1)},${pb.y.toFixed(1)} L${x2.toFixed(1)},${y2.toFixed(1)}" stroke="${farbe}" stroke-width="2" fill="none" class="flug" opacity="${hell ? .9 : .45}"/>${pfeil(pfad, dauerS)}
+          <g transform="translate(${x2.toFixed(1)},${y2.toFixed(1)})"><rect x="-34" y="-10" width="68" height="20" rx="10" fill="#0B1020" stroke="${farbe}" opacity=".9"/><text text-anchor="middle" y="4" font-size="11" font-weight="600" fill="${farbe}">${tag} → G${z.galaxie}</text></g></g>`);
+        continue;
+      }
+      const pz = pos[w.ziel];
+      const dx = pz.x - KX, dy = pz.y - KY, l = Math.hypot(dx, dy) || 1;
+      const n = proZiel[w.ziel] = (proZiel[w.ziel] || 0) + 1;
+      if (w.art === 'aussen') {
+        // eine Linie von außen je Welle, leicht versetzt, wenn mehrere Wellen kommen
+        // Richtung nach außen; stößt sie an den Rand, wird sie gedreht, damit Linie und Etikett sichtbar bleiben
+        let x1 = 0, y1 = 0;
+        const basis = Math.atan2(dy, dx) + (n - 1) * 0.35 * ((n % 2) ? 1 : -1);
+        for (const dreh of [0, 0.6, -0.6, 1.1, -1.1, 1.6, -1.6]) {
+          const a = basis + dreh;
+          x1 = Math.max(44, Math.min(716, pz.x + Math.cos(a) * 150)); y1 = Math.max(20, Math.min(720, pz.y + Math.sin(a) * 150));
+          if (Math.hypot(x1 - pz.x, y1 - pz.y) >= 110) break;
+        }
+        const ex = pz.x + (x1 - pz.x) / Math.hypot(x1 - pz.x, y1 - pz.y) * 32, ey = pz.y + (y1 - pz.y) / Math.hypot(x1 - pz.x, y1 - pz.y) * 32;
+        const pfad = 'fw' + key.replace(/[^a-z0-9]/gi, '');
+        const breite = Math.min(6, 2 + spieler.length);
+        linien.push(`<g><title>${titel}</title><path id="${pfad}" d="M${x1.toFixed(1)},${y1.toFixed(1)} L${ex.toFixed(1)},${ey.toFixed(1)}" stroke="${farbe}" stroke-width="${breite}" fill="none" class="flug" opacity=".9"/>${pfeil(pfad, dauerS)}
+          <g transform="translate(${x1.toFixed(1)},${y1.toFixed(1)})"><rect x="-36" y="-11" width="72" height="22" rx="11" fill="#0B1020" stroke="${farbe}" stroke-width="1.5"/>
+          <use href="${symbol}" x="-30" y="-7" width="14" height="14" style="color:${farbe}"/><text x="6" text-anchor="middle" y="4" font-size="11" font-weight="700" fill="${farbe}">${spieler.length > 1 ? spieler.length + '× · ' : ''}${tag}</text></g></g>`);
+      } else {
+        // Hilfe aus der Galaxie: dünne Linien, ein Etikett am Ziel
+        for (const f of w.flotten) {
+          const pb = pos[f.besitzer];
+          linien.push(`<path d="M${pb.x.toFixed(1)},${pb.y.toFixed(1)} L${pz.x.toFixed(1)},${pz.y.toFixed(1)}" stroke="${farbe}" stroke-width="${hell ? 1.6 : 1}" fill="none" class="flug" opacity="${hell ? .75 : .22}"><title>${titel}</title></path>`);
+        }
+        const ex = pz.x - dx / l * (58 + (n - 1) * 24), ey = pz.y - dy / l * (58 + (n - 1) * 24);
+        etiketten.push(`<g transform="translate(${ex.toFixed(1)},${ey.toFixed(1)})"><title>${titel}</title><rect x="-36" y="-11" width="72" height="22" rx="11" fill="#0B1020" stroke="${farbe}" stroke-width="1.5"/>
+          <use href="${symbol}" x="-30" y="-7" width="14" height="14" style="color:${farbe}"/><text x="6" text-anchor="middle" y="4" font-size="11" font-weight="700" fill="${farbe}">${spieler.length > 1 ? spieler.length + '× · ' : ''}${tag}</text></g>`);
+      }
+    }
+    linien.push(...etiketten);
     const planeten = liste.map((q) => {
       const p0 = pos[q.id], ichSelbst = q.id === ich, gewaehlt = q.id === galWahl;
       const r = ichSelbst ? 24 : 19, rob = q.roboter.metall + q.roboter.kristall;
@@ -792,6 +819,117 @@
         || '<p class="leise">Alles läuft. Lass die Zeit laufen.</p>'}</div>`;
   }
 
+  // ---------------- Schnellflug: Angreifen/Verteidigen direkt aus der Galaxiekarte ----------------
+  let schnell = null; // { ziel, auftrag, vorschau }
+  // Gemeinsame Angriffe: Angriffsflotten nach Ziel und Ankunftstick gruppiert
+  function angriffsWellen(nurGalaxie) {
+    const wellen = {};
+    for (const f of s.flotten) {
+      if (f.auftrag !== 'angriff' || f.status === 'rueckflug') continue;
+      const z = s.spieler[f.ziel];
+      if (!z || (nurGalaxie && z.galaxie !== nurGalaxie)) continue;
+      const k = f.ziel + '|' + f.ankunft;
+      (wellen[k] = wellen[k] || { ziel: f.ziel, ankunft: f.ankunft, flotten: [], imOrbit: false }).flotten.push(f);
+      if (f.status === 'im_ziel') wellen[k].imOrbit = true;
+    }
+    return Object.values(wellen).sort((a, b) => a.ankunft - b.ankunft);
+  }
+  function wellenBox(gid) {
+    const p = s.spieler[ich];
+    const w = angriffsWellen(gid);
+    if (!w.length) return '';
+    const zeilen = w.slice(0, 8).map((x) => {
+      const z = s.spieler[x.ziel];
+      const namen = [...new Set(x.flotten.map((f) => s.spieler[f.besitzer].name))];
+      const vFl = s.flotten.filter((f) => f.ziel === x.ziel && f.auftrag === 'verteidigung' && f.status !== 'rueckflug');
+      const vSpieler = new Set(vFl.map((f) => f.besitzer)).size;
+      const vRecht = new Set(vFl.filter((f) => f.status === 'im_ziel' || f.ankunft <= x.ankunft).map((f) => f.besitzer)).size;
+      const verteidiger = vSpieler ? `${vSpieler} verteidigen gemeinsam${vRecht < vSpieler ? ` (${vRecht} rechtzeitig)` : ''}` : '';
+      const binDabei = x.flotten.some((f) => f.besitzer === ich);
+      const eigeneGal = z.galaxie === p.galaxie;
+      const rest = x.ankunft - s.tick;
+      let knopf = '';
+      if (x.ziel === ich) knopf = `<button data-a="schnell" data-w="verteidigung|${x.ziel}" class="vert mini">${ic('vert')} Abwehr holen</button>`;
+      else if (eigeneGal) knopf = `<button data-a="schnell" data-w="verteidigung|${x.ziel}" class="vert mini">${ic('vert')} ${vSpieler ? 'Mitverteidigen' : 'Verteidigen'}</button>`;
+      else if (!binDabei) knopf = `<button data-a="schnell" data-w="angriff|${x.ziel}" class="angr mini">${ic('angriff')} Mitfliegen</button>`;
+      return `<div class="welle ${eigeneGal ? 'bedroht' : ''}">
+        <div class="welle-kopf">${ic('angriff', 'c-angr')} <b>${namen.length === 1 ? '1 Angreifer' : namen.length + ' greifen gemeinsam an'}</b> → <button class="link" data-a="galwahl" data-w="${x.ziel}">${esc(z.name)}</button>
+          <span class="eta2">${x.imOrbit ? 'im Orbit' : rest + ' T'}</span></div>
+        <div class="leise klein">${namen.map(esc).join(', ')}${verteidiger ? ` · <span class="c-vert">${ic('vert')} ${verteidiger}</span>` : ''}${binDabei ? ' · <b>du bist dabei</b>' : ''}</div>
+        ${knopf ? `<div>${knopf}</div>` : ''}</div>`;
+    }).join('');
+    return `<div class="karte-box wellen"><span class="etikett">${ic('kampf')} Angriffe und Verteidigung in dieser Galaxie</span>${zeilen}
+      <span class="leise klein">Gleiches Ziel und gleiche Ankunft = eine Welle. Ein Angriffsflug dauert ${tickText(C.FLUG_ANGRIFF)}, wer jetzt mitfliegt, kommt in ${C.FLUG_ANGRIFF} T an.</span></div>`;
+  }
+  function schnellPanel() {
+    if (!schnell) return '';
+    const p = s.spieler[ich], z = s.spieler[schnell.ziel];
+    if (!z) { schnell = null; return ''; }
+    const angr = schnell.auftrag === 'angriff';
+    const gleich = z.galaxie === p.galaxie;
+    const flug = angr ? C.FLUG_ANGRIFF : gleich ? C.FLUG_VERT_GALAXIE : C.FLUG_VERT_SONST;
+    const kopf = `<div class="sf-kopf ${angr ? 'angr' : 'vert'}">${ic(angr ? 'angriff' : 'vert')} <b>${angr ? 'Angriff auf' : 'Verteidigung bei'} ${esc(z.name)}</b>
+      <button class="mini schliessen" data-a="schnellzu" aria-label="Schließen">✕</button></div>`;
+    if (!p.tech.marineakademie) return `<div class="karte-box schnellflug">${kopf}<p class="klein">Um Schiffe loszuschicken, brauchst du die <b>Marineakademie</b>.</p><button data-a="reiter" data-w="konstruktion">${ic('bau')} Zur Konstruktion</button></div>`;
+    const schiffe = C.SCHIFFE.filter((t) => p.einheiten[t] > 0);
+    if (!schiffe.length) return `<div class="karte-box schnellflug">${kopf}<p class="klein">Du hast keine Schiffe im Orbit.</p><button data-a="reiter" data-w="bauen">${ic('bau')} Schiffe bauen</button></div>`;
+    const unterwegs = s.flotten.filter((f) => f.besitzer === ich).length;
+    const zweite = p.tech.offensive_flotte ? 'angriff' : p.tech.defensive_flotte ? 'verteidigung' : null;
+    const maxFl = zweite ? 2 : 1;
+    const gesperrt = unterwegs >= maxFl ? 'Alle deine Flotten sind unterwegs. Ruf eine zurück oder warte, bis sie heimkommt.'
+      : unterwegs === 1 && zweite && schnell.auftrag !== zweite ? 'Deine zweite Flotte darf nur ' + (zweite === 'angriff' ? 'angreifen' : 'verteidigen') + ' (Anbau der Marineakademie).' : '';
+    const slots = `<div class="sf-slots">${ic('flotte')} Flotten: <b>${unterwegs} von ${maxFl}</b> unterwegs</div>`;
+    if (gesperrt) return `<div class="karte-box schnellflug ${angr ? 'angr' : 'vert'}">${kopf}${slots}<p class="klein schlecht">${gesperrt}</p><button data-a="reiter" data-w="flotte">${ic('flotte')} Zu meinen Flotten</button></div>`;
+    const v = schnell.werte || {};
+    const zeilen = schiffe.map((t) => `<label class="sf-zeile">${uic(t, angr ? 'c-angr' : 'c-vert')}<span>${E[t].name}<small>${E[t].art}</small></span>
+      <input type="number" id="sf_${t}" data-schnell="1" min="0" max="${p.einheiten[t]}" value="${v[t] ?? p.einheiten[t]}"><small class="leise">/ ${zahl(p.einheiten[t])}</small></label>`).join('');
+    // Mitflieger: gleiche Ankunft?
+    let mit = '';
+    if (angr) {
+      const meineAnkunft = s.tick + flug;
+      const andere = angriffsWellen().filter((x) => x.ziel === z.id);
+      if (andere.length) mit = `<div class="sf-hinweis">${andere.map((x) => {
+        const d = meineAnkunft - x.ankunft;
+        return `${ic('allianz')} ${x.flotten.length} Flotte(n) kommen in ${x.ankunft - s.tick} T an. ${d === 0 ? '<b class="gut">Du kämst gleichzeitig an.</b>' : d > 0 ? `Du kämst <b>${d} T später</b>.` : `Du kämst <b>${-d} T früher</b>.`}`;
+      }).join('<br>')}</div>`;
+    }
+    if (!angr) {
+      const meineAnkunft = s.tick + flug;
+      const kommen = angriffsWellen().filter((x) => x.ziel === z.id);
+      const andereV = new Set(s.flotten.filter((f) => f.ziel === z.id && f.auftrag === 'verteidigung' && f.status !== 'rueckflug').map((f) => f.besitzer)).size;
+      if (kommen.length || andereV) mit = `<div class="sf-hinweis">${kommen.map((x) => {
+        const d = meineAnkunft - x.ankunft;
+        return `${ic('angriff', 'c-angr')} Angriff ${x.imOrbit ? 'kämpft schon im Orbit' : 'kommt in ' + (x.ankunft - s.tick) + ' T'}. ${d <= 0 ? '<b class="gut">Du bist rechtzeitig da' + (d < 0 ? ' (' + -d + ' T vorher)' : '') + '.</b>' : `<b class="schlecht">Du kämst ${d} T zu spät</b> für die ersten Kampfticks.`}`;
+      }).join('<br>')}${andereV ? `${kommen.length ? '<br>' : ''}${ic('vert', 'c-vert')} ${andereV} Spieler verteidigen hier schon mit.` : ''}</div>`;
+    }
+    const dauerStd = (schnell.dauer ?? (gleich ? C.OP_VERT_GALAXIE : C.OP_VERT_SONST)) * C.TICK_MINUTEN / 60;
+    return `<div class="karte-box schnellflug ${angr ? 'angr' : 'vert'}">${kopf}
+      ${slots}<div class="sf-ankunft">${ic('uhr')} Ankunft in <b>${flug} T</b> <span class="leise">(${dauer(flug)}, Tick ${s.tick + flug})</span></div>
+      ${mit}
+      <div class="sf-liste">${zeilen}</div>
+      <div class="zeile"><button class="mini" data-a="schnellmenge" data-w="1">Alle</button><button class="mini" data-a="schnellmenge" data-w="0.5">Hälfte</button><button class="mini" data-a="schnellmenge" data-w="0">Keine</button></div>
+      ${angr ? '' : `<label class="klein">Wie lange verteidigen? <input type="number" id="sfDauer" min="0.25" max="24" step="0.25" value="${dauerStd}" style="width:70px"> Std <span class="leise">(bis 24)</span></label>`}
+      ${angr ? `<button data-a="schnellvorschau">${ic('kampf')} Kampfvorschau</button>` : ''}
+      <div id="sfVorschau">${schnell.vorschau || ''}</div>
+      <button class="gross ${angr ? 'angr' : 'vert'}" data-a="schnellsenden">${ic(angr ? 'angriff' : 'vert')} ${angr ? 'Angriff starten' : 'Verteidigung losschicken'}</button></div>`;
+  }
+  function schnellEinheiten() {
+    const einh = {};
+    for (const t of C.SCHIFFE) { const el = document.getElementById('sf_' + t); if (el) einh[t] = zahlWert('sf_' + t); }
+    return einh;
+  }
+  function kurzVorschau(v, einh) {
+    const rob = v.gekapert.metall + v.gekapert.kristall;
+    const ubrig = Object.values(v.rest).reduce((a, n) => a + n, 0);
+    const gesamt = Object.values(einh).reduce((a, n) => a + n, 0);
+    return `<div class="sf-vorschau">
+      <div><small>${ic('roboter', 'c-rob')} Roboter</small><b class="${rob ? 'roboter-text' : 'schlecht'}">${zahl(rob)}</b></div>
+      <div><small>Du verlierst</small><b class="schlecht">${zahl(wertVon(v.verlusteAngreifer))}</b></div>
+      <div><small>Ziel verliert</small><b>${zahl(wertVon(v.verlusteVerteidiger))}</b></div>
+      <div><small>Schiffe übrig</small><b>${zahl(ubrig)}<span class="leise klein"> / ${zahl(gesamt)}</span></b></div></div>
+      <p class="leise klein">Nur deine Flotte gegen das Ziel, wie es heute steht; andere Angreifer sind nicht eingerechnet. <span class="platz">Lesart</span></p>`;
+  }
+
   function meineGalaxie() {
     const p = s.spieler[ich];
     if (!s.galaxien.some((g) => g.id === galAnsicht)) galAnsicht = p.galaxie;
@@ -812,15 +950,25 @@
       const rob = q.roboter.metall + q.roboter.kristall;
       const rein = s.flotten.filter((f) => f.ziel === q.id && f.status !== 'rueckflug');
       const raus = s.flotten.filter((f) => f.besitzer === q.id);
-      const lage = [
-        ...rein.map((f) => `<div class="flotte ${f.auftrag === 'angriff' ? 'angriff' : 'vert'}">${f.auftrag === 'angriff' ? '⚔ Angriff' : '🛡 Verteidigung'} von ${esc(s.spieler[f.besitzer].name)} · ${f.status === 'im_ziel' ? 'im Orbit' : (f.ankunft - s.tick) + ' T'} ${rueckrufKnopf(f)}</div>`),
-        ...raus.map((f) => `<div class="flotte leise">↗ ${f.auftrag === 'angriff' ? 'greift' : 'verteidigt'} ${esc(s.spieler[f.ziel].name)} · ${f.status === 'hinflug' ? (f.ankunft - s.tick) + ' T' : f.status === 'im_ziel' ? 'im Ziel' : 'Rückflug'} ${rueckrufKnopf(f)}</div>`),
-      ].join('') || '<span class="leise">Keine Flotten unterwegs.</span>';
+      // Gebündelt: je Auftrag und Ankunft eine Zeile, eigene Flotten mit Rückruf-Knopf
+      const buendel = (liste, raus) => {
+        const g = {};
+        for (const f of liste) { const k = f.auftrag + '|' + (raus ? f.ziel + '|' : '') + (f.status === 'im_ziel' ? 'o' : f.ankunft); (g[k] = g[k] || []).push(f); }
+        return Object.values(g).map((fs) => {
+          const f = fs[0], angr = f.auftrag === 'angriff';
+          const wann = f.status === 'im_ziel' ? 'im Orbit' : f.status === 'rueckflug' ? 'Rückflug' : (f.ankunft - s.tick) + ' T';
+          const namen = [...new Set(fs.map((x) => s.spieler[raus ? x.ziel : x.besitzer].name))];
+          const wer = namen.length > 3 ? namen.length + (raus ? ' Ziele' : (angr ? ' Angreifer' : ' Verteidiger')) : namen.map(esc).join(', ');
+          const eigene = fs.filter((x) => x.besitzer === ich).map(rueckrufKnopf).join('');
+          return `<div class="flotte ${angr ? 'angriff' : 'vert'}" title="${esc(namen.join(', '))}">${ic(angr ? 'angriff' : 'vert')} ${raus ? (angr ? 'greift ' : 'verteidigt ') + wer : (angr ? 'Angriff: ' : 'Verteidigung: ') + wer} · <b>${wann}</b> ${eigene}</div>`;
+        }).join('');
+      };
+      const lage = (buendel(rein, false) + buendel(raus, true)) || '<span class="leise">Keine Flotten unterwegs.</span>';
       const gleich = q.galaxie === p.galaxie;
       const knoepfe = q.id === ich ? `<button data-a="reiter" data-w="planet" class="vert">Mein Planet</button><button data-a="reiter" data-w="bauen">Verteidigung bauen</button>`
-        : `${gleich ? `<button data-a="verteidigen" data-w="${q.id}" class="vert">Verteidigen</button>` : `<button data-a="zielwahl" data-w="${q.id}" class="angr">Angreifen</button><button data-a="verteidigen" data-w="${q.id}">Verteidigen</button>`}
-           <button data-a="scanziel" data-w="${q.id}">Scannen</button> <button data-a="schreiben" data-w="${q.id}" title="Brief">✉</button> <button data-a="chatprivat" data-w="${q.id}" title="Privatchat">💬</button>
-           ${!q.npc ? `<button data-a="werden" data-w="${q.id}" title="Diesen Testspieler übernehmen">👤</button>` : ''}`;
+        : `${gleich ? '' : `<button data-a="schnell" data-w="angriff|${q.id}" class="angr">${ic('angriff')} Angreifen</button>`}<button data-a="schnell" data-w="verteidigung|${q.id}" class="${gleich ? 'vert' : ''}">${ic('vert')} Verteidigen</button>
+           <button data-a="scanziel" data-w="${q.id}">${ic('scan')} Scannen</button> <button data-a="schreiben" data-w="${q.id}" title="Brief">${ic('brief')}</button> <button data-a="chatprivat" data-w="${q.id}" title="Privatchat">${ic('chat')}</button>
+           ${!q.npc ? `<button data-a="werden" data-w="${q.id}" title="Diesen Testspieler übernehmen">${ic('person')}</button>` : ''}`;
       karteWahl = `<div class="karte-box">
         <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><h2 style="margin:0;font-size:18px">${esc(q.name)}</h2>
           <span class="leise klein">${q.galaxie}:${q.platz}${q.npc ? ' · NPC' : ''}${S.galaxieVon(s, q).kommandant === q.id ? ' · <span style="color:#E8E3B0">Kommandant</span>' : ''}</span></div>
@@ -845,7 +993,7 @@
       </div>
       <div class="karte2d">${galaxieKarte(g.id)}
         <div class="legende"><span><b style="color:#FF9F43">― ▸</b> Angreifer</span><span><b style="color:#4CC9F0">― ▸</b> Verteidiger</span><span>Zahl = Ticks bis Ankunft</span><span><b style="color:#C9B8F5">···</b> Roboterring: je dicker, desto mehr Roboter</span></div></div>
-      <aside class="seite2d">${alarm}${karteWahl}${wasJetzt(p)}</aside>
+      <aside class="seite2d">${alarm}${schnellPanel()}${karteWahl}${wellenBox(g.id)}${wasJetzt(p)}</aside>
     </div>
     <div class="panel"><details><summary>Mitgliederliste von ${esc(g.name)} (Tabelle)</summary>${galaxieTabelle(g.id)}</details></div>`;
   }
@@ -1290,6 +1438,8 @@
       <div class="zeile"><select id="tGal">${galOpt}</select> Anzahl <input type="number" id="tTroja" value="1"><button data-a="troja">Setzen</button></div>
       <h3>Weitere Testspieler</h3>
       <div class="zeile"><button data-a="neuerspieler" data-w="0">+1 Testspieler</button><button data-a="neuerspieler" data-w="1">+1 NPC</button>
+        <button data-a="testangriffe" title="Nur zum Testen: NPC-Gruppen greifen gemeinsam an (im echten Spiel nie)">${s.testAngriffe ? 'Bot-Angriffe: AN (aus)' : 'Bot-Angriffe einschalten'}</button>
+        <button data-a="testwelle" title="Sofort eine gemeinsame Angriffswelle von Bots starten">Bot-Angriffswelle jetzt</button>
         <button data-a="testkom" title="Nur zum Testen: dieser Spieler ist immer Kommandant seiner Galaxie">${s.testKommandant === ich ? 'Testschalter Kommandant: AN (aus)' : 'Diesen Spieler immer zum Kommandanten machen'}</button>
         <button data-a="allescans" title="Nur zum Testen: alle Scanarten auf einmal, ohne die oder-Wahl">Alle Scanarten freischalten</button>
         <button data-a="auffuellen" title="Jede Galaxie bekommt NPCs, bis sie ${C.GALAXIE_MAX_SPIELER} Mitglieder hat">Alle Galaxien mit NPCs auffüllen</button>
@@ -1336,6 +1486,7 @@
       <tr><td>Jede Galaxie mit NPCs auffüllen auf <span class="leise">(0 = aus, höchstens ${C.GALAXIE_MAX_SPIELER})</span></td><td><input type="number" id="nFuell" value="${C.GALAXIE_MAX_SPIELER}" min="0" max="${C.GALAXIE_MAX_SPIELER}"> Mitglieder</td></tr>
       <tr><td>Zusätzliche NPCs, zufällig verteilt</td><td><input type="number" id="nNpc" value="0" min="0"></td></tr>
       <tr><td>Testspieler 1 ist immer Kommandant seiner Galaxie <span class="leise">(nur zum Testen, die Wahl läuft trotzdem mit)</span></td><td><input type="checkbox" id="nKom" checked></td></tr>
+      <tr><td>Bots greifen in Gruppen gemeinsam an <span class="leise">(nur zum Testen; im echten Spiel greifen NPCs nie an)</span></td><td><input type="checkbox" id="nAngr" checked></td></tr>
       <tr><td>NPCs dürfen sofort alle Einheiten bauen <span class="leise">(nur zum Testen; GN: erst, wenn ein Spieler sie gebaut hat)</span></td><td><input type="checkbox" id="nAlle" checked></td></tr></table>
       <p class="leise klein">Aufgefüllte NPCs starten mit einem zufälligen Vorsprung von ${C.NPC_VORSPRUNG_TAGE[0]} bis ${C.NPC_VORSPRUNG_TAGE[1]} Tagen Einkommen, damit es große und kleine Ziele gibt. <span class="platz">Platzhalter</span></p>
       <p><button data-a="neustart">Neues Spiel starten</button></p></div>`;
@@ -1409,6 +1560,22 @@
       kampfAnsicht.schritt = w[0] === '+' || w[0] === '-' ? (kampfAnsicht.schritt + Number(w) + n) % n : Number(w);
       kampfAnsicht.spielt = false; zeichne();
     },
+    schnell: (w) => { const [auftrag, ziel] = w.split('|'); schnell = { auftrag, ziel }; galWahl = ziel; galAnsicht = s.spieler[ziel].galaxie; if (reiter !== 'meinegalaxie') reiter = 'meinegalaxie'; zeichne(false); },
+    schnellzu: () => { schnell = null; zeichne(false); },
+    schnellmenge: (w) => { const p = s.spieler[ich]; schnell.werte = {}; for (const t of C.SCHIFFE) if (p.einheiten[t] > 0) schnell.werte[t] = Math.floor(p.einheiten[t] * Number(w)); schnell.vorschau = ''; zeichne(false); },
+    schnellvorschau: () => {
+      const einh = schnellEinheiten();
+      if (!Object.values(einh).some((n) => n)) { melde('Wähle zuerst Schiffe aus.'); return; }
+      try { schnell.vorschau = kurzVorschau(S.kampfVorschau(s, ich, schnell.ziel, einh), einh); } catch (e) { melde(e.message); return; }
+      document.getElementById('sfVorschau').innerHTML = schnell.vorschau;
+    },
+    schnellsenden: () => versuche(() => {
+      const einh = schnellEinheiten();
+      const dauerT = schnell.auftrag === 'verteidigung' ? Math.round(Number(wert('sfDauer')) * 60 / C.TICK_MINUTEN) : undefined;
+      const f = S.sendeFlotte(s, ich, schnell.ziel, schnell.auftrag, einh, false, dauerT);
+      schnell = null;
+      melde('Flotte unterwegs, Ankunft in ' + tickText(f.ankunft - s.tick) + ' (Tick ' + f.ankunft + ').', true);
+    }),
     kampfspiel: () => { kampfAnsicht.spielt = !kampfAnsicht.spielt; zeichne(); },
     kampfzeigen: (bid) => { const k = kaempfeVon(ich).find((x) => x.teile.some((b) => b.id === bid)); kampfAnsicht.id = k ? k.teile[0].id : null; kampfAnsicht.schritt = k ? Math.max(0, k.teile.findIndex((b) => b.id === bid)) : 0; kampfAnsicht.spielt = true; reiter = 'kampf'; zeichne(false); window.scrollTo(0, 0); },
     galspieler: (id) => { galAnsicht = s.spieler[id].galaxie; galWahl = id; suchText = ''; reiter = 'meinegalaxie'; zeichne(false); },
@@ -1498,10 +1665,10 @@
     ausschlange: (k) => versuche(() => S.ausSchlange(s, ich, k), 'Aus der Warteschlange entfernt.'),
     tech: (k) => versuche(() => S.starteTech(s, ich, k), 'Gestartet: ' + T[k].name + ', fertig in ' + tickText(T[k].dauer) + '.'),
     abbruch: (slot) => versuche(() => { const q = S.brichAb(s, ich, slot); melde('Abgebrochen, ' + Math.round(q * 100) + ' % der Kosten zurück.', true); }),
-    verteidigen: (id) => { reiter = 'flotte'; zeichne(false); const z = document.getElementById('flZiel'); if (z) { z.value = id; document.getElementById('flAuftrag').value = 'verteidigung'; zeigeFlottenInfo(); } },
+    verteidigen: (id) => AKTIONEN.schnell('verteidigung|' + id),
     freischalten: () => versuche(() => S.allesFreischalten(s, ich), 'Alles freigeschaltet.'),
     rueckruf: (id) => versuche(() => S.rueckruf(s, ich, id), 'Flotte kehrt um.'),
-    zielwahl: (id) => { reiter = 'flotte'; zeichne(false); const z = document.getElementById('flZiel'); if (z) { z.value = id; zeigeFlottenInfo(); } },
+    zielwahl: (id) => AKTIONEN.schnell('angriff|' + id),
     werden: (id) => { ich = id; forumThema = null; zeichne(false); },
     gnbeispiel: () => { rechner = { a: { odysseus: 200, autolykos: 1500 }, v: { achilles: 2500 }, phase: 'voll', roboter: 0, ergebnis: null }; zeichneRechner(); },
     rechnerleer: () => { rechner = { a: {}, v: {}, phase: 'voll', roboter: 1000, ergebnis: null }; zeichneRechner(); },
@@ -1516,6 +1683,8 @@
     robsetzen: () => versuche(() => { s.spieler[ich].roboter = { metall: zahlWert('tRobM'), kristall: zahlWert('tRobK') }; }, 'Gesetzt.'),
     troja: () => versuche(() => { s.galaxien.find((g) => g.id === Number(wert('tGal'))).troja = zahlWert('tTroja'); }, 'Troja gesetzt.'),
     allescans: () => versuche(() => { const p = s.spieler[ich]; for (const k of ['sektorscan', 'einheitenscan', 'geschuetzscan', 'militaerscan', 'erw_militaerscan', 'nachrichtenscan', 'erw_nachrichtenscan', 'stoerfelder']) p.tech[k] = true; }, 'Alle Scanarten frei (nur Test).'),
+    testangriffe: () => versuche(() => { s.testAngriffe = !s.testAngriffe; }, 'Testschalter geändert.'),
+    testwelle: () => versuche(() => { const w = S.testAngriffsWelle(s); if (!w) { const e = new Error('Keine passende Gruppe oder kein Ziel gefunden.'); e.spielFehler = true; throw e; } melde(w.flotten.length + ' Bots greifen gemeinsam ' + s.spieler[w.ziel].name + ' an.', true); }),
     testkom: () => versuche(() => S.setzeTestKommandant(s, s.testKommandant === ich ? null : ich), 'Testschalter geändert.'),
     auffuellen: () => versuche(() => { const n = S.auffuellen(s, C.GALAXIE_MAX_SPIELER); melde(n ? n + ' NPCs angelegt.' : 'Alle Galaxien sind schon voll.', true); }),
     neuegalaxie: () => versuche(() => {
@@ -1529,7 +1698,7 @@
     }, 'Spieler angelegt.'),
     neustart: () => {
       s = S.neuesSpiel({ testspieler: Math.max(1, zahlWert('nTest')), npcs: zahlWert('nNpc'), galaxien: Math.max(1, zahlWert('nGal')), seed: Date.now(),
-        auffuellen: zahlWert('nFuell'), npcAlleEinheiten: document.getElementById('nAlle').checked, testKommandant: document.getElementById('nKom').checked });
+        auffuellen: zahlWert('nFuell'), npcAlleEinheiten: document.getElementById('nAlle').checked, testKommandant: document.getElementById('nKom').checked, testAngriffe: document.getElementById('nAngr').checked });
       ich = Object.values(s.spieler).find((p) => !p.npc).id;
       reiter = 'meinegalaxie';
       speichern();
@@ -1569,6 +1738,8 @@
     if (ev.target.id === 'galSuche') { suchText = ev.target.value; zeichne(false); const el = document.getElementById('galSuche'); el.focus(); el.setSelectionRange(suchText.length, suchText.length); }
     if (ev.target.dataset.kosten) zeigeBauKosten(ev.target);
     if (ev.target.id === 'flDauer') ev.target.dataset.selbst = '1';
+    if (ev.target.dataset.schnell && schnell) { schnell.werte = schnell.werte || {}; schnell.werte[ev.target.id.slice(3)] = zahlWert(ev.target.id); schnell.vorschau = ''; const vb = document.getElementById('sfVorschau'); if (vb) vb.innerHTML = ''; }
+    if (ev.target.id === 'sfDauer' && schnell) schnell.dauer = Math.round(Number(ev.target.value) * 60 / C.TICK_MINUTEN);
     if (ev.target.dataset.flotte) { zeigeFlottenInfo(); vorschauLeeren(); }
   });
   // Enter im Zahlenfeld löst den Knopf daneben aus

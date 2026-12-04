@@ -66,6 +66,9 @@
     // Nur zum Testen [N]: der Haupttestspieler (Testspieler 1) ist immer Kommandant seiner Galaxie.
     s.testKommandant = opt.testKommandant ? (Object.values(s.spieler).find((p) => !p.npc) || {}).id || null : null;
     if (s.testKommandant) kommandantErmitteln(s, s.spieler[s.testKommandant].galaxie);
+    // Nur Testbetrieb [N]: Bots greifen gemeinsam an; beim Start sind schon Wellen unterwegs.
+    s.testAngriffe = !!opt.testAngriffe;
+    if (s.testAngriffe) for (const n of C.TEST_ANGRIFF_START_WELLEN) testAngriffsWelle(s, n);
     return s;
   }
 
@@ -299,21 +302,66 @@
   function npcHilfe(s, opfer) {
     for (const helfer of mitglieder(s, opfer.galaxie)) {
       if (!helfer.npc || helfer === opfer) continue;
+      // [Lesart] Wie ein Spieler hat ein NPC höchstens eine Flotte gleichzeitig unterwegs.
+      if (s.flotten.some((f) => f.besitzer === helfer.id)) continue;
       const [a, b] = C.NPC_VERTEIDIGUNG_ANTEIL;
       const anteil = a + zufall(s) * (b - a);
-      const einh = {};
-      for (const t of C.SCHIFFE) {
-        if (E[t].traegerpflichtig) continue;
-        einh[t] = Math.floor(helfer.einheiten[t] * anteil);
-      }
-      if (einh.agamemnon > 1) einh.agamemnon = 1;
-      const platz = (einh.atlas || 0) * C.TRAEGER_KAPAZITAET;
-      einh.ikarus = Math.min(Math.floor(helfer.einheiten.ikarus * anteil), platz);
-      einh.ajax = Math.min(Math.floor(helfer.einheiten.ajax * anteil), platz - einh.ikarus);
+      const einh = npcFlottenTeil(helfer, anteil, true);
       if (Object.values(einh).some((n) => n > 0)) {
         try { sendeFlotte(s, helfer.id, opfer.id, 'verteidigung', einh, true); } catch (e) { /* nichts */ }
       }
     }
+  }
+
+  // Teil der NPC-Flotte, Träger-Regel beachtet (Jäger/Bomber nur so viele, wie Träger mitfliegen).
+  function npcFlottenTeil(sp, anteil, mitKaper) {
+    const einh = {};
+    for (const t of C.SCHIFFE) {
+      if (E[t].traegerpflichtig) continue;
+      if (t === 'autolykos' && !mitKaper) continue;
+      einh[t] = Math.floor(sp.einheiten[t] * anteil);
+    }
+    if (einh.agamemnon > 1) einh.agamemnon = 1;
+    const platz = (einh.atlas || 0) * C.TRAEGER_KAPAZITAET;
+    einh.ikarus = Math.min(Math.floor(sp.einheiten.ikarus * anteil), platz);
+    einh.ajax = Math.min(Math.floor(sp.einheiten.ajax * anteil), platz - einh.ikarus);
+    return einh;
+  }
+
+  // Nur Testbetrieb [N]: eine Gruppe NPCs aus einer Galaxie greift gemeinsam ein Ziel an.
+  // [Lesart] Ziel in einer anderen Galaxie, kein Neuling, mind. 1/6 der gemeinsamen Punkte.
+  //          Alle starten im selben Tick und kommen deshalb gleichzeitig an.
+  //          ankunftIn: nur beim Spielstart, damit schon Wellen unterwegs sind.
+  function testAngriffsWelle(s, ankunftIn) {
+    const npcs = Object.values(s.spieler).filter((p) => p.npc && C.SCHIFFE.some((t) => p.einheiten[t] > 0));
+    const galIds = [...new Set(npcs.map((p) => p.galaxie))];
+    if (galIds.length < 1 || s.galaxien.length < 2) return null;
+    for (let versuch = 0; versuch < 20; versuch++) {
+      const gid = galIds[zufallInt(s, 0, galIds.length - 1)];
+      const kandidaten = npcs.filter((p) => p.galaxie === gid && !s.flotten.some((f) => f.besitzer === p.id));
+      const [gMin, gMax] = C.TEST_ANGRIFF_GRUPPE;
+      const n = Math.min(kandidaten.length, zufallInt(s, gMin, gMax));
+      if (n < 2) continue;
+      const gruppe = [];
+      while (gruppe.length < n) { const k = kandidaten.splice(zufallInt(s, 0, kandidaten.length - 1), 1)[0]; gruppe.push(k); }
+      const gemeinsam = gruppe.reduce((a, p) => a + punkte(s, p.id), 0);
+      const ziele = Object.values(s.spieler).filter((p) => p.galaxie !== gid && !istNeuling(s, p) && !p.inaktiv && punkte(s, p.id) >= gemeinsam * C.ANGRIFFSGRENZE_GEMEINSAM);
+      if (!ziele.length) continue;
+      const ziel = ziele[zufallInt(s, 0, ziele.length - 1)];
+      const [a, b] = C.TEST_ANGRIFF_ANTEIL;
+      const flotten = [];
+      for (const p of gruppe) {
+        const einh = npcFlottenTeil(p, a + zufall(s) * (b - a), true);
+        if (!Object.values(einh).some((x) => x > 0)) continue;
+        try { flotten.push(sendeFlotte(s, p.id, ziel.id, 'angriff', einh, true)); } catch (e) { /* nichts */ }
+      }
+      if (ankunftIn !== undefined) for (const f of flotten) {
+        const vor = f.ankunft - (s.tick + ankunftIn);
+        f.start -= vor; f.ankunft -= vor; f.opEnde -= vor;
+      }
+      if (flotten.length) return { ziel: ziel.id, flotten };
+    }
+    return null;
   }
 
   function npcBaut(s, sp) {
@@ -546,6 +594,8 @@
     }
     // 6. NPCs
     if (t % C.NPC_BAU_INTERVALL === 0) for (const sp of alle) if (sp.npc) npcBaut(s, sp);
+    // Nur Testbetrieb [N]: Bots greifen in Gruppen an
+    if (s.testAngriffe && t % C.TEST_ANGRIFF_INTERVALL === 0) testAngriffsWelle(s);
   }
 
   function startRueckflug(s, f) {
@@ -1211,7 +1261,7 @@
   }
 
   const SPIEL = {
-    neuesSpiel, neuerSpieler, auffuellen, tick, punkte, roboterPreis, roboterGesamtpreis, roboterEhre, kaufeRoboter,
+    neuesSpiel, neuerSpieler, auffuellen, testAngriffsWelle, tick, punkte, roboterPreis, roboterGesamtpreis, roboterEhre, kaufeRoboter,
     baue, sendeFlotte, rueckruf, mitglieder, galaxieVon, globalerDurchschnitt, istNeuling, kosten,
     einkommen, techStatus, erfuellt, starteTech, brichAb, allesFreischalten, einheitForschung, macht,
     vormerken, ausSchlange, kampfVorschau, forum, forumDarf, forumThema, forumAntwort, forumBewerten,
