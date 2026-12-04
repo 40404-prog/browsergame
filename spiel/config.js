@@ -260,6 +260,8 @@
         text: 'Die Allianzchefs können Nachrichten an alle Mitglieder der Allianz schicken.' },
       kommunikation_komplex: { name: 'Komplexes Kommunikationsnetzwerk', stufen: 1, braucht: 'kommunikation', kosten: { metall: 500000, kristall: 500000 }, bauzeit: 16, quelle: 'GN',
         text: 'Allianzforum und Allianzchat für alle Mitglieder.' },
+      lagezentrum: { name: 'Allianz-Lagezentrum', stufen: 1, kosten: { metall: 400000, kristall: 400000 }, bauzeit: 16, quelle: 'N', // [N] (Nuter, 04.12.2026) Kosten und Bauzeit [PLATZHALTER]
+        text: 'Zeigt Angriffe und Verteidigungen bei allen Galaxien der Allianz.' },
       propaganda: { name: 'Propagandazentrum', stufen: 1, kosten: { metall: 400000, kristall: 400000 }, bauzeit: 16, quelle: 'GN',
         text: 'Macht den Allianznamen für alle anklickbar (Infoseite). Voraussetzung für Diplomatie (kommt später).' },
     },

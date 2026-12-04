@@ -1134,7 +1134,9 @@
       //     die Flotten der anderen Mitglieder (wie der GN-Taktikschirm). [Lesart]
       const eigeneGal = gid === s.spieler[ich].galaxie;
       // [N] Bei anderen: Anflüge und Verteidiger verschwommen, bis ein Militärscan da ist.
-      const anflugZu = !eigeneGal && !g.selten && !(() => { const b = S.bekannteScans(s, ich, q.id); return b.militaer || b.nachrichten; })();
+      const meineAl = S.allianzVonSpieler(s, s.spieler[ich]);
+      const lagezentrum = !!meineAl && meineAl === S.allianzVon(s, g) && S.gebaeudeStufe(meineAl, 'lagezentrum') > 0;
+      const anflugZu = !eigeneGal && !g.selten && !lagezentrum && !(() => { const b = S.bekannteScans(s, ich, q.id); return b.militaer || b.nachrichten; })();
       const tzSicht = q.id === ich || !eigeneGal || S.gebaeudeWirkt(s, g, 'taktikzentrum');
       const raus = !tzSicht ? [] : (eigeneGal ? s.flotten : sichtbareFlotten()).filter((f) => f.besitzer === q.id && f.status !== 'rueckflug' && s.spieler[f.ziel] && (eigeneGal || s.spieler[f.ziel].galaxie !== gid));
       const status = [

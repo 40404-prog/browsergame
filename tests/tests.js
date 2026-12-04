@@ -1946,6 +1946,16 @@ pruefe('[N] Fremde Anflüge und Verteidiger nur mit Militärscan sichtbar', () =
   S.scanne(s, d.id, b.id, 'nachrichten');
   assert.ok(S.flotteSichtbar(s, d.id, f), 'mit Nachrichtenscan des Ziels sichtbar');
 });
+pruefe('[N] Allianz-Lagezentrum zeigt Anflüge bei den anderen Galaxien der Allianz', () => {
+  const { s, a, b } = zweiGalaxien();
+  const c = Object.values(s.spieler).find((p) => p.galaxie !== a.galaxie && p.galaxie !== b.galaxie);
+  c.einheiten.autolykos = 50;
+  const f = S.sendeFlotte(s, c.id, b.id, 'angriff', { autolykos: 50 }, true);
+  const al = S.allianzAnlegen(s, 'Test', 'TT', [a.galaxie, b.galaxie], a.id);
+  assert.ok(!S.flotteSichtbar(s, a.id, f), 'ohne Lagezentrum verborgen');
+  al.gebaeude = { lagezentrum: 1 };
+  assert.ok(S.flotteSichtbar(s, a.id, f), 'mit Lagezentrum sichtbar');
+});
 pruefe('[N] Verteidigungsrechner: Angreifer laut Scan, Vorschlag reicht, ohne Scan unbekannt', () => {
   const { s, a, b } = zweiGalaxien();
   // c ist in b's Galaxie und will b verteidigen

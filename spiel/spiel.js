@@ -1833,6 +1833,9 @@
     if (z.galaxie === p.galaxie) return f.auftrag !== 'angriff' || gebaeudeWirkt(s, galaxieVon(s, p), 'operationszentrale');
     // [N] (Nuter, 04.12.2026) Bei anderen sieht man anfliegende und verteidigende Flotten nur mit Militärscan.
     // [Lesart] Militärscan des Ziels (zeigt, wer anfliegt) oder des Besitzers (zeigt seine Flotten), nach dem Start der Flotte.
+    // [N] (Nuter, 04.12.2026) Andere Galaxien der eigenen Allianz: sichtbar mit dem Allianz-Lagezentrum.
+    const al = allianzVonSpieler(s, p);
+    if (al && al === allianzVonSpieler(s, z) && gebaeudeStufe(al, 'lagezentrum') > 0) return true;
     return militaerZeigt(s, id, f);
   }
   function militaerZeigt(s, id, f) {
