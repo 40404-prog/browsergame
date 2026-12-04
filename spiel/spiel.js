@@ -2281,6 +2281,16 @@
               : erw ? '#?%&§ (unlesbar)' : 'unterwegs (Ort braucht den Erweiterten Militärscan)',
             einheiten: einh(C.SCHIFFE, f.einheiten),
           }))],
+        // [N] Stand zum Zeitpunkt des Scans (Nuter, 04.12.2026): wer ihn anfliegt und wohin er fliegt, mit Ankunftstick.
+        // [Lesart] Wer ihn anfliegt, zeigt schon der normale Militärscan; das Ziel seiner eigenen Flotten erst der erweiterte.
+        anflug: s.flotten.filter((f) => f.ziel === ziel && f.status !== 'rueckflug').map((f) => {
+          const v = s.spieler[f.besitzer];
+          return { von: v.name, sektor: v.galaxie + ':' + v.platz, auftrag: f.auftrag, status: f.status, ankunft: f.ankunft, einheiten: einh(C.SCHIFFE, f.einheiten) };
+        }),
+        raus: unterwegs.map((f) => {
+          const zz = s.spieler[f.ziel], lesbar = erw;
+          return { ziel: lesbar ? zz.name : null, sektor: lesbar ? zz.galaxie + ':' + zz.platz : null, auftrag: lesbar ? f.auftrag : null, status: f.status, ankunft: f.ankunft, einheiten: einh(C.SCHIFFE, f.einheiten) };
+        }),
       };
     } else {
       // [Lesart] Jede Nachricht ist mit der Wahrscheinlichkeit der Genauigkeit lesbar, sonst verstümmelt.

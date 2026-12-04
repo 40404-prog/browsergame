@@ -1014,3 +1014,22 @@ svg.gb.gb-gross { width: 40px; height: 40px; vertical-align: middle; margin-righ
 .gtaktik .tk-stufe { padding: 2px 6px; font-size: 12px; }
 .gstatus .raus { white-space: nowrap; font-size: 11px; }
 .gstatus .raus b { font-weight: 700; margin-left: 2px; }
+/* Komplette Übersicht über einen Spieler [N] */
+#dossier { position: fixed; inset: 0; z-index: 40; background: rgba(5, 8, 18, .78); backdrop-filter: blur(2px); display: flex; justify-content: center; align-items: flex-start; overflow-y: auto; padding: 32px 16px; }
+.ds-karte { background: #0F1628; border: 1px solid #2A5A70; border-radius: 16px; padding: 20px; width: 100%; max-width: 1100px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+.ds-kopf { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.ds-kopf h2 { margin: 0 0 4px; font-family: var(--titel); }
+.ds-rob { color: var(--roboter-hell); font-size: 20px; }
+.ds-raster { display: grid; grid-template-columns: minmax(280px, 1fr) 2fr; gap: 16px; }
+@media (max-width: 900px) { .ds-raster { grid-template-columns: 1fr; } }
+.ds-spalte h3 { margin: 0 0 6px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.ds-spalte h4 { margin: 10px 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--leise); }
+.ds-live { color: var(--schlecht); font-size: 12px; font-weight: 700; animation: px-blink 1.2s steps(1) infinite; }
+.ds-flug { display: flex; gap: 8px; padding: 8px 10px; margin-bottom: 6px; border-radius: 10px; border: 1px solid var(--rand); background: #111A30; }
+.ds-flug.angriff { border-left: 3px solid var(--angriff); } .ds-flug.vert { border-left: 3px solid var(--vert); } .ds-flug.eigen { box-shadow: inset 0 0 0 1px var(--eigen); }
+.ds-flug > div { flex: 1; min-width: 0; }
+.ds-balken { height: 4px; background: #1C2740; border-radius: 2px; margin: 4px 0; overflow: hidden; }
+.ds-balken i { display: block; height: 100%; background: var(--angriff); }
+.ds-flug.vert .ds-balken i { background: var(--vert); }
+.ds-stand { display: inline-block; margin: 2px 0 6px; padding: 3px 8px; border-radius: 8px; background: #14203A; border: 1px solid #2A5A70; font-size: 12px; font-weight: 600; color: var(--hell); }
+.ds-stand.alt { border-color: var(--warn); color: var(--warn); }

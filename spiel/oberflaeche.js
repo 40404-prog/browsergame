@@ -1452,6 +1452,54 @@
     return `<span class="gfelder">${feld('schiffe', 'flotte', 'Schiffe', 'sektor')}${feld('staerke', 'angriff', 'Flottenstärke (Wert der Schiffe)', 'einheiten', kurz)}${feld('geschuetze', 'vert', 'Geschütze', 'sektor')}${feld('blocker', 'blocker', 'Scanblocker', 'sektor')}</span>`;
   }
 
+  // [N] Komplette Übersicht über einen Spieler (Klick in der Übersicht): alle Scans und die Flugbewegungen.
+  // [N] (Nuter, 04.12.2026) Stand zum Zeitpunkt des Scans, nicht live. Scanzeit und Alter stehen gut sichtbar dabei.
+  //     Mitglieder der eigenen Galaxie zeigen eure Gebäude offen (wie überall). Deine eigenen Flotten kennst du immer.
+  let dossierId = null;
+  function dossier() {
+    const q = s.spieler[dossierId];
+    if (!q) { dossierId = null; return ''; }
+    const w = wissen(q);
+    const rs = roboterSicht(q, w);
+    const mil = w.scans.militaer;
+    const offenMil = w.offen.militaer;
+    const quelle = offenMil ? { anflug: s.flotten.filter((f) => f.ziel === q.id && f.status !== 'rueckflug').map((f) => ({ von: s.spieler[f.besitzer].name, sektor: s.spieler[f.besitzer].galaxie + ':' + s.spieler[f.besitzer].platz, auftrag: f.auftrag, status: f.status, ankunft: f.ankunft, einheiten: f.einheiten })),
+      raus: s.flotten.filter((f) => f.besitzer === q.id).map((f) => ({ ziel: s.spieler[f.ziel].name, sektor: s.spieler[f.ziel].galaxie + ':' + s.spieler[f.ziel].platz, auftrag: f.auftrag, status: f.status, ankunft: f.ankunft, einheiten: f.einheiten })) }
+      : mil ? mil.bericht.daten : null;
+    const stand = offenMil ? s.tick : mil ? mil.bericht.tick : null;
+    const zeile = (f, rein) => {
+      const angr = f.auftrag === 'angriff', wer = rein ? f.von : f.ziel;
+      const rest = f.ankunft - stand;
+      const wann = f.status === 'im_ziel' ? 'im Orbit' : f.status === 'rueckflug' ? 'auf dem Rückflug' : `Ankunft Tick ${f.ankunft} <span class="leise">(beim Scan noch ${tickText(rest)})</span>`;
+      const titel = rein ? (angr ? 'Angriff von ' : 'Verteidigung von ') : f.auftrag ? (angr ? 'Greift an: ' : 'Verteidigt: ') : 'Unterwegs, Ziel unbekannt';
+      return `<div class="ds-flug ${f.auftrag === 'verteidigung' ? 'vert' : 'angriff'}"><div><b>${titel}${wer ? esc(wer) : ''}</b> ${f.sektor ? `<span class="leise">${f.sektor}</span>` : ''}
+        <div class="klein">${wann}</div><div class="klein leise">${einheitenText(f.einheiten || {})}</div></div></div>`;
+    };
+    const eigene = s.flotten.filter((f) => f.besitzer === ich && f.ziel === q.id && !offenMil);
+    const eigenZeile = (f) => `<div class="ds-flug ${f.auftrag === 'angriff' ? 'angriff' : 'vert'} eigen"><div><b>Deine Flotte: ${f.auftrag === 'angriff' ? 'Angriff' : 'Verteidigung'}</b>
+      <div class="klein">${f.status === 'im_ziel' ? 'im Orbit' : f.status === 'rueckflug' ? 'Rückflug' : 'Ankunft in ' + tickText(f.ankunft - s.tick)}</div><div class="klein leise">${einheitenText(f.einheiten)}</div></div></div>`;
+    const alter = stand == null ? null : s.tick - stand;
+    const standKopf = offenMil ? '<span class="ds-stand gut">offen durch eure Galaxiegebäude</span>'
+      : mil ? `<span class="ds-stand ${alter > 8 ? 'alt' : ''}">${ic('scan')} Stand Tick ${stand} · vor ${alter ? tickText(alter) : '0 Ticks (gerade eben)'} · ${Math.round(mil.bericht.genauigkeit * 100)} % genau</span>`
+      : '<span class="ds-stand alt">kein Militärscan</span>';
+    const flugHtml = !quelle ? verschwommen(q.id, 'militaer', '<p>Angriff von 888 · Ankunft Tick 888<br>Verteidigung von 888</p>')
+      : !quelle.anflug ? '<p class="leise klein">Dieser Scan ist älter und kennt die Anflüge noch nicht. Neu scannen.</p>'
+      : `<h4>Fliegt ihn an (${quelle.anflug.length})</h4>${quelle.anflug.map((f) => zeile(f, true)).join('') || '<p class="leise klein">Niemand.</p>'}
+         <h4>Seine Flotten unterwegs (${quelle.raus.length})</h4>${quelle.raus.map((f) => zeile(f, false)).join('') || '<p class="leise klein">Keine.</p>'}`;
+    const teile = SCAN_REIHE.map((tt) => `<div class="sinfo-teil"><div class="sinfo-kopf"><b>${S.SCANS[tt].name}</b><small>${SCAN_WAS[tt]}</small></div>${scanTeil(q, tt, w)}</div>`).join('');
+    const knoepfe = q.id === ich ? '' : `${q.galaxie === s.spieler[ich].galaxie ? '' : `<button data-a="schnell" data-w="angriff|${q.id}" class="angr">${ic('angriff')} Angreifen</button>`}<button data-a="schnell" data-w="verteidigung|${q.id}">${ic('vert')} Verteidigen</button>
+      <button data-a="schreiben" data-w="${q.id}">${ic('brief')} Brief</button>${SCAN_REIHE.map((tt) => `<button class="mini" data-a="blurscan" data-w="${q.id}|${tt}" title="${S.SCANS[tt].name} (${zahl(C.SCAN_KOSTEN[tt])} Kristall)">${ic('scan')} ${S.SCANS[tt].kurz}</button>`).join('')}`;
+    return `<div id="dossier" role="dialog" aria-label="Übersicht über ${esc(q.name)}"><div class="ds-karte">
+      <div class="ds-kopf"><div><h2>${esc(q.name)} <span class="leise">${q.galaxie}:${q.platz}${q.npc ? ' · NPC' : ''}</span></h2>
+        <div>${rs ? `<b class="ds-rob">${ic('roboter')} ${rs.text}</b> Bergbauroboter` : '<span class="leise">Roboter unbekannt</span>'} · ${zahl(S.punkte(s, q.id))} Punkte${S.istNeuling(s, q) ? ' · <span class="gut">Neuling</span>' : ''}</div></div>
+        <button data-a="dossierzu" class="mini" aria-label="Schließen">✕ Schließen</button></div>
+      <div class="zeile">${knoepfe}</div>
+      <div class="ds-raster">
+        <div class="ds-spalte"><h3>Flugbewegungen</h3>${standKopf}${flugHtml}
+          ${eigene.length ? `<h4>Deine Flotten zu ihm</h4>${eigene.map(eigenZeile).join('')}` : ''}
+          <p class="leise klein">Gezeigt wird der Stand zum Zeitpunkt des Militärscans, nicht live. Für den neuesten Stand neu scannen.</p></div>
+        <div class="ds-spalte">${teile}</div></div></div></div>`;
+  }
   function spielerInfo(q) {
     if (q.id === ich) return '';
     const w = wissen(q);
@@ -1525,6 +1573,7 @@
       const gleich = q.galaxie === p.galaxie;
       const knoepfe = q.id === ich ? `<button data-a="reiter" data-w="planet" class="vert">Mein Planet</button><button data-a="reiter" data-w="bauen">Verteidigung bauen</button>`
         : `${gleich ? '' : `<button data-a="schnell" data-w="angriff|${q.id}" class="angr">${ic('angriff')} Angreifen</button>`}<button data-a="schnell" data-w="verteidigung|${q.id}" class="${gleich ? 'vert' : ''}">${ic('vert')} Verteidigen</button>
+           <button data-a="dossier" data-w="${q.id}" title="Alles über diesen Spieler, live wer anfliegt">${ic('scan')} Komplette Übersicht</button>
            <button data-a="schreiben" data-w="${q.id}" title="Brief">${ic('brief')}</button> <button data-a="chatprivat" data-w="${q.id}" title="Privatchat">${ic('chat')}</button>
            ${!q.npc ? `<button data-a="werden" data-w="${q.id}" title="Diesen Testspieler übernehmen">${ic('person')}</button>` : ''}`;
       karteWahl = `<div class="karte-box">
@@ -1553,7 +1602,7 @@
         <div class="legende"><span><b style="color:#FF9F43">▸</b> Angreifer</span><span><b style="color:#4CC9F0">◂</b> Verteidiger</span><span>Zahl = Ticks bis Ankunft, 3× = drei Spieler gemeinsam</span><span>Roter Rand = wird angegriffen</span><span>Flotte G3 = fliegt in Galaxie 3</span></div></div>
       <aside class="seite2d">${alarm}${g.id === p.galaxie ? lagebildUndRelais(g) : ''}${schnellPanel()}${karteWahl}${wellenBox(g.id)}${wasJetzt(p)}</aside>
     </div>
-    ${g.id === p.galaxie ? '' : `<div class="panel"><details><summary>Mitgliederliste von ${esc(g.name)} (Tabelle)</summary>${galaxieTabelle(g.id)}</details></div>`}`;
+    ${g.id === p.galaxie ? '' : `<div class="panel"><details><summary>Mitgliederliste von ${esc(g.name)} (Tabelle)</summary>${galaxieTabelle(g.id)}</details></div>`}${dossierId ? dossier() : ''}`;
   }
 
   // ---------------- Allianz [N] ----------------
@@ -3386,6 +3435,8 @@
     rueckruf: (id) => versuche(() => S.rueckruf(s, ich, id), 'Flotte kehrt um.'),
     zielwahl: (id) => AKTIONEN.schnell('angriff|' + id),
     werden: (id) => { ich = id; forumThema = null; zeichne(false); },
+    dossier: (id) => { dossierId = id; zeichne(false); },
+    dossierzu: () => { dossierId = null; zeichne(false); },
     gnbeispiel: () => { rechner = { a: { odysseus: 200, autolykos: 1500 }, v: { achilles: 2500 }, phase: 'voll', roboter: 0, ergebnis: null }; zeichneRechner(); },
     rechnerleer: () => { rechner = { a: {}, v: {}, phase: 'voll', roboter: 1000, ergebnis: null }; zeichneRechner(); },
     rechnen: () => {
